@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react'
+import ArduinoUno from './ArduinoUno'
+import Breadboard from './Breadboard'
+import { Wire } from './Parts'
+import { BB_H, BB_W, RAIL_HOLES, UNO_H, add, bbHole, bbRail, railHoleX, unoPin, type BbRow, type Point } from './geometry'
+
+export const UNO = { x: 40, y: 100 }
+export const BB = { x: 430, y: 72 }
+const W = BB.x + BB_W + 16
+const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16
+
+export const scene = {
+  pin: (id: string): Point => add(UNO, unoPin(id)),
+  hole: (row: BbRow, col: number): Point => add(BB, bbHole(row, col)),
+  /** The ground-rail hole nearest a terminal column, for short jumpers. */
+  groundNear: (col: number): Point => {
+    const x = bbHole('a', col).x
+    let best = 1
+    for (let n = 1; n <= RAIL_HOLES; n++) if (Math.abs(railHoleX(n) - x) < Math.abs(railHoleX(best) - x)) best = n
+    return add(BB, bbRail('top-', best))
+  },
+}
+
+/** Arduino Uno next to a breadboard, with GND already wired to the top − rail. */
+export default function Scene({ label, ledL, children }: { label: string; ledL: boolean; children: ReactNode }) {
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10, display: 'block' }}>
+      <defs>
+        <pattern id="desk" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect width="24" height="24" fill="#ECEAE3" />
+          <path d="M0 24 L24 0" stroke="#E4E1D8" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width={W} height={H} fill="url(#desk)" />
+      <ArduinoUno x={UNO.x} y={UNO.y} ledL={ledL} />
+      <Breadboard x={BB.x} y={BB.y} />
+      {children}
+      <Wire from={scene.pin('GND_TOP')} to={add(BB, bbRail('top-', 1))} color="#2B2D31" sag={-62} title="Black wire: GND to the ground (−) rail" />
+    </svg>
+  )
+}

@@ -38,8 +38,8 @@ export const BLINK_STEPS: Step[] = [
   },
   {
     title: 'Wire it up',
-    body: 'Connect pin 13 to one end of the resistor. Connect the other end to the LED’s long leg. Connect the LED’s short leg back to GND. The diagram on the right is already wired for you.',
-    buildBody: 'Unplug the USB cable first. Connect pin 13 to one end of the resistor, the other end of the resistor to the LED’s long leg, and the LED’s short leg to GND. Match the diagram on the right.',
+    body: 'A red wire joins pin 13 to column 2. The resistor runs from column 2 to column 6, where the LED’s long leg sits. The LED’s short leg is in column 7, which a black wire joins to the ground (−) rail. A second black wire joins the rail to GND.',
+    buildBody: 'Unplug the USB cable first. Match the diagram: pin 13 to column 2, resistor from column 2 to column 6, LED long leg in column 6 and short leg in column 7, column 7 to the − rail, and the − rail to GND.',
     tip: 'LED backwards? It just won’t light. Flip it round; no harm done.',
   },
   {

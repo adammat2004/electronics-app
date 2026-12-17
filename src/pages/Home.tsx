@@ -1,30 +1,30 @@
 import { Link } from 'react-router-dom'
 import { LEVELS, levelProgress } from '../content/path'
-import { BLINK_ID, BLINK_STEPS } from '../content/blink'
+import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
 import ModeToggle from '../components/ModeToggle'
 import { BookIcon, ChipIcon } from '../components/Icons'
 
 export default function Home() {
   const [p] = useProgress()
-  const step = p.projectStep[BLINK_ID] ?? 0
-  const blinkDone = !!p.done[BLINK_ID]
-  const ohmsDone = !!p.done['ohms-law']
-  const bbDone = !!p.done['breadboard']
-  const started = step > 0 || blinkDone || ohmsDone
+  const started = Object.keys(p.done).length > 0 || Object.keys(p.projectStep).length > 0
 
-  // Suggest the theory first, then the project.
-  const next = !ohmsDone
-    ? { eyebrow: started ? 'Continue learning' : 'Start here', title: "Ohm's law", body: 'The one rule that tells you which resistor keeps an LED safe. About 8 minutes.', href: '/theory/ohms-law', cta: 'Start the lesson' }
-    : !bbDone
-      ? { eyebrow: 'Continue learning', title: 'Reading a breadboard', body: 'Click around a real-looking breadboard to see which holes are joined underneath. About 5 minutes.', href: '/theory/breadboard', cta: 'Start the lesson' }
-      : !blinkDone
-      ? { eyebrow: 'Continue your project', title: 'Blink an LED', body: `Step ${step + 1} of ${BLINK_STEPS.length}: ${BLINK_STEPS[step].title.toLowerCase()}. Works in the simulator or on your own Arduino.`, href: '/projects/blink-led', cta: step > 0 ? 'Continue project' : 'Start project' }
-      : !p.done['series-parallel']
-      ? { eyebrow: 'Continue learning', title: 'Series and parallel circuits', body: 'Two ways to connect parts, and how they share current and voltage. About 10 minutes.', href: '/theory/series-parallel', cta: 'Start the lesson' }
-      : { eyebrow: 'Level 1 complete', title: 'More projects are on the way', body: 'You have finished everything available in this version. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
-
-  const pct = !ohmsDone || !bbDone ? 0 : blinkDone ? 100 : Math.round((step / BLINK_STEPS.length) * 100)
+  // The next thing to do is the first available item on the path that isn't done.
+  const items = LEVELS.flatMap((lv) => lv.items.map((it) => ({ ...it, level: lv })))
+  const item = items.find((it) => it.href && !p.done[it.id])
+  const project = item?.kind !== 'theory' ? PROJECTS.find((x) => x.id === item?.id) : undefined
+  const step = project ? Math.min(p.projectStep[project.id] ?? 0, project.steps.length - 1) : 0
+  const inProject = !!project && step > 0
+  const next = !item
+    ? { eyebrow: 'All caught up', title: 'More lessons are on the way', body: 'You have finished everything available so far. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
+    : {
+        eyebrow: inProject ? 'Continue your project' : started ? `Up next · Level ${item.level.n}` : 'Start here',
+        title: item.title,
+        body: inProject ? `Step ${step + 1} of ${project!.steps.length}: ${project!.steps[step].title.toLowerCase()}.` : item.blurb ?? '',
+        href: item.href!,
+        cta: project ? (inProject ? 'Continue project' : 'Start project') : 'Start the lesson',
+      }
+  const pct = project ? Math.round((step / project.steps.length) * 100) : 0
 
   return (
     <div className="page">
@@ -39,7 +39,7 @@ export default function Home() {
             <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#F5C46A' }}>{next.eyebrow}</span>
             <h2 style={{ fontSize: 30 }}>{next.title}</h2>
             <p style={{ color: '#C9CFD8', lineHeight: 1.5 }}>{next.body}</p>
-            {ohmsDone && bbDone && !blinkDone && (
+            {inProject && (
               <div className="bar" style={{ background: '#2B313B' }} aria-label={`${pct}% complete`}>
                 <span style={{ width: `${pct}%`, background: 'var(--amber)' }} />
               </div>

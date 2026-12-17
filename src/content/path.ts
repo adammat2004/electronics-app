@@ -5,6 +5,7 @@ export interface PathItem {
   kind: ItemKind
   title: string
   href?: string // only items that exist in this version have a page
+  blurb?: string // shown on Home when this is the next thing to do
 }
 
 export interface Level {
@@ -20,10 +21,10 @@ export const LEVELS: Level[] = [
     name: 'Foundations',
     summary: 'Voltage, current, resistance and your first circuit',
     items: [
-      { id: 'ohms-law', kind: 'theory', title: "Ohm's law", href: '/theory/ohms-law' },
-      { id: 'breadboard', kind: 'theory', title: 'Reading a breadboard', href: '/theory/breadboard' },
-      { id: 'blink-led', kind: 'project', title: 'Blink an LED', href: '/projects/blink-led' },
-      { id: 'series-parallel', kind: 'theory', title: 'Series and parallel circuits', href: '/theory/series-parallel' },
+      { id: 'ohms-law', kind: 'theory', title: "Ohm's law", href: '/theory/ohms-law', blurb: 'The one rule that tells you which resistor keeps an LED safe. About 8 minutes.' },
+      { id: 'breadboard', kind: 'theory', title: 'Reading a breadboard', href: '/theory/breadboard', blurb: 'Click around a breadboard to see which holes are joined underneath. About 5 minutes.' },
+      { id: 'blink-led', kind: 'project', title: 'Blink an LED', href: '/projects/blink-led', blurb: 'Your first circuit and sketch. Works in the simulator or on your own Arduino.' },
+      { id: 'series-parallel', kind: 'theory', title: 'Series and parallel circuits', href: '/theory/series-parallel', blurb: 'Two ways to connect parts, and how they share current and voltage. About 10 minutes.' },
     ],
   },
   {
@@ -31,10 +32,10 @@ export const LEVELS: Level[] = [
     name: 'Inputs and outputs',
     summary: 'Digital pins, buttons, pull-up resistors and PWM',
     items: [
-      { id: 'digital-pins', kind: 'theory', title: 'Digital pins: HIGH and LOW' },
-      { id: 'pullups', kind: 'theory', title: 'Buttons and pull-up resistors' },
+      { id: 'digital-pins', kind: 'theory', title: 'Digital pins: HIGH and LOW', href: '/theory/digital-pins', blurb: 'What a pin really does when your code says HIGH or LOW. About 6 minutes.' },
+      { id: 'pullups', kind: 'theory', title: 'Buttons and pull-up resistors', href: '/theory/pullups', blurb: 'Why a button pin needs a pull-up resistor, shown live. About 8 minutes.' },
       { id: 'pwm', kind: 'theory', title: 'PWM: fake analog' },
-      { id: 'button-led', kind: 'project', title: 'Button-controlled LED' },
+      { id: 'button-led', kind: 'project', title: 'Button-controlled LED', href: '/projects/button-led', blurb: 'Add a push button and decide when the LED lights. Works in the simulator or for real.' },
       { id: 'fader', kind: 'project', title: 'LED fader' },
       { id: 'traffic-light', kind: 'project', title: 'Traffic light' },
     ],

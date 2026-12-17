@@ -1,3 +1,4 @@
+import type React from 'react'
 import type { Point } from './geometry'
 
 /** A jumper wire drawn as a soft curve with plug ends. `sag` lifts the middle of the curve. */
@@ -82,6 +83,42 @@ export function Led({ anode, cathode, color = '#FF3B30', brightness = 0 }: { ano
       <path d={`M${cx + 9} ${cy - 9.7} A13 13 0 1 0 ${cx + 9} ${cy + 9.7} Z`} fill={brightness > 0 ? color : '#8E2A23'} opacity="0.9" />
       <circle cx={cx} cy={cy} r="10.5" fill={`url(#${id}-dome)`} />
       <ellipse cx={cx - 3.5} cy={cy - 4} rx="3.2" ry="2.2" fill="#fff" opacity="0.55" />
+    </g>
+  )
+}
+
+/**
+ * 6 mm tactile push button straddling the breadboard channel. Legs sit in
+ * e/f of two columns; pressing joins the left column to the right one.
+ */
+export function PushButton({ topLeft, topRight, bottomLeft, bottomRight, pressed, onPress }: { topLeft: Point; topRight: Point; bottomLeft: Point; bottomRight: Point; pressed: boolean; onPress?: (down: boolean) => void }) {
+  const cx = (topLeft.x + topRight.x) / 2
+  const cy = (topLeft.y + bottomLeft.y) / 2
+  const handlers = onPress
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          ;(e.target as Element).setPointerCapture?.(e.pointerId)
+          onPress(true)
+        },
+        onPointerUp: () => onPress(false),
+        onPointerCancel: () => onPress(false),
+        style: { cursor: 'pointer' },
+      }
+    : {}
+  return (
+    <g {...handlers}>
+      <title>Push button: press to connect its left and right legs</title>
+      {[topLeft, topRight, bottomLeft, bottomRight].map((p, i) => (
+        <g key={i}>
+          <path d={`M${p.x} ${p.y} L${p.x + (p.x < cx ? 6 : -6)} ${p.y + (p.y < cy ? 6 : -6)}`} stroke="#A9AEB5" strokeWidth="2.4" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      <rect x={cx - 17} y={cy - 17} width="34" height="34" rx="3" fill="#000" opacity="0.2" transform="translate(2 3)" />
+      <rect x={cx - 17} y={cy - 17} width="34" height="34" rx="3" fill="#C9CDD3" stroke="#8A9099" />
+      <rect x={cx - 14} y={cy - 14} width="28" height="28" rx="2" fill="#2A2C30" />
+      <circle cx={cx} cy={cy + (pressed ? 1 : 0)} r={pressed ? 9 : 10} fill={pressed ? '#1C1D20' : '#3A3D43'} stroke="#111" />
+      {!pressed && <ellipse cx={cx - 3} cy={cy - 4} rx="4" ry="2.5" fill="#fff" opacity="0.18" />}
     </g>
   )
 }

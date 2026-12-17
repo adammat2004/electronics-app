@@ -1,26 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS } from '../content/blink'
+import { Link, useParams } from 'react-router-dom'
+import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
 import { parseSketch, runProgram, type PinState } from '../sim/sketch'
-import BlinkCircuit, { type LedState } from '../components/BlinkCircuit'
+import { type LedState } from '../components/BlinkCircuit'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
 
-const PARTS = ['Arduino Uno and USB cable', 'Breadboard', 'Red LED', '220 Ω resistor (red, red, brown)', '2 jumper wires']
+export default function ProjectRoute() {
+  const { id } = useParams()
+  const project = PROJECTS.find((x) => x.id === id)
+  if (!project) {
+    return (
+      <div className="page narrow">
+        <h1>Project not found</h1>
+        <Link to="/path">Back to the learning path</Link>
+      </div>
+    )
+  }
+  // key resets all state when moving between projects
+  return <ProjectPage key={project.id} projectId={project.id} />
+}
 
-export default function BlinkProject() {
+function ProjectPage({ projectId }: { projectId: string }) {
+  const project = PROJECTS.find((x) => x.id === projectId)!
+  const { id: BLINK_ID, sketch: BLINK_SKETCH, steps: BLINK_STEPS, parts: PARTS, Circuit } = project
   const [p, update] = useProgress()
   const step = Math.min(p.projectStep[BLINK_ID] ?? 0, BLINK_STEPS.length - 1)
   const sim = p.mode === 'sim'
   const code = p.sketches[BLINK_ID] ?? BLINK_SKETCH
   const cur = BLINK_STEPS[step]
   const done = !!p.done[BLINK_ID]
+  const [pressed, setPressedState] = useState(false)
+  const pressedRef = useRef(false)
+  const setPressed = (v: boolean) => {
+    pressedRef.current = v
+    setPressedState(v)
+  }
 
   const [running, setRunning] = useState(false)
   const [pins, setPins] = useState<Record<number, PinState>>({})
   const [line, setLine] = useState<number | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
+  const [runError, setRunError] = useState<{ line: number; message: string } | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState(false)
   const parsed = useMemo(() => parseSketch(code), [code])
@@ -38,8 +60,9 @@ export default function BlinkProject() {
     stop()
     if (!parsed.ok) return
     setWarning(null)
+    setRunError(null)
     setRunning(true)
-    runner.current = runProgram(parsed.program, { onPins: setPins, onLine: setLine, onWarning: setWarning })
+    runner.current = runProgram(parsed.program, { readInput: (pin) => (project.buttonPin === pin && pressedRef.current ? 0 : null), onPins: setPins, onLine: setLine, onWarning: setWarning, onError: (e) => { setRunError(e); setRunning(false) } })
   }
 
   // Stop the simulation when leaving the page or switching to build mode.
@@ -53,14 +76,14 @@ export default function BlinkProject() {
   const setCode = (v: string) => {
     if (running) stop()
     setWarning(null)
+    setRunError(null)
     update((s) => ({ ...s, sketches: { ...s.sketches, [BLINK_ID]: v } }))
   }
   const goTo = (i: number) => update((s) => ({ ...s, projectStep: { ...s.projectStep, [BLINK_ID]: i } }))
   const finish = () => update((s) => ({ ...s, done: { ...s.done, [BLINK_ID]: true } }))
 
   const pin13 = pins[13]
-  const fastLoop = !!warning && warning.startsWith('loop() has no delay')
-  const led: LedState = !sim ? 'on' : !running || !pin13?.high ? (running && fastLoop ? 'dim' : 'off') : pin13.mode === 'OUTPUT' && !fastLoop ? 'on' : 'dim'
+  const led: LedState = !sim ? 'on' : !running || !pin13 ? 'off' : pin13.dim ? 'dim' : !pin13.high ? 'off' : pin13.mode === 'OUTPUT' ? 'on' : 'dim'
 
   const copy = async () => {
     try {
@@ -76,8 +99,8 @@ export default function BlinkProject() {
     <div className="page wide">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
         <div className="stack" style={{ gap: 6 }}>
-          <Link to="/path" className="eyebrow">Level 1 · Project</Link>
-          <h1 style={{ fontSize: 34 }}>Blink an LED</h1>
+          <Link to="/path" className="eyebrow">{project.eyebrow}</Link>
+          <h1 style={{ fontSize: 34 }}>{project.title}</h1>
         </div>
         <ModeToggle label="Project mode" />
       </div>
@@ -106,7 +129,7 @@ export default function BlinkProject() {
             <h2 style={{ fontSize: 24 }}>{cur.title}</h2>
             <p style={{ fontSize: 16, lineHeight: 1.6 }}>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
             {(sim ? cur.tip : cur.buildTip ?? cur.tip) && <div className="tip">{sim ? cur.tip : cur.buildTip ?? cur.tip}</div>}
-            {cur.theoryLink && <Link to="/theory/ohms-law" style={{ fontWeight: 600, fontSize: 15 }}>Refresh: Ohm's law</Link>}
+            {cur.theoryLink && <Link to={project.theory.href} style={{ fontWeight: 600, fontSize: 15 }}>Refresh: {project.theory.title}</Link>}
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
               <button type="button" className="btn btn-ghost" onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>Back</button>
               {step < BLINK_STEPS.length - 1 ? (
@@ -136,15 +159,38 @@ export default function BlinkProject() {
                 </div>
               )}
             </div>
-            <BlinkCircuit led={led} />
+            <Circuit led={led} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+            {sim && project.buttonPin !== undefined && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  aria-pressed={pressed}
+                  onPointerDown={() => setPressed(true)}
+                  onPointerUp={() => setPressed(false)}
+                  onPointerLeave={() => setPressed(false)}
+                  onKeyDown={(e) => {
+                    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                      e.preventDefault()
+                      setPressed(true)
+                    }
+                  }}
+                  onKeyUp={() => setPressed(false)}
+                  style={{ touchAction: 'none', userSelect: 'none' }}
+                >
+                  {pressed ? 'Holding the button…' : 'Hold to press the button'}
+                </button>
+                <span className="muted" style={{ fontSize: 14 }}>Or click and hold the button in the picture.</span>
+              </div>
+            )}
           </div>
 
           <CodeEditor
-            fileName="blink.ino"
+            fileName={project.fileName}
             value={code}
             onChange={setCode}
             activeLine={sim && running ? line : null}
-            error={parsed.ok ? null : parsed.error}
+            error={parsed.ok ? runError : parsed.error}
             warning={sim ? warning : null}
             actions={
               <span style={{ display: 'flex', gap: 8 }}>
