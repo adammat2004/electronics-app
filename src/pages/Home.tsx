@@ -69,7 +69,7 @@ export default function Home() {
           <h2 style={{ fontSize: 24 }}>Your learning path</h2>
           <Link to="/path" style={{ fontWeight: 600, fontSize: 15 }}>See the full path</Link>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
           {LEVELS.map((lv) => {
             const prog = levelProgress(lv, p.done)
             const available = lv.items.some((i) => i.href)
