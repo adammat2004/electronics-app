@@ -318,3 +318,77 @@ describe('I2C libraries: LCD and BME280', () => {
     expect(errorOf('LiquidCrystal_I2C lcd(0x27,16,2); void setup(){ int x = lcd.clear(); } void loop(){}').message).toContain("doesn't give back")
   })
 })
+
+describe('your own functions and interrupts', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('runs functions with inputs and return values', () => {
+    const r = parseSketch(`
+int doubled(int x) {
+  return x * 2;
+}
+float half(float x) { return x / 2; }
+void blinkTimes(int pin, int times) {
+  for (int i = 0; i < times; i++) {
+    digitalWrite(pin, HIGH);
+    delay(100);
+    digitalWrite(pin, LOW);
+    delay(100);
+  }
+}
+void setup() {
+  Serial.begin(9600);
+  pinMode(13, OUTPUT);
+  Serial.println(doubled(21));
+  Serial.println(half(5));
+  int i = 7;
+  blinkTimes(13, 2);
+  Serial.println(i);
+}
+void loop() { delay(1000); }`)
+    if (!r.ok) throw new Error(r.error.message)
+    let out = ''
+    const run = runProgram(r.program, { onPins: () => {}, onSerial: (t) => (out += t) })
+    vi.advanceTimersByTime(500)
+    expect(out).toBe('42\n2.50\n7\n')
+    run.stop()
+  })
+
+  it('fires an interrupt even during a long delay', () => {
+    const r = parseSketch(`
+volatile int presses = 0;
+void onPress() {
+  presses++;
+}
+void setup() {
+  pinMode(2, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(2), onPress, FALLING);
+  Serial.begin(9600);
+}
+void loop() {
+  delay(5000);
+  Serial.println(presses);
+}`)
+    if (!r.ok) throw new Error(r.error.message)
+    let out = ''
+    let down = false
+    const run = runProgram(r.program, { onPins: () => {}, onSerial: (t) => (out += t), readInput: (p) => (p === 2 && down ? 0 : null) })
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(200)
+      down = true
+      vi.advanceTimersByTime(200)
+      down = false
+    }
+    vi.advanceTimersByTime(5000)
+    expect(out.split('\n')[0]).toBe('3')
+    run.stop()
+  })
+
+  it('explains function and interrupt mistakes', () => {
+    expect(errorOf('void f() { return 5; } void setup(){} void loop(){}').message).toContain('void')
+    expect(errorOf('int f(int a) { return a; } void setup(){ int x = f(); } void loop(){}').message).toContain('takes 1 value')
+    expect(errorOf('void f() {} void setup(){ attachInterrupt(0, f, SIDEWAYS); } void loop(){}').message).toContain('FALLING')
+    expect(errorOf('void setup(){ attachInterrupt(0, nothing, FALLING); } void loop(){}').message).toContain('name of your function')
+  })
+})

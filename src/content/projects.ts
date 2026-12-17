@@ -16,6 +16,7 @@ import { FAN_ID, FAN_SKETCH, FAN_STEPS } from './fan'
 import type { LcdView, PinState } from '../sim/sketch'
 import { WeatherCircuit } from '../components/WeatherCircuits'
 import { WEATHER_ID, WEATHER_SKETCH, WEATHER_STEPS } from './weather'
+import { REACTION_ID, REACTION_SKETCH, REACTION_STEPS } from './reaction'
 import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
@@ -204,6 +205,19 @@ export const PROJECTS: Project[] = [
     Circuit: WeatherCircuit,
     build: WEATHER_BUILD,
     env: true,
+  },
+  {
+    id: REACTION_ID,
+    title: 'Reaction timer',
+    eyebrow: 'Level 6 · Project',
+    fileName: 'reaction_timer.ino',
+    sketch: REACTION_SKETCH,
+    steps: REACTION_STEPS,
+    parts: ['Your Button-controlled LED build: Arduino, breadboard, LED, 220 Ω resistor, push button, 5 jumper wires'],
+    theory: { href: '/theory/interrupts', title: 'Interrupts' },
+    buttonPin: 2,
+    Circuit: ButtonCircuit,
+    build: BUTTON_BUILD,
   },
   {
     id: PI_DASH_ID,

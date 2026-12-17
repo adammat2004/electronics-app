@@ -81,7 +81,10 @@ export const LEVELS: Level[] = [
     items: [
       { id: 'i2c-spi', kind: 'theory', title: 'I2C and SPI', href: '/theory/i2c-spi', blurb: 'How screens and sensors share two wires, bit by bit. About 12 minutes.' },
       { id: 'datasheets', kind: 'theory', title: 'Reading a datasheet', href: '/theory/datasheets', blurb: 'Find the five things that matter in any part’s manual. About 10 minutes.' },
+      { id: 'interrupts', kind: 'theory', title: 'Interrupts', href: '/theory/interrupts', blurb: 'React the instant a pin changes, even in the middle of delay(). About 10 minutes.' },
+      { id: 'reaction-timer', kind: 'project', title: 'Reaction timer', href: '/projects/reaction-timer', blurb: 'Your first function and your first interrupt: time a button press to the millisecond.' },
       { id: 'weather', kind: 'project', title: 'Weather station', href: '/projects/weather', blurb: 'A BME280 sensor and an LCD screen sharing two wires: your first I2C build.' },
+      { id: 'wifi-boards', kind: 'theory', title: 'Wi-Fi boards: ESP32 and Pico W', href: '/theory/wifi-boards', blurb: 'Put a sensor on your network, and what changes at 3.3 V. About 8 minutes.' },
       { id: 'pi-dashboard', kind: 'pi', title: 'Home dashboard on the Pi', href: '/projects/pi-dashboard', blurb: 'Serve a live weather page from your Pi that any phone on your Wi-Fi can open.' },
     ],
   },

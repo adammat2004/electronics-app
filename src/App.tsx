@@ -20,6 +20,8 @@ import PiSerial from './pages/PiSerial'
 import Transistors from './pages/Transistors'
 import I2cSpi from './pages/I2cSpi'
 import Datasheets from './pages/Datasheets'
+import Interrupts from './pages/Interrupts'
+import WifiBoards from './pages/WifiBoards'
 import MotorPower from './pages/MotorPower'
 
 function ScrollToTop() {
@@ -58,6 +60,8 @@ export default function App() {
           <Route path="theory/transistors" element={<Transistors />} />
           <Route path="theory/i2c-spi" element={<I2cSpi />} />
           <Route path="theory/datasheets" element={<Datasheets />} />
+          <Route path="theory/interrupts" element={<Interrupts />} />
+          <Route path="theory/wifi-boards" element={<WifiBoards />} />
           <Route path="theory/motor-power" element={<MotorPower />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />

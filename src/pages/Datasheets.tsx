@@ -177,7 +177,7 @@ export default function Datasheets() {
 
       <section className="card stack" style={{ gap: 14 }}>
         <h2 style={{ fontSize: 22 }}>From numbers to code</h2>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, margin: 0 }}>The two specification rows <em>scale factor</em> (10 mV/°C) and <em>output at 25 °C</em> (750 mV) are all you need to write the conversion. 25 °C is 750 mV, so 0 °C is 750 − 25 × 10 = 500 mV. That gives <code className="code-snippet">temp = (volts − 0.5) × 100</code>, exactly what the <Link to="/projects/thermometer">Thermometer</Link> project uses.</p>
+        <p style={{ fontSize: 15.5, lineHeight: 1.6, margin: 0 }}>The two specification rows <em>scale factor</em> (10 mV/°C) and <em>output at 25 °C</em> (750 mV) are all you need to write the conversion. 25 °C is 750 mV, so 0 °C is 750 − 25 × 10 = 500 mV. That gives <code className="code-inline">temp = (volts − 0.5) × 100</code>, exactly what the <Link to="/projects/thermometer">Thermometer</Link> project uses.</p>
         <div className="sensor">
           <label htmlFor="ds-v">Sensor output</label>
           <input id="ds-v" type="range" min={0.1} max={1.75} step={0.01} value={volts} onChange={(e) => setVolts(Number(e.target.value))} aria-valuetext={`${volts.toFixed(2)} volts`} />

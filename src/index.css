@@ -167,3 +167,5 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 .browser-url:focus-within { outline: 2px solid var(--teal); }
 .browser-frame { width: 100%; height: 300px; border: 0; display: block; }
 .browser-empty { height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 15px; text-align: center; padding: 20px; }
+.code-block { margin: 0; background: #14181F; color: #E6EDF3; border-radius: 10px; padding: 14px 16px; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; overflow-x: auto; white-space: pre; }
+.code-inline { font-family: var(--mono); font-size: .88em; background: var(--soft); border-radius: 5px; padding: 1px 5px; }

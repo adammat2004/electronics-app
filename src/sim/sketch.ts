@@ -106,7 +106,7 @@ export type Expr =
   | { k: 'num'; v: number; f: boolean }
   | { k: 'str'; v: string; line: number }
   | { k: 'var'; name: string; line: number }
-  | { k: 'call'; name: string; args: Expr[]; line: number; obj?: string }
+  | { k: 'call'; name: string; args: Expr[]; line: number; obj?: string; user?: boolean }
   | { k: 'un'; op: '!' | '-'; e: Expr }
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
 
@@ -118,6 +118,16 @@ export type Stmt =
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
   | { k: 'for'; init: Stmt | null; cond: Expr | null; update: Stmt | null; body: Stmt[]; line: number }
   | { k: 'nop'; line: number }
+  | { k: 'return'; e: Expr | null; line: number }
+
+/** A function the learner writes, like void blinkTwice() { … } or int doubled(int x) { … }. */
+export interface UserFn {
+  name: string
+  params: { name: string; float: boolean }[]
+  returns: 'void' | 'int' | 'float'
+  body: Stmt[]
+  line: number
+}
 
 /** Library classes the simulator knows. */
 export type ClassName = 'Servo' | 'LiquidCrystal_I2C' | 'Adafruit_BME280'
@@ -183,6 +193,8 @@ export interface ObjectDecl {
 export interface Program {
   /** Library objects declared at the top, like "Servo myServo;". */
   objects: ObjectDecl[]
+  /** The sketch's own functions, besides setup and loop. */
+  functions: Record<string, UserFn>
   globals: Stmt[]
   setup: Stmt[]
   loop: Stmt[]
@@ -190,18 +202,20 @@ export interface Program {
 
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
-const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone'])
-const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random'])
+const TYPES = new Set(['volatile', 'int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
+const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
+const VALUE_CALLS = new Set(['digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
 /** How many values each call takes: [fewest, most]. */
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
-  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1],
+  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0],
+  attachInterrupt: [3, 3], detachInterrupt: [1, 1], interrupts: [0, 0], noInterrupts: [0, 0], digitalPinToInterrupt: [1, 1],
 }
 const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
-export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
+const EDGES = new Set(['RISING', 'FALLING', 'CHANGE', 'LOW'])
+export const CONSTANTS: Record<string, number> = { RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
 const PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
@@ -212,15 +226,42 @@ const methodOf = (c: CallExpr): Method | undefined => {
   const [cls, m] = c.name.split('.')
   return CLASSES[cls as ClassName].methods[m]
 }
-const returnsOf = (c: CallExpr): Method['returns'] => methodOf(c)?.returns ?? (VALUE_CALLS.has(c.name) ? 'value' : 'none')
+let userReturns: Record<string, UserFn['returns']> = {}
+const returnsOf = (c: CallExpr): Method['returns'] => (c.user ? (userReturns[c.name] === 'void' ? 'none' : 'either') : (methodOf(c)?.returns ?? (VALUE_CALLS.has(c.name) ? 'value' : 'none')))
 const shownName = (c: CallExpr) => (c.obj ? `${c.obj}.${c.name.split('.')[1]}` : c.name)
 
 class Parser {
   i = 0
   objects = new Map<string, ClassName>()
+  /** The sketch's own functions and how many inputs each takes, found before parsing. */
+  fns = new Map<string, { params: number; returns: UserFn['returns'] }>()
   toks: Tok[]
   constructor(toks: Tok[]) {
     this.toks = toks
+    let depth = 0
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i]
+      if (t.text === '{') depth++
+      if (t.text === '}') depth--
+      if (depth !== 0 || t.kind !== 'id' || !(t.text === 'void' || TYPES.has(t.text))) continue
+      let j = i
+      let float = false
+      while (toks[j].kind === 'id' && (toks[j].text === 'void' || TYPES.has(toks[j].text))) {
+        if (toks[j].text === 'float' || toks[j].text === 'double') float = true
+        j++
+      }
+      const name = toks[j]
+      if (name?.kind !== 'id' || toks[j + 1]?.text !== '(' || name.text === 'setup' || name.text === 'loop') continue
+      let k = j + 2
+      let params = 0
+      if (toks[k].text !== ')' && !(toks[k].text === 'void' && toks[k + 1].text === ')')) {
+        params = 1
+        for (; k < toks.length && toks[k].text !== ')'; k++) if (toks[k].text === ',') params++
+      }
+      this.fns.set(name.text, { params, returns: t.text === 'void' ? 'void' : float ? 'float' : 'int' })
+      i = j
+    }
+    userReturns = Object.fromEntries([...this.fns].map(([k, v]) => [k, v.returns]))
   }
   peek(o = 0) {
     return this.toks[this.i + o]
@@ -244,12 +285,16 @@ class Parser {
   }
 
   program(): Program {
-    const prog: Program = { objects: [], globals: [], setup: [], loop: [] }
+    const prog: Program = { objects: [], functions: {}, globals: [], setup: [], loop: [] }
     let sawSetup = false
     let sawLoop = false
     while (this.peek().kind !== 'eof') {
       const t = this.peek()
-      if (t.text === 'void') {
+      if (t.kind === 'id' && (t.text === 'void' || TYPES.has(t.text)) && this.isFunctionAhead()) {
+        const f = this.userFn()
+        if (prog.functions[f.name]) throw new ParseError(f.line, `There are two functions called ${f.name}(). Give one a different name.`)
+        prog.functions[f.name] = f
+      } else if (t.text === 'void') {
         this.next()
         const name = this.expect(this.peek().text, 'a function name')
         if (name.kind !== 'id') throw new ParseError(name.line, 'Expected a function name after "void".')
@@ -263,8 +308,6 @@ class Parser {
         } else if (name.text === 'loop') {
           prog.loop = body
           sawLoop = true
-        } else {
-          throw new ParseError(name.line, `Your own functions like ${name.text}() aren't supported in the simulator yet. Put the code inside setup() or loop().`)
         }
       } else if (t.kind === 'id' && TYPES.has(t.text)) {
         prog.globals.push(this.decl())
@@ -300,6 +343,46 @@ class Parser {
     if (!sawSetup) throw new ParseError(1, 'Missing "void setup() { ... }".')
     if (!sawLoop) throw new ParseError(1, 'Missing "void loop() { ... }".')
     return prog
+  }
+
+  /** Is this "type name(" — the start of a function? */
+  isFunctionAhead() {
+    let j = 0
+    while (this.peek(j).kind === 'id' && (this.peek(j).text === 'void' || TYPES.has(this.peek(j).text))) j++
+    const n = this.peek(j)
+    return n.kind === 'id' && this.peek(j + 1).text === '(' && n.text !== 'setup' && n.text !== 'loop'
+  }
+
+  userFn(): UserFn {
+    const line = this.peek().line
+    let returns: UserFn['returns'] = 'int'
+    while (this.peek().kind === 'id' && (this.peek().text === 'void' || TYPES.has(this.peek().text))) {
+      const ty = this.next().text
+      if (ty === 'void') returns = 'void'
+      else if (ty === 'float' || ty === 'double') returns = 'float'
+    }
+    const name = this.next()
+    if (isClass(name.text) || KNOWN.has(name.text)) throw new ParseError(name.line, `${name.text} is already a built-in name. Call your function something else.`)
+    this.expect('(')
+    const params: UserFn['params'] = []
+    if (this.is('void') && this.peek(1).text === ')') this.next()
+    while (!this.is(')')) {
+      let float = false
+      let sawType = false
+      while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) {
+        sawType = true
+        const ty = this.next().text
+        if (ty === 'float' || ty === 'double') float = true
+      }
+      const p = this.next()
+      if (!sawType || p.kind !== 'id') throw new ParseError(p.line, 'Each input needs a type and a name, like: void blinkTimes(int times)')
+      params.push({ name: p.text, float })
+      if (this.is(',')) this.next()
+      else break
+    }
+    this.expect(')', '")" to close the inputs')
+    const body = this.block()
+    return { name: name.text, params, returns, body, line }
   }
 
   block(): Stmt[] {
@@ -377,6 +460,13 @@ class Parser {
       this.next()
       return { k: 'nop', line: t.line }
     }
+    if (t.text === 'return') {
+      this.next()
+      const e = this.is(';') ? null : this.expr()
+      this.expect(';')
+      return { k: 'return', e, line: t.line }
+    }
+    if (t.text === 'void' && this.isFunctionAhead()) throw new ParseError(t.line, 'Functions go outside setup() and loop(), not inside them. Move it below the closing } of loop().')
     if (t.kind === 'id' && isClass(t.text)) throw new ParseError(t.line, `Declare it at the top of the sketch, outside setup() and loop(): ${CLASSES[t.text].example}`)
     if (t.kind === 'id' && this.callAhead()) {
       const call = this.call()
@@ -445,6 +535,20 @@ class Parser {
         throw new ParseError(name.line, near ? `"Serial.${m.text}" should be "Serial.${near}". Capital letters matter.` : `The simulator knows Serial.begin, Serial.print and Serial.println, but not Serial.${m.text}.`)
       }
     }
+    const user = this.fns.get(name.text)
+    if (user) {
+      this.expect('(')
+      const args: Expr[] = []
+      while (!this.is(')')) {
+        args.push(this.expr())
+        if (this.is(',')) this.next()
+        else break
+      }
+      this.expect(')', '")"')
+      if (args.length !== user.params) throw new ParseError(name.line, `${name.text}() takes ${user.params} value${user.params === 1 ? '' : 's'}, but got ${args.length}.`)
+      if (args.some((a) => a.k === 'str')) throw new ParseError(name.line, `${name.text}() takes numbers, not text.`)
+      return { k: 'call', name: name.text, args, line: name.line, user: true }
+    }
     if (!method && !KNOWN.has(name.text)) {
       const near = [...KNOWN].find((k) => k.toLowerCase() === name.text.toLowerCase())
       throw new ParseError(name.line, near ? `"${name.text}" should be "${near}". Capital letters matter in Arduino code.` : `The simulator doesn't know "${name.text}()" yet. Check spelling and capital letters.`)
@@ -473,6 +577,13 @@ class Parser {
     args.forEach((a, i) => {
       if (a.k === 'str' && !(textOk && i === 0)) throw new ParseError(name.line, `Text in quotes can't go inside ${name.text}(). Only Serial.print and Serial.println take text.`)
     })
+    if (name.text === 'attachInterrupt') {
+      const f = args[1]
+      if (f.k !== 'var' || !this.fns.has(f.name)) throw new ParseError(name.line, 'The second value of attachInterrupt is the name of your function, without brackets: attachInterrupt(digitalPinToInterrupt(2), onPress, FALLING);')
+      if (this.fns.get(f.name)!.params !== 0) throw new ParseError(name.line, `An interrupt function can't take inputs, so ${f.name}() must have empty brackets.`)
+      const m = args[2]
+      if (m.k !== 'var' || !EDGES.has(m.name)) throw new ParseError(name.line, 'attachInterrupt needs RISING, FALLING, CHANGE or LOW as its last value.')
+    }
     if (name.text === 'pinMode') {
       const m = args[1]
       if (m.k !== 'var' || !MODES.has(m.name)) throw new ParseError(name.line, 'pinMode needs OUTPUT, INPUT or INPUT_PULLUP as its second value.')
@@ -531,7 +642,12 @@ class Parser {
 /** Check every variable is declared before it is used. */
 function checkNames(prog: Program) {
   const globals = new Set(Object.keys(CONSTANTS).concat([...MODES]))
+  let inFn: UserFn | null = null
   const visitE = (e: Expr, scope: Set<string>) => {
+    if (e.k === 'call' && e.name === 'attachInterrupt') {
+      visitE(e.args[0], scope)
+      return
+    }
     if (e.k === 'var' && !scope.has(e.name)) throw new ParseError(e.line, `"${e.name}" hasn't been declared. Add a line like: int ${e.name} = 0;`)
     if (e.k === 'call') e.args.forEach((x) => visitE(x, scope))
     if (e.k === 'un') visitE(e.e, scope)
@@ -549,7 +665,13 @@ function checkNames(prog: Program) {
         if (!scope.has(s.name)) throw new ParseError(s.line, `"${s.name}" hasn't been declared. Add a line like: int ${s.name} = 0;`)
         if (s.e) visitE(s.e, scope)
       } else if (s.k === 'call') visitE(s.call, scope)
-      else if (s.k === 'if') {
+      else if (s.k === 'return') {
+        if (s.e) {
+          if (inFn?.returns === 'void') throw new ParseError(s.line, `${inFn.name}() is void, so it can't give back a value. Change void to int, or use plain return;`)
+          if (!inFn) throw new ParseError(s.line, 'setup() and loop() can’t give back a value. Use plain return; to end early.')
+          visitE(s.e, scope)
+        }
+      } else if (s.k === 'if') {
         visitE(s.cond, scope)
         visit(s.then, new Set(scope))
         if (s.else) visit(s.else, new Set(scope))
@@ -569,6 +691,11 @@ function checkNames(prog: Program) {
   visit(prog.globals, globals)
   visit(prog.setup, new Set(globals))
   visit(prog.loop, new Set(globals))
+  for (const f of Object.values(prog.functions)) {
+    inFn = f
+    visit(f.body, new Set([...globals, ...f.params.map((p) => p.name)]))
+  }
+  inFn = null
 }
 
 const LIBRARIES = ['Arduino.h', 'Servo.h', 'Wire.h', 'SPI.h', 'LiquidCrystal_I2C.h', 'Adafruit_Sensor.h', 'Adafruit_BME280.h']
@@ -673,10 +800,23 @@ class RuntimeError extends Error {
   }
 }
 
+class ReturnSignal {
+  v: number
+  constructor(v: number) {
+    this.v = v
+  }
+}
+
 /** Runs a parsed program in real time. Call stop() to end it. */
 export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () => void } {
   const pins: Record<number, PinState> = {}
-  const vars = new Map<string, number>()
+  const vars = new Map<string, number>() // globals
+  let local: Map<string, number> | null = null // the running function's variables
+  const getVar = (name: string) => (local?.has(name) ? local.get(name) : vars.get(name))
+  const setVar = (name: string, v: number) => {
+    if (local && (local.has(name) || !vars.has(name))) local.set(name, v)
+    else vars.set(name, v)
+  }
   const floats = new Set<string>()
   let serialBegun = false
   const servos = new Map(program.objects.filter((o) => o.cls === 'Servo').map((o) => [o.name, { pin: null as number | null, angle: 90 }]))
@@ -719,7 +859,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       case 'var': return floats.has(e.name)
       case 'un': return e.op === '-' && isF(e.e)
       case 'bin': return ['+', '-', '*', '/'].includes(e.op) && (isF(e.a) || isF(e.b))
-      case 'call': return !!methodOf(e)?.float || (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
+      case 'call': return (!!e.user && program.functions[e.name]?.returns === 'float') || !!methodOf(e)?.float || (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
       default: return false
     }
   }
@@ -758,6 +898,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       case 'str':
         return 0
       case 'var':
+        if (local?.has(e.name)) return local.get(e.name)!
         if (vars.has(e.name)) return vars.get(e.name)!
         if (e.name in CONSTANTS) return CONSTANTS[e.name]
         return 0
@@ -765,9 +906,12 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         return e.op === '!' ? (evalE(e.e) ? 0 : 1) : -evalE(e.e)
       case 'call': {
         if (e.obj) return objCall(e)
+        if (e.user) return runSync(callUser(e), 'value')
         const a = e.args.map(evalE)
         switch (e.name) {
           case 'millis': return Date.now() - start
+          case 'micros': return (Date.now() - start) * 1000
+          case 'digitalPinToInterrupt': return a[0] === 2 ? 0 : a[0] === 3 ? 1 : -1
           case 'analogRead': return analogIn(a[0], e.line)
           case 'map':
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
@@ -905,6 +1049,67 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     return m === 'readTemperature' ? env.temperature : m === 'readHumidity' ? env.humidity : env.pressure
   }
 
+  /** Run one of the sketch's own functions with fresh local variables. */
+  function* callUser(c: CallExpr): Generator<Yield, number> {
+    const f = program.functions[c.name]
+    const args = c.args.map(evalE)
+    const saved = local
+    const frame = new Map<string, number>()
+    f.params.forEach((p, i) => {
+      if (p.float) floats.add(p.name)
+      else floats.delete(p.name)
+      frame.set(p.name, p.float ? args[i] : Math.trunc(args[i]))
+    })
+    if (depth > 200) throw new RuntimeError(c.line, `${c.name}() keeps calling itself and never stops.`)
+    depth++
+    local = frame
+    try {
+      yield* exec(f.body)
+      return 0
+    } catch (x) {
+      if (x instanceof ReturnSignal) return f.returns === 'float' ? x.v : Math.trunc(x.v)
+      throw x
+    } finally {
+      local = saved
+      depth--
+    }
+  }
+  let depth = 0
+
+  /** Run a function straight through (inside an expression, or as an interrupt). */
+  const runSync = (gen: Generator<Yield, number>, why: 'value' | 'isr'): number => {
+    for (;;) {
+      const r = gen.next()
+      if (r.done) return r.value
+      if ('delay' in r.value && r.value.delay > 0)
+        warn(`syncdelay${why}`, why === 'isr' ? 'delay() doesn’t work inside an interrupt function on a real Arduino, so the simulator skips it. Keep interrupt functions short: set a variable and get out.' : 'delay() inside a function that gives back a value is skipped by the simulator. Call that function on its own line to let the delay happen.')
+    }
+  }
+
+  // ----- interrupts -----
+  const isrs = new Map<number, { fn: string; mode: number; last: number }>()
+  let interruptsOn = true
+  const pollIsrs = () => {
+    if (stopped || !interruptsOn) return
+    for (const [pin, isr] of isrs) {
+      const v = read(pin)
+      const fire = isr.mode === 3 ? isr.last === 0 && v === 1 : isr.mode === 2 ? isr.last === 1 && v === 0 : isr.mode === 1 ? isr.last !== v : v === 0
+      isr.last = v
+      if (!fire) continue
+      try {
+        runSync(callUser({ k: 'call', name: isr.fn, args: [], line: 0, user: true }), 'isr')
+      } catch (e) {
+        if (e instanceof RuntimeError) {
+          stopped = true
+          cb.onError?.({ line: e.line, message: e.message })
+          return
+        }
+        throw e
+      }
+    }
+  }
+  const isrTimer = setInterval(pollIsrs, 4)
+
   function* exec(list: Stmt[]): Generator<Yield> {
     for (const s of list) {
       yield { line: s.line }
@@ -912,15 +1117,15 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         if (s.float) floats.add(s.name)
         else floats.delete(s.name)
         const v = s.init ? evalE(s.init) : 0
-        vars.set(s.name, s.float ? v : Math.trunc(v))
+        ;(local ?? vars).set(s.name, s.float ? v : Math.trunc(v))
       } else if (s.k === 'assign') {
-        const cur = vars.get(s.name) ?? 0
+        const cur = getVar(s.name) ?? 0
         const v = s.e ? evalE(s.e) : 0
         if (s.op === '/=' && v === 0) throw new RuntimeError(s.line, 'Division by zero.')
         const intDiv = s.op === '/=' && !floats.has(s.name) && !(s.e && isF(s.e))
         let next = s.op === '=' ? v : s.op === '+=' ? cur + v : s.op === '-=' ? cur - v : s.op === '*=' ? cur * v : s.op === '/=' ? (intDiv ? Math.trunc(cur / v) : cur / v) : s.op === '++' ? cur + 1 : cur - 1
         if (!floats.has(s.name)) next = Math.trunc(next)
-        vars.set(s.name, next)
+        setVar(s.name, next)
       } else if (s.k === 'if') {
         yield* exec(evalE(s.cond) ? s.then : (s.else ?? []))
       } else if (s.k === 'while') {
@@ -935,9 +1140,26 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           if (s.update) yield* exec([s.update])
           yield { line: s.line }
         }
+      } else if (s.k === 'return') {
+        throw new ReturnSignal(s.e ? evalE(s.e) : 0)
       } else if (s.k === 'call') {
         const { name, args } = s.call
-        if (s.call.obj) {
+        if (s.call.user) {
+          yield* callUser(s.call)
+        } else if (name === 'attachInterrupt') {
+          const n = evalE(args[0])
+          const pin = n === 0 ? 2 : n === 1 ? 3 : -1
+          if (pin < 0) throw new RuntimeError(s.line, 'On an Uno only pins 2 and 3 can use interrupts. Use digitalPinToInterrupt(2) or digitalPinToInterrupt(3).')
+          const fn = (args[1] as { name: string }).name
+          const mode = CONSTANTS[(args[2] as { name: string }).name]
+          if (pins[pin]?.mode !== 'INPUT_PULLUP' && pins[pin]?.mode !== 'INPUT') warn(`isrmode${pin}`, `Set pinMode(${pin}, INPUT_PULLUP) before attaching the interrupt, or the pin floats and fires at random.`)
+          isrs.set(pin, { fn, mode, last: read(pin) })
+        } else if (name === 'detachInterrupt') {
+          const n = evalE(args[0])
+          isrs.delete(n === 0 ? 2 : n === 1 ? 3 : -1)
+        } else if (name === 'interrupts' || name === 'noInterrupts') {
+          interruptsOn = name === 'interrupts'
+        } else if (s.call.obj) {
           objCall(s.call)
         } else if (name === 'tone') {
           const pin = evalE(args[0])
@@ -1014,6 +1236,15 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       showLcd(o.name)
     } else if (o.cls === 'Adafruit_BME280') bmes.set(o.name, { addr: null })
   }
+  /** setup() or loop(): its own variables, and "return;" ends it early. */
+  function* top(list: Stmt[]): Generator<Yield> {
+    local = new Map()
+    try {
+      yield* exec(list)
+    } catch (x) {
+      if (!(x instanceof ReturnSignal)) throw x
+    }
+  }
   let gen: Generator<Yield> = exec(program.globals)
   let phase: 'globals' | 'setup' | 'loop' = 'globals'
   let passDelay = 0
@@ -1028,7 +1259,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         if (r.done) {
           if (phase === 'globals') {
             phase = 'setup'
-            gen = exec(program.setup)
+            gen = top(program.setup)
             continue
           }
           const fast = phase === 'loop' && passDelay === 0
@@ -1048,7 +1279,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           passLow.clear()
           phase = 'loop'
           passDelay = 0
-          gen = exec(program.loop)
+          gen = top(program.loop)
           if (fast) {
             timer = setTimeout(step, 10)
             return
@@ -1078,6 +1309,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     stop: () => {
       stopped = true
       if (timer) clearTimeout(timer)
+      clearInterval(isrTimer)
     },
   }
 }
