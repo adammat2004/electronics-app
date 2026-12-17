@@ -23,6 +23,7 @@ export default function Layout() {
           <NavLink to="/path">Learning path</NavLink>
           <NavLink to="/theory/ohms-law">Theory</NavLink>
           <NavLink to="/projects/blink-led">Projects</NavLink>
+          <NavLink to="/workbench">Workbench</NavLink>
           <NavLink to="/glossary">Parts &amp; glossary</NavLink>
         </nav>
         <div className="level-chip">

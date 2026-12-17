@@ -5,6 +5,7 @@ import { useProgress } from '../state/progress'
 import { parseSketch, runProgram, type PinState } from '../sim/sketch'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
+import Workbench from '../components/Workbench'
 
 export default function ProjectRoute() {
   const { id } = useParams()
@@ -44,6 +45,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
   const [runError, setRunError] = useState<{ line: number; message: string } | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState(false)
+  const [diy, setDiy] = useState(false)
   const parsed = useMemo(() => parseSketch(code), [code])
   const runner = useRef<{ stop: () => void } | null>(null)
 
@@ -154,7 +156,15 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <section className="stack" style={{ flex: '999 1 560px', minWidth: 0, gap: 16 }}>
           <div className="card stack" style={{ padding: 16, gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: 18 }}>{sim ? 'Simulator' : 'Wiring diagram'}</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: 18 }}>{sim ? 'Simulator' : 'Wiring diagram'}</h2>
+                {project.build && (
+                  <div role="group" aria-label="Circuit" className="segmented small">
+                    <button type="button" aria-pressed={!diy} onClick={() => setDiy(false)}>Ready-made</button>
+                    <button type="button" aria-pressed={diy} onClick={() => setDiy(true)}>Build it yourself</button>
+                  </div>
+                )}
+              </div>
               {sim && (
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <span className="muted" style={{ fontSize: 14 }} aria-live="polite">{running ? 'Running' : parsed.ok ? 'Stopped' : 'Fix the code to run'}</span>
@@ -166,7 +176,14 @@ function ProjectPage({ projectId }: { projectId: string }) {
                 </div>
               )}
             </div>
-            <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+            {diy && project.build ? (
+              <>
+                <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>{project.build.brief}</p>
+                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+              </>
+            ) : (
+              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+            )}
             {sim && project.buttonPin !== undefined && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <button

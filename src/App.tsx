@@ -11,6 +11,7 @@ import SeriesParallel from './pages/SeriesParallel'
 import DigitalPins from './pages/DigitalPins'
 import Pullups from './pages/Pullups'
 import Pwm from './pages/Pwm'
+import WorkbenchPage from './pages/WorkbenchPage'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="theory/pullups" element={<Pullups />} />
           <Route path="theory/pwm" element={<Pwm />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
+          <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="*" element={<NotFound />} />
         </Route>

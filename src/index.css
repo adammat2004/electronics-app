@@ -112,3 +112,23 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 @keyframes flow { to { stroke-dashoffset: -18; } }
 .flow { animation: flow linear infinite; }
 @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+
+/* Workbench: pick parts and plug them in */
+.workbench { display: flex; gap: 14px; align-items: flex-start; outline: none; }
+.palette { flex: 0 0 150px; display: flex; flex-direction: column; gap: 14px; background: var(--soft); border-radius: 12px; padding: 12px; max-height: 640px; overflow-y: auto; }
+.palette-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: var(--surface); font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; text-align: left; }
+.palette-title { font-family: Inter, sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.palette-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.palette-item.swatch { justify-content: center; padding: 4px 0; min-height: 34px; }
+.palette-item:hover { border-color: var(--line-strong); }
+.palette-item[aria-pressed='true'] { border-color: var(--amber); background: var(--amber-soft); box-shadow: 0 0 0 1px var(--amber); }
+.bench-prompt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 10px; background: var(--soft); font-size: 14.5px; line-height: 1.4; }
+.bench-prompt.active { background: var(--amber-soft); color: #5c3a00; font-weight: 500; }
+.bench-prompt.bad { background: var(--bad-soft); color: var(--bad); font-weight: 500; }
+.bench-result { border-radius: 10px; padding: 12px 16px; font-size: 15px; line-height: 1.5; }
+.bench-result ul { margin: 6px 0 0; padding-left: 20px; }
+.bench-result.good { background: var(--good-soft); color: var(--good); }
+.bench-result.bad { background: var(--bad-soft); color: #7a1a12; }
+@media (max-width: 900px) { .workbench { flex-direction: column; } .palette { flex: none; width: 100%; max-height: none; flex-direction: row; flex-wrap: wrap; } }
+.segmented.small { padding: 3px; }
+.segmented.small button { min-height: 32px; padding: 5px 12px; font-size: 13.5px; }

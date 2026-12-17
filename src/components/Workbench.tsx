@@ -1,0 +1,446 @@
+import type React from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import ArduinoUno from './hardware/ArduinoUno'
+import Breadboard, { type HoleId } from './hardware/Breadboard'
+import { Led, PushButton, Resistor, Transistor, Wire, resistorBands } from './hardware/Parts'
+import { BB, UNO } from './hardware/Scene'
+import {
+  BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
+  UNO_TOP_LEFT, UNO_TOP_LEFT_X, UNO_TOP_RIGHT, UNO_TOP_RIGHT_X, UNO_TOP_Y, add, type Point, type RailId,
+} from './hardware/geometry'
+import {
+  LED_HEX, LEGS_TO_CLICK, boardPos, checkBuild, expandLegs, netsOf, ohmsLabel, pinLabel, placementProblem,
+  type Challenge, type CheckResult, type LedColor, type PartKind, type Placed,
+} from '../sim/build'
+
+const W = BB.x + BB_W + 16
+const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16
+
+// ---------- Arduino header pins you can plug a wire into ----------
+
+interface UnoPin { id: string; label: string; p: Point }
+function headerPins(): UnoPin[] {
+  const out: UnoPin[] = []
+  const top = (labels: readonly string[], x0: number) =>
+    labels.forEach((l, i) => {
+      const clean = l.replace('~', '').replace(/^TX→|^RX←/, '')
+      const id = l === 'GND' ? 'GND_TOP' : /^\d+$/.test(clean) ? `D${clean}` : clean
+      out.push({ id, label: id === 'GND_TOP' ? 'GND (top header)' : pinLabel(id), p: add(UNO, { x: x0 + PITCH / 2 + i * PITCH, y: UNO_TOP_Y }) })
+    })
+  let gnd = 0
+  const bottom = (labels: readonly string[], x0: number) =>
+    labels.forEach((l, i) => {
+      if (!l) return
+      const id = l === 'GND' ? (gnd++ === 0 ? 'GND' : 'GND2') : l
+      out.push({ id, label: id === 'GND2' ? 'GND (second)' : l, p: add(UNO, { x: x0 + PITCH / 2 + i * PITCH, y: UNO_BOTTOM_Y }) })
+    })
+  top(UNO_TOP_LEFT, UNO_TOP_LEFT_X)
+  top(UNO_TOP_RIGHT, UNO_TOP_RIGHT_X)
+  bottom(UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X)
+  bottom(UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X)
+  return out
+}
+const UNO_PINS = headerPins()
+
+/** Scene position of any point id. */
+function pos(id: string): Point {
+  if (id.startsWith('uno:')) return UNO_PINS.find((x) => x.id === id.slice(4))?.p ?? UNO
+  return add(BB, boardPos(id) ?? { x: 0, y: 0 })
+}
+
+const ALL_HOLES: string[] = [
+  ...BB_ROWS.flatMap((r) => Array.from({ length: BB_COLS }, (_, i) => `${r}${i + 1}`)),
+  ...(['top-', 'top+', 'bottom+', 'bottom-'] as RailId[]).flatMap((r) => Array.from({ length: RAIL_HOLES }, (_, i) => `${r}:${i + 1}`)),
+]
+
+function holeLabel(id: string) {
+  const m = /^((top|bottom)([+-])):(\d+)$/.exec(id)
+  if (m) return `${m[2]} ${m[3] === '+' ? 'plus' : 'minus'} rail, hole ${m[4]}`
+  return `Hole ${id}`
+}
+
+function pointLabel(id: string) {
+  return id.startsWith('uno:') ? `Arduino ${pinLabel(id.slice(4))}` : holeLabel(id).replace(/^Hole /, 'hole ')
+}
+
+// ---------- palette ----------
+
+type Tool =
+  | { kind: 'wire'; wireColor: string; name: string }
+  | { kind: 'resistor'; ohms: number; name: string }
+  | { kind: 'led'; color: LedColor; name: string }
+  | { kind: 'button'; name: string }
+  | { kind: 'npn'; name: string }
+
+const WIRES: Tool[] = [
+  { kind: 'wire', wireColor: '#E5484D', name: 'Red wire' },
+  { kind: 'wire', wireColor: '#2B2D31', name: 'Black wire' },
+  { kind: 'wire', wireColor: '#2F6FD0', name: 'Blue wire' },
+  { kind: 'wire', wireColor: '#F0B90B', name: 'Yellow wire' },
+  { kind: 'wire', wireColor: '#3A9A47', name: 'Green wire' },
+]
+const RESISTORS: Tool[] = [220, 1000, 10000].map((ohms) => ({ kind: 'resistor', ohms, name: `${ohmsLabel(ohms)} resistor` }))
+const LEDS: Tool[] = (['red', 'yellow', 'green', 'blue'] as LedColor[]).map((color) => ({ kind: 'led', color, name: `${color[0].toUpperCase()}${color.slice(1)} LED` }))
+const OTHER: Tool[] = [
+  { kind: 'button', name: 'Push button' },
+  { kind: 'npn', name: 'NPN transistor' },
+]
+
+const PROMPTS: Record<PartKind, string[]> = {
+  wire: ['Click where the wire starts: a breadboard hole or an Arduino pin.', 'Now click where the wire ends.'],
+  resistor: ['Click a hole for one leg of the resistor.', 'Click a hole for its other leg. Resistors work either way round.'],
+  led: ['Click a hole for the LED’s long leg (+).', 'Click a hole for its short leg (−), next to the first one.'],
+  button: ['Click a column for the button’s left legs. It straddles the middle gap and its right legs go two columns along.'],
+  npn: ['Click a hole for the emitter (left leg). The base and collector fill the next two holes to the right.'],
+}
+
+function ToolIcon({ tool }: { tool: Tool }) {
+  const box = (children: ReactNode) => <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">{children}</svg>
+  switch (tool.kind) {
+    case 'wire':
+      return box(<path d="M3 17 C10 2, 24 2, 31 17" fill="none" stroke={tool.wireColor} strokeWidth="4" strokeLinecap="round" />)
+    case 'resistor': {
+      const bands = resistorBands(tool.ohms)
+      return box(
+        <>
+          <line x1="1" y1="11" x2="33" y2="11" stroke="#A9AEB5" strokeWidth="2" />
+          <rect x="8" y="5" width="18" height="12" rx="5" fill="#D9BB8C" />
+          {bands.slice(0, 3).map((c, i) => <rect key={i} x={11 + i * 4} y="5" width="2.2" height="12" fill={c} />)}
+        </>,
+      )
+    }
+    case 'led':
+      return box(
+        <>
+          <line x1="14" y1="14" x2="14" y2="22" stroke="#A9AEB5" strokeWidth="2" />
+          <line x1="20" y1="14" x2="20" y2="20" stroke="#A9AEB5" strokeWidth="2" />
+          <circle cx="17" cy="9" r="8" fill={LED_HEX[tool.color]} />
+          <ellipse cx="14.5" cy="6.5" rx="2.4" ry="1.6" fill="#fff" opacity="0.6" />
+        </>,
+      )
+    case 'button':
+      return box(
+        <>
+          <rect x="7" y="1" width="20" height="20" rx="2" fill="#C9CDD3" stroke="#8A9099" />
+          <circle cx="17" cy="11" r="6" fill="#3A3D43" />
+        </>,
+      )
+    case 'npn':
+      return box(
+        <>
+          {[11, 17, 23].map((x) => <line key={x} x1={x} y1="13" x2={x} y2="22" stroke="#A9AEB5" strokeWidth="2" />)}
+          <path d="M7 14 H27 A10 10 0 0 0 7 14 Z" fill="#23252A" />
+        </>,
+      )
+  }
+}
+
+// ---------- saving ----------
+
+function load(key: string): Placed[] {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as Placed[]) : []
+  } catch {
+    return []
+  }
+}
+
+let counter = 0
+const newId = () => `p${Date.now().toString(36)}${(counter++).toString(36)}`
+
+// ---------- the workbench ----------
+
+interface Props {
+  /** Where this build is saved in the browser. */
+  storageKey: string
+  /** Circuit to check against. Without one, it's a free build. */
+  challenge?: Challenge
+  /** How bright each Arduino pin would make an LED (from the simulator). */
+  brightness?: (pin: number) => number
+  pressed?: boolean
+  onPress?: (down: boolean) => void
+  /** Shown after "That’s the right circuit." */
+  doneNote?: string
+  /** Called with the latest check whenever the build changes. */
+  onCheck?: (r: CheckResult | null) => void
+}
+
+/** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
+export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.' }: Props) {
+  const [parts, setParts] = useState<Placed[]>(() => load(storageKey))
+  const [tool, setTool] = useState<Tool | null>(null)
+  const [pending, setPending] = useState<string[]>([])
+  const [problem, setProblem] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [probe, setProbe] = useState<string | null>(null)
+  const [cursor, setCursor] = useState<Point | null>(null)
+  const [showCheck, setShowCheck] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const svgRef = useRef<SVGSVGElement>(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(parts))
+    } catch {
+      // Storage unavailable: the build lasts until the page closes.
+    }
+  }, [storageKey, parts])
+
+  const result = useMemo(() => (challenge ? checkBuild(parts, challenge) : null), [parts, challenge])
+  useEffect(() => {
+    onCheck?.(result)
+  }, [result, onCheck])
+
+  const pickTool = (t: Tool) => {
+    const same = tool?.name === t.name
+    setTool(same ? null : t)
+    setPending([])
+    setProblem(null)
+    setSelected(null)
+    setProbe(null)
+  }
+  const cancel = () => {
+    setTool(null)
+    setPending([])
+    setProblem(null)
+  }
+
+  const onPoint = (id: string) => {
+    if (!tool) {
+      setSelected(null)
+      setProbe(probe === id ? null : id)
+      return
+    }
+    const why = placementProblem(tool.kind, pending, id, parts)
+    if (why) {
+      setProblem(why)
+      return
+    }
+    setProblem(null)
+    const next = [...pending, id]
+    if (next.length < LEGS_TO_CLICK[tool.kind]) {
+      setPending(next)
+      return
+    }
+    const legs = next.length === 1 ? expandLegs(tool.kind, id)! : next
+    const part: Placed = { id: newId(), kind: tool.kind, legs }
+    if (tool.kind === 'wire') part.wireColor = tool.wireColor
+    if (tool.kind === 'resistor') part.ohms = tool.ohms
+    if (tool.kind === 'led') part.color = tool.color
+    setParts([...parts, part])
+    setPending([])
+    // Keep the wire tool in hand: circuits need lots of wires.
+    if (tool.kind !== 'wire') setTool(null)
+  }
+
+  const remove = (id: string) => {
+    setParts(parts.filter((x) => x.id !== id))
+    setSelected(null)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      cancel()
+      setSelected(null)
+      setProbe(null)
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+      e.preventDefault()
+      remove(selected)
+    }
+  }
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pending.length || !svgRef.current) return
+    const ctm = svgRef.current.getScreenCTM()
+    if (!ctm) return
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+    setCursor({ x: pt.x, y: pt.y })
+  }
+
+  // Which holes the probed point is joined to (through strips, rails and wires).
+  const probed = useMemo(() => {
+    if (!probe) return null
+    const net = netsOf(parts, pressed)
+    const target = net(probe)
+    return {
+      holes: new Set(ALL_HOLES.filter((h) => net(h) === target)),
+      pins: new Set(UNO_PINS.filter((x) => net(`uno:${x.id}`) === target).map((x) => x.id)),
+    }
+  }, [probe, parts, pressed])
+
+  const highlight = probed?.holes ?? new Set(pending.filter((p) => !p.startsWith('uno:')))
+  const highlightPins = probed?.pins ?? new Set(pending.filter((p) => p.startsWith('uno:')).map((p) => p.slice(4)))
+
+  // An LED lights only once the whole circuit is right.
+  const ledBrightness = (part: Placed) => {
+    if (!result?.ok || !challenge || !brightness) return 0
+    const name = Object.keys(result.mapping).find((n) => result.mapping[n] === part.id)
+    const pin = name ? challenge.parts[name].pin : undefined
+    return pin === undefined ? 0 : brightness(pin)
+  }
+  const buttonLive = !!(result?.ok && challenge?.buttonPin !== undefined && onPress)
+
+  const placing = !!tool
+  const partProps = (x: Placed) => ({
+    onClick: (e: React.MouseEvent) => {
+      if (placing) return
+      e.stopPropagation()
+      setProbe(null)
+      setSelected(selected === x.id ? null : x.id)
+    },
+    style: {
+      cursor: placing ? undefined : 'pointer',
+      pointerEvents: placing ? ('none' as const) : undefined,
+      filter: selected === x.id ? 'drop-shadow(0 0 3px #0FA3A3) drop-shadow(0 0 2px #0FA3A3)' : undefined,
+    },
+  })
+
+  const ordered = [...parts.filter((x) => x.kind !== 'wire'), ...parts.filter((x) => x.kind === 'wire')]
+  const prompt = tool ? PROMPTS[tool.kind][pending.length] : null
+  const selectedPart = parts.find((x) => x.id === selected)
+
+  const describePart = (x: Placed) => {
+    const where = x.legs.map(pointLabel)
+    switch (x.kind) {
+      case 'wire': return `Wire from ${where[0]} to ${where[1]}`
+      case 'resistor': return `${ohmsLabel(x.ohms ?? 0)} resistor from ${where[0]} to ${where[1]}`
+      case 'led': return `${x.color} LED, long leg in ${where[0]}, short leg in ${where[1]}`
+      case 'button': return `Push button across columns ${x.legs[0].slice(1)} and ${x.legs[2].slice(1)}`
+      case 'npn': return `Transistor: E in ${where[0]}, B in ${where[1]}, C in ${where[2]}`
+    }
+  }
+
+  const paletteGroup = (title: string, tools: Tool[], compact = false) => (
+    <div className="stack" style={{ gap: 6 }}>
+      <h3 className="palette-title">{title}</h3>
+      <div className={compact ? 'palette-swatches' : 'stack'} style={compact ? undefined : { gap: 6 }}>
+        {tools.map((t) => (
+          <button key={t.name} type="button" className={`palette-item${compact ? ' swatch' : ''}`} aria-pressed={tool?.name === t.name} aria-label={compact ? t.name : undefined} title={t.name} onClick={() => pickTool(t)}>
+            <ToolIcon tool={t} />
+            {!compact && t.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="workbench" onKeyDown={onKeyDown}>
+      <aside className="palette" aria-label="Parts">
+        {paletteGroup('Wires', WIRES, true)}
+        {paletteGroup('Resistors', RESISTORS)}
+        {paletteGroup('LEDs', LEDS, true)}
+        {paletteGroup('Other parts', OTHER)}
+      </aside>
+
+      <div className="stack" style={{ gap: 10, minWidth: 0, flex: 1 }}>
+        <div className={`bench-prompt${problem ? ' bad' : tool ? ' active' : ''}`} aria-live="polite">
+          {problem ?? prompt ?? (parts.length ? 'Pick another part on the left, click a part to select it, or click any hole to see what it’s connected to.' : 'Pick a part on the left, then click holes on the breadboard to plug it in.')}
+          {tool && (
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 32, padding: '4px 12px', fontSize: 13, marginLeft: 'auto' }} onClick={cancel}>
+              {tool.kind === 'wire' && !pending.length ? 'Done with wires' : 'Cancel'}
+            </button>
+          )}
+        </div>
+
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          role="group"
+          aria-label="Workbench: an Arduino Uno and a breadboard you can plug parts into"
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => setCursor(null)}
+          style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10, display: 'block', touchAction: 'manipulation' }}
+        >
+          <rect width={W} height={H} fill="#ECEAE3" onClick={() => { setSelected(null); setProbe(null) }} />
+          <ArduinoUno x={UNO.x} y={UNO.y} ledL={(brightness?.(13) ?? 0) > 0.02} />
+          <Breadboard x={BB.x} y={BB.y} highlight={highlight} highlightColor={probed ? '#0FA3A3' : '#F5A524'} onHole={(h: HoleId) => onPoint(h)} holeLabel={holeLabel} />
+          {UNO_PINS.map((pin) => {
+            const lit = highlightPins.has(pin.id)
+            return (
+              <g key={pin.id} role="button" tabIndex={0} aria-label={`Arduino ${pin.label}`} className="bb-hole" style={{ cursor: 'pointer', outline: 'none' }}
+                onClick={() => onPoint(`uno:${pin.id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onPoint(`uno:${pin.id}`)
+                  }
+                }}>
+                <rect x={pin.p.x - PITCH / 2} y={pin.p.y - PITCH / 2} width={PITCH} height={PITCH} fill="transparent" />
+                <rect x={pin.p.x - 5.5} y={pin.p.y - 5.5} width="11" height="11" rx="2" fill={lit ? (probed ? '#0FA3A3' : '#F5A524') : 'transparent'} opacity="0.55" />
+              </g>
+            )
+          })}
+
+          {ordered.map((x) => {
+            const p = x.legs.map(pos)
+            switch (x.kind) {
+              case 'wire': {
+                const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)
+                return <g key={x.id} {...partProps(x)}><Wire from={p[0]} to={p[1]} color={x.wireColor ?? '#E5484D'} sag={-12 - Math.min(70, d * 0.18)} title={describePart(x)} /></g>
+              }
+              case 'resistor':
+                return <g key={x.id} {...partProps(x)}><Resistor from={p[0]} to={p[1]} ohms={x.ohms ?? 220} /></g>
+              case 'led':
+                return <g key={x.id} {...partProps(x)}><Led anode={p[0]} cathode={p[1]} color={LED_HEX[x.color ?? 'red']} brightness={ledBrightness(x)} /></g>
+              case 'button':
+                return (
+                  <g key={x.id} {...partProps(x)}>
+                    <PushButton topLeft={p[0]} bottomLeft={p[1]} topRight={p[2]} bottomRight={p[3]} pressed={pressed} onPress={buttonLive && !placing ? onPress : undefined} />
+                  </g>
+                )
+              case 'npn':
+                return <g key={x.id} {...partProps(x)}><Transistor e={p[0]} b={p[1]} c={p[2]} /></g>
+            }
+          })}
+
+          {pending.length > 0 && cursor && (
+            <line x1={pos(pending[0]).x} y1={pos(pending[0]).y} x2={cursor.x} y2={cursor.y} stroke={tool?.kind === 'wire' ? tool.wireColor : '#8A9099'} strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" opacity="0.8" style={{ pointerEvents: 'none' }} />
+          )}
+        </svg>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {selectedPart && (
+            <>
+              <span style={{ fontSize: 14 }}><strong>Selected:</strong> {describePart(selectedPart)}</span>
+              <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => remove(selectedPart.id)}>Remove</button>
+            </>
+          )}
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!parts.length} onClick={() => { setParts(parts.slice(0, -1)); setSelected(null) }}>Undo</button>
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!parts.length}
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true)
+                  setTimeout(() => setConfirmClear(false), 3000)
+                  return
+                }
+                setParts([])
+                setConfirmClear(false)
+                setSelected(null)
+                setProbe(null)
+              }}>
+              {confirmClear ? 'Click again to clear' : 'Clear board'}
+            </button>
+            {challenge && <button type="button" className="btn btn-primary" style={{ minHeight: 36, padding: '6px 14px', fontSize: 14 }} onClick={() => setShowCheck(true)}>Check my circuit</button>}
+          </span>
+        </div>
+
+        {challenge && result && (result.ok || showCheck) && (
+          <div className={`bench-result ${result.ok ? 'good' : 'bad'}`} role="status">
+            {result.ok ? (
+              <p><strong>That’s the right circuit.</strong> {doneNote}</p>
+            ) : (
+              <>
+                <p><strong>Not quite yet.</strong></p>
+                <ul>{result.messages.map((m) => <li key={m}>{m}</li>)}</ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

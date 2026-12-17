@@ -4,6 +4,8 @@ import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
 import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
+import { BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD } from './builds'
+import type { Challenge } from '../sim/build'
 import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
 
 export interface CircuitProps {
@@ -25,6 +27,8 @@ export interface Project {
   /** Pin wired to a push button that pulls it to GND when pressed. */
   buttonPin?: number
   Circuit: ComponentType<CircuitProps>
+  /** The circuit learners can build themselves on the workbench. */
+  build?: Challenge
 }
 
 export const PROJECTS: Project[] = [
@@ -38,6 +42,7 @@ export const PROJECTS: Project[] = [
     parts: ['Arduino Uno and USB cable', 'Breadboard', 'Red LED', '220 Ω resistor (red, red, brown)', '3 jumper wires'],
     theory: { href: '/theory/ohms-law', title: "Ohm's law" },
     Circuit: BlinkCircuit,
+    build: BLINK_BUILD,
   },
   {
     id: BUTTON_ID,
@@ -50,6 +55,7 @@ export const PROJECTS: Project[] = [
     theory: { href: '/theory/pullups', title: 'Buttons and pull-up resistors' },
     buttonPin: 2,
     Circuit: ButtonCircuit,
+    build: BUTTON_BUILD,
   },
   {
     id: FADER_ID,
@@ -61,6 +67,7 @@ export const PROJECTS: Project[] = [
     parts: ['Everything from Blink an LED', 'Move one wire to pin 9'],
     theory: { href: '/theory/pwm', title: 'PWM: fake analog' },
     Circuit: FaderCircuit,
+    build: FADER_BUILD,
   },
   {
     id: TRAFFIC_ID,
@@ -72,5 +79,6 @@ export const PROJECTS: Project[] = [
     parts: ['Arduino Uno and USB cable', 'Breadboard', 'Red, yellow and green LEDs', '3 × 220 Ω resistors', '7 jumper wires'],
     theory: { href: '/theory/series-parallel', title: 'Series and parallel circuits' },
     Circuit: TrafficCircuit,
+    build: TRAFFIC_BUILD,
   },
 ]

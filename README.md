@@ -20,3 +20,7 @@ npm run dev     # open the printed localhost URL
 npm test        # simulator tests
 npm run build   # static site in dist/
 ```
+
+## Workbench
+
+Every project has a **Build it yourself** view, and `/workbench` is a free bench with challenges (including a transistor switch). Pick a part on the left, click holes to plug it in, and the app checks the circuit by comparing which holes end up connected (`src/sim/build.ts`). Challenges live in `src/content/builds.ts`.

@@ -1,0 +1,77 @@
+import { chain, combine, type Challenge } from '../sim/build'
+
+const R = (n: string): [string, string] => [`${n}.a`, `${n}.b`]
+const LED = (n: string): [string, string] => [`${n}.anode`, `${n}.cathode`]
+const BTN = (n: string): [string, string] => [`${n}.l`, `${n}.r`]
+
+function ledOnPin(pin: number, title: string, id: string): Challenge {
+  return {
+    id,
+    title,
+    brief: `Wire pin ${pin} through a 220 Ω resistor and a red LED to GND. Remember the long leg of the LED faces the pin side.`,
+    parts: {
+      R1: { kind: 'resistor', label: 'the resistor', ohms: 220 },
+      LED1: { kind: 'led', label: 'the LED', color: 'red', pin },
+    },
+    alternatives: chain(`uno:D${pin}`, [R('R1'), LED('LED1')], 'uno:GND'),
+  }
+}
+
+export const BLINK_BUILD = ledOnPin(13, 'Blink an LED', 'build-blink-led')
+export const FADER_BUILD = ledOnPin(9, 'LED fader', 'build-fader')
+
+export const BUTTON_BUILD: Challenge = {
+  id: 'build-button-led',
+  title: 'Button-controlled LED',
+  brief: 'Build the Blink circuit on pin 13, then add a push button across the middle gap. Wire one side of the button to pin 2 and the other side to GND.',
+  parts: {
+    R1: { kind: 'resistor', label: 'the resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the LED', color: 'red', pin: 13 },
+    SW1: { kind: 'button', label: 'the button' },
+  },
+  alternatives: combine(chain('uno:D13', [R('R1'), LED('LED1')], 'uno:GND'), chain('uno:D2', [BTN('SW1')], 'uno:GND')),
+  buttonPin: 2,
+}
+
+export const TRAFFIC_BUILD: Challenge = {
+  id: 'build-traffic-light',
+  title: 'Traffic light',
+  brief: 'Three LED circuits side by side: red on pin 12, yellow on pin 11 and green on pin 10. Each LED gets its own 220 Ω resistor, and all three share GND.',
+  parts: {
+    R1: { kind: 'resistor', label: 'the red LED’s resistor', ohms: 220 },
+    R2: { kind: 'resistor', label: 'the yellow LED’s resistor', ohms: 220 },
+    R3: { kind: 'resistor', label: 'the green LED’s resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the red LED', color: 'red', pin: 12 },
+    LED2: { kind: 'led', label: 'the yellow LED', color: 'yellow', pin: 11 },
+    LED3: { kind: 'led', label: 'the green LED', color: 'green', pin: 10 },
+  },
+  alternatives: combine(
+    chain('uno:D12', [R('R1'), LED('LED1')], 'uno:GND'),
+    chain('uno:D11', [R('R2'), LED('LED2')], 'uno:GND'),
+    chain('uno:D10', [R('R3'), LED('LED3')], 'uno:GND'),
+  ),
+}
+
+/**
+ * A transistor switch: pin 9 drives the base through 1 kΩ, and the
+ * transistor connects the LED's circuit (powered from 5V) to GND.
+ */
+export const TRANSISTOR_BUILD: Challenge = {
+  id: 'build-transistor-switch',
+  title: 'Transistor switch',
+  brief:
+    'Let a pin switch a circuit powered from 5V. Put the transistor in with its flat side facing you: the legs are emitter (E), base (B) and collector (C), left to right. Wire pin 9 through a 1 kΩ resistor to the base, the emitter to GND, and 5V through a 220 Ω resistor and the LED (long leg first) to the collector.',
+  parts: {
+    Q1: { kind: 'npn', label: 'the transistor' },
+    R1: { kind: 'resistor', label: 'the base resistor', ohms: 1000 },
+    R2: { kind: 'resistor', label: 'the LED’s resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the LED', pin: 9 },
+  },
+  alternatives: combine(
+    chain('uno:D9', [R('R1')], 'Q1.b'),
+    [[['Q1.e', 'uno:GND']]],
+    chain('uno:5V', [R('R2'), LED('LED1')], 'Q1.c'),
+  ),
+}
+
+export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, TRANSISTOR_BUILD]

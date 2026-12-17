@@ -124,3 +124,29 @@ export function PushButton({ topLeft, topRight, bottomLeft, bottomRight, pressed
     </g>
   )
 }
+
+/**
+ * TO-92 NPN transistor (e.g. PN2222) standing in three holes side by side,
+ * seen from above with its flat face towards you. Legs: emitter, base, collector.
+ */
+export function Transistor({ e, b, c }: { e: Point; b: Point; c: Point }) {
+  const cx = b.x
+  const flatY = b.y - 10
+  const r = 12
+  return (
+    <g>
+      <title>NPN transistor: E, B, C from left to right with the flat side facing you</title>
+      {[e, b, c].map((p, i) => (
+        <g key={i}>
+          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 7} ${flatY}`} stroke="#A9AEB5" strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      <path d={`M${cx - r + 1.5} ${flatY + 3} H${cx + r + 1.5} A${r} ${r} 0 0 0 ${cx - r + 1.5} ${flatY + 3} Z`} fill="#000" opacity="0.2" />
+      <path d={`M${cx - r} ${flatY} H${cx + r} A${r} ${r} 0 0 0 ${cx - r} ${flatY} Z`} fill="#23252A" stroke="#0E0F11" />
+      <path d={`M${cx - r + 3} ${flatY - 1.5} H${cx + r - 3}`} stroke="#4A4E57" strokeWidth="1.4" />
+      <ellipse cx={cx - 4} cy={flatY - 7} rx="4" ry="2" fill="#fff" opacity="0.14" />
+      <text x={cx} y={flatY - 4} fontSize="5.2" fontFamily="Inter, Arial, sans-serif" fill="#C9CDD3" textAnchor="middle" letterSpacing="1.6">E B C</text>
+    </g>
+  )
+}
