@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
-import { parseSketch, runProgram, type PinState } from '../sim/sketch'
+import { parseSketch, runProgram, type PinState, type Program } from '../sim/sketch'
+import { parsePython, runPython, type Stmt } from '../sim/python'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
 import Workbench from '../components/Workbench'
@@ -66,8 +67,9 @@ function ProjectPage({ projectId }: { projectId: string }) {
     setLookState(v)
   }
   const [serial, setSerial] = useState('')
-  const usesSerial = /Serial\s*\./.test(code) || !!project.analog
-  const parsed = useMemo(() => parseSketch(code), [code])
+  const python = project.lang === 'python'
+  const usesSerial = python || /Serial\s*\./.test(code) || !!project.analog
+  const parsed = useMemo(() => (python ? parsePython(code) : parseSketch(code)), [code, python])
   const runner = useRef<{ stop: () => void } | null>(null)
 
   const stop = () => {
@@ -93,7 +95,14 @@ function ProjectPage({ projectId }: { projectId: string }) {
       const l = lookRef.current
       return c.kind === 'pot' ? potReading(l.pot) : c.kind === 'light' ? lightReading(l.light) : tmp36Reading(l.temp)
     }
-    runner.current = runProgram(parsed.program, { readInput: (pin) => (project.buttonPin === pin && pressedRef.current && wired() ? 0 : null), readAnalog, onSerial: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError: (e) => { setRunError(e); setRunning(false) } })
+    const readInput = (pin: number) => (project.buttonPin === pin && pressedRef.current && wired() ? 0 : null)
+    const onError = (e: { line: number; message: string }) => {
+      setRunError(e)
+      setRunning(false)
+    }
+    runner.current = python
+      ? runPython(parsed.program as Stmt[], { readInput, onOutput: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError, onDone: () => { setRunning(false); setLine(null) } })
+      : runProgram(parsed.program as Program, { readInput, readAnalog, onSerial: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError })
   }
 
   // Stop the simulation when leaving the page or switching to build mode.
@@ -240,7 +249,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
             )}
           </div>
 
-          {sim && usesSerial && <SerialMonitor text={serial} onClear={() => setSerial('')} running={running} />}
+          {sim && usesSerial && <SerialMonitor text={serial} onClear={() => setSerial('')} running={running} title={python ? 'Terminal' : undefined} />}
 
           <CodeEditor
             fileName={project.fileName}
@@ -271,11 +280,21 @@ function ProjectPage({ projectId }: { projectId: string }) {
                 ))}
               </fieldset>
               <div className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8 }}>
-                <h3 style={{ fontSize: 16 }}>Upload to your board</h3>
+                <h3 style={{ fontSize: 16 }}>{python ? 'Run it on your Pi' : 'Upload to your board'}</h3>
                 <ol style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.7 }}>
-                  <li>Plug the Arduino into your laptop by USB.</li>
-                  <li>Open the Arduino IDE and pick Board: Arduino Uno.</li>
-                  <li>Copy the sketch above, paste it in and click Upload.</li>
+                  {python ? (
+                    <>
+                      <li>On the Pi, open Thonny (or a text editor) and paste the code.</li>
+                      <li>Save it as {project.fileName} and press Run, or type python3 {project.fileName} in a terminal.</li>
+                      <li>Press Stop in Thonny, or Ctrl+C in the terminal, to end it.</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>Plug the Arduino into your laptop by USB.</li>
+                      <li>Open the Arduino IDE and pick Board: Arduino Uno.</li>
+                      <li>Copy the sketch above, paste it in and click Upload.</li>
+                    </>
+                  )}
                 </ol>
               </div>
             </div>

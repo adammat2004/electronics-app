@@ -8,6 +8,8 @@ import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, NIGHT_BUILD, THER
 import { DimmerCircuit, NightLightCircuit, ThermometerCircuit, type Look } from '../components/AnalogCircuits'
 import { DIMMER_ID, DIMMER_SKETCH, DIMMER_STEPS } from './dimmer'
 import { NIGHT_ID, NIGHT_SKETCH, NIGHT_STEPS } from './nightlight'
+import { PiButtonCircuit } from '../components/PiCircuits'
+import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
 import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
@@ -41,6 +43,8 @@ export interface Project {
   /** The circuit learners can build themselves on the workbench. */
   build?: Challenge
   analog?: AnalogControl[]
+  /** Arduino C++ (default) or Python on a Raspberry Pi. Pin numbers are BCM GPIO numbers for Python. */
+  lang?: 'arduino' | 'python'
 }
 
 export const PROJECTS: Project[] = [
@@ -131,5 +135,18 @@ export const PROJECTS: Project[] = [
     Circuit: ThermometerCircuit,
     build: THERMO_BUILD,
     analog: [{ pin: 14, kind: 'temp' }],
+  },
+  {
+    id: PI_BLINK_ID,
+    title: 'Blink and button in Python',
+    eyebrow: 'Level 4 · Raspberry Pi project',
+    fileName: 'blink.py',
+    sketch: PI_BLINK_SKETCH,
+    steps: PI_BLINK_STEPS,
+    parts: ['Raspberry Pi (any model with a 40-pin header) and power supply', 'Breadboard', 'LED', '330 Ω resistor (orange, orange, brown)', 'Push button', '4 female-to-male jumper wires', '2 short jumper wires'],
+    theory: { href: '/pi/python-gpio', title: 'Python and GPIO' },
+    buttonPin: 2,
+    Circuit: PiButtonCircuit,
+    lang: 'python',
   },
 ]

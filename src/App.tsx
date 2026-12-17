@@ -14,6 +14,9 @@ import Pwm from './pages/Pwm'
 import WorkbenchPage from './pages/WorkbenchPage'
 import Dividers from './pages/Dividers'
 import AnalogRead from './pages/AnalogRead'
+import ArduinoVsPi from './pages/ArduinoVsPi'
+import PythonGpio from './pages/PythonGpio'
+import PiSerial from './pages/PiSerial'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -48,6 +51,9 @@ export default function App() {
           <Route path="theory/pwm" element={<Pwm />} />
           <Route path="theory/dividers" element={<Dividers />} />
           <Route path="theory/analog-read" element={<AnalogRead />} />
+          <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
+          <Route path="pi/python-gpio" element={<PythonGpio />} />
+          <Route path="pi/serial" element={<PiSerial />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

@@ -1,0 +1,1497 @@
+// A small Python interpreter for Raspberry Pi GPIO scripts.
+//
+// Covers the beginner subset: variables, numbers (int and float), strings,
+// lists, if / elif / else, while, for … in range(…) or a list, def and return,
+// try / except / finally, import and from … import, and print. On top of that
+// it models gpiozero (LED, PWMLED, Button, Buzzer), RPi.GPIO, time.sleep,
+// signal.pause and serial.Serial (reading lines from an Arduino).
+//
+// Code runs as generators so sleep() and waiting for a button pause the
+// script without freezing the page, and button callbacks run alongside it.
+
+import type { PinState } from './sketch'
+
+export interface PyError {
+  line: number
+  message: string
+}
+
+// ---------- Tokens ----------
+
+type TK = 'name' | 'num' | 'str' | 'op' | 'nl' | 'indent' | 'dedent' | 'eof'
+interface Tok {
+  k: TK
+  t: string
+  line: number
+}
+
+class PyParseError extends Error {
+  line: number
+  constructor(line: number, message: string) {
+    super(message)
+    this.line = line
+  }
+}
+
+const OPS = ['**=', '//=', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '->', '+', '-', '*', '/', '%', '(', ')', '[', ']', '{', '}', ',', ':', '.', '=', '<', '>']
+
+function tokenize(src: string): Tok[] {
+  const out: Tok[] = []
+  const indents = [0]
+  const lines = src.replace(/\r\n?/g, '\n').split('\n')
+  let depth = 0 // inside brackets, newlines don't end the statement
+  for (let li = 0; li < lines.length; li++) {
+    const raw = lines[li]
+    const line = li + 1
+    let i = 0
+    if (depth === 0) {
+      let col = 0
+      while (i < raw.length && (raw[i] === ' ' || raw[i] === '\t')) {
+        col += raw[i] === '\t' ? 4 : 1
+        i++
+      }
+      if (i >= raw.length || raw[i] === '#') continue // blank or comment-only
+      const top = indents[indents.length - 1]
+      if (col > top) {
+        if (out.length === 0 || out[out.length - 1].t !== ':') {
+          // indented line that doesn't follow a colon
+          const prev = out.length ? out[out.length - 1] : null
+          if (!(prev && prev.k === 'nl' && out[out.length - 2]?.t === ':')) throw new PyParseError(line, 'This line is indented, but nothing above it ends with a colon. Remove the extra spaces at the start.')
+        }
+        indents.push(col)
+        out.push({ k: 'indent', t: '', line })
+      } else {
+        while (col < indents[indents.length - 1]) {
+          indents.pop()
+          out.push({ k: 'dedent', t: '', line })
+        }
+        if (col !== indents[indents.length - 1]) throw new PyParseError(line, 'The spaces at the start of this line don’t line up with the lines above. Use the same indent (usually 4 spaces).')
+      }
+    }
+    while (i < raw.length) {
+      const c = raw[i]
+      if (c === ' ' || c === '\t') {
+        i++
+        continue
+      }
+      if (c === '#') break
+      if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(raw[i + 1] ?? ''))) {
+        let j = i
+        while (j < raw.length && /[0-9_]/.test(raw[j])) j++
+        if (raw[j] === '.') {
+          j++
+          while (j < raw.length && /[0-9]/.test(raw[j])) j++
+        }
+        if (/[eE]/.test(raw[j] ?? '') && /[-+0-9]/.test(raw[j + 1] ?? '')) {
+          j += 2
+          while (j < raw.length && /[0-9]/.test(raw[j])) j++
+        }
+        out.push({ k: 'num', t: raw.slice(i, j).replace(/_/g, ''), line })
+        i = j
+        continue
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        let j = i
+        while (j < raw.length && /[A-Za-z0-9_]/.test(raw[j])) j++
+        const word = raw.slice(i, j)
+        if ((raw[j] === '"' || raw[j] === "'") && /^[bBrRfFuU]{1,2}$/.test(word)) {
+          if (/f/i.test(word)) throw new PyParseError(line, 'f-strings aren’t supported in the simulator yet. Use print("Temp:", temp) instead.')
+          i = j // b'…' and r'…' are read as plain text
+          continue
+        }
+        out.push({ k: 'name', t: word, line })
+        i = j
+        continue
+      }
+      if (c === '"' || c === "'") {
+        if (raw.startsWith(c.repeat(3), i)) throw new PyParseError(line, 'Triple-quoted strings aren’t supported in the simulator. Use # comments instead.')
+        let j = i + 1
+        let s = ''
+        while (j < raw.length && raw[j] !== c) {
+          if (raw[j] === '\\' && j + 1 < raw.length) {
+            const e = raw[j + 1]
+            s += e === 'n' ? '\n' : e === 't' ? '\t' : e === 'r' ? '\r' : e
+            j += 2
+          } else s += raw[j++]
+        }
+        if (raw[j] !== c) throw new PyParseError(line, `This text is missing its closing ${c} mark.`)
+        out.push({ k: 'str', t: s, line })
+        i = j + 1
+        continue
+      }
+      const op = OPS.find((o) => raw.startsWith(o, i))
+      if (!op) throw new PyParseError(line, `Unexpected character "${c}".`)
+      if (op === '(' || op === '[' || op === '{') depth++
+      if (op === ')' || op === ']' || op === '}') depth = Math.max(0, depth - 1)
+      out.push({ k: 'op', t: op, line })
+      i += op.length
+    }
+    if (depth === 0 && out.length && out[out.length - 1].k !== 'nl' && out[out.length - 1].k !== 'indent' && out[out.length - 1].k !== 'dedent') out.push({ k: 'nl', t: '', line })
+  }
+  const last = lines.length
+  if (out.length && out[out.length - 1].k !== 'nl') out.push({ k: 'nl', t: '', line: last })
+  while (indents.length > 1) {
+    indents.pop()
+    out.push({ k: 'dedent', t: '', line: last })
+  }
+  out.push({ k: 'eof', t: '', line: last })
+  return out
+}
+
+// ---------- Syntax tree ----------
+
+export type Expr =
+  | { k: 'num'; v: number; f: boolean }
+  | { k: 'str'; v: string }
+  | { k: 'name'; id: string; line: number }
+  | { k: 'const'; v: boolean | null }
+  | { k: 'list'; items: Expr[] }
+  | { k: 'attr'; obj: Expr; name: string; line: number }
+  | { k: 'index'; obj: Expr; idx: Expr; line: number }
+  | { k: 'call'; fn: Expr; args: Expr[]; kw: Record<string, Expr>; line: number }
+  | { k: 'un'; op: 'not' | '-' | '+'; e: Expr; line: number }
+  | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
+  | { k: 'cmp'; ops: string[]; items: Expr[]; line: number }
+  | { k: 'bool'; op: 'and' | 'or'; a: Expr; b: Expr }
+
+type Target = { k: 'name'; id: string; line: number } | { k: 'attr'; obj: Expr; name: string; line: number } | { k: 'index'; obj: Expr; idx: Expr; line: number }
+
+export type Stmt =
+  | { k: 'expr'; e: Expr; line: number }
+  | { k: 'assign'; target: Target; e: Expr; line: number }
+  | { k: 'aug'; target: Target; op: string; e: Expr; line: number }
+  | { k: 'if'; tests: { cond: Expr; body: Stmt[] }[]; else: Stmt[] | null; line: number }
+  | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
+  | { k: 'for'; v: string; iter: Expr; body: Stmt[]; line: number }
+  | { k: 'def'; name: string; params: string[]; body: Stmt[]; line: number }
+  | { k: 'return'; e: Expr | null; line: number }
+  | { k: 'try'; body: Stmt[]; handlers: { type: string | null; body: Stmt[] }[]; fin: Stmt[] | null; line: number }
+  | { k: 'import'; names: { mod: string; as: string }[]; line: number }
+  | { k: 'from'; mod: string; names: string[]; line: number }
+  | { k: 'pass' | 'break' | 'continue'; line: number }
+  | { k: 'global'; line: number }
+
+const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'and', 'or', 'not', 'True', 'False', 'None', 'try', 'except', 'finally', 'global', 'is'])
+
+class Parser {
+  i = 0
+  toks: Tok[]
+  constructor(toks: Tok[]) {
+    this.toks = toks
+  }
+  peek(o = 0) {
+    return this.toks[this.i + o]
+  }
+  next() {
+    return this.toks[this.i++]
+  }
+  is(t: string) {
+    const p = this.peek()
+    return (p.k === 'op' || p.k === 'name') && p.t === t
+  }
+  expect(t: string, msg?: string) {
+    if (!this.is(t)) {
+      const p = this.peek()
+      if (t === ':') throw new PyParseError(this.toks[this.i - 1]?.line ?? p.line, 'Missing colon (:) at the end of this line.')
+      throw new PyParseError(p.line, msg ?? `Expected "${t}" but found ${p.k === 'nl' ? 'the end of the line' : p.k === 'eof' ? 'the end of the code' : `"${p.t}"`}.`)
+    }
+    return this.next()
+  }
+  endLine() {
+    const p = this.peek()
+    if (p.k === 'nl') return this.next()
+    if (p.k === 'eof' || p.k === 'dedent') return p
+    throw new PyParseError(p.line, `Unexpected "${p.t}" here. Each statement goes on its own line.`)
+  }
+
+  program(): Stmt[] {
+    const out: Stmt[] = []
+    while (this.peek().k !== 'eof') {
+      if (this.peek().k === 'nl') {
+        this.next()
+        continue
+      }
+      if (this.peek().k === 'indent') throw new PyParseError(this.peek().line, 'This line is indented, but nothing above it ends with a colon.')
+      out.push(this.stmt())
+    }
+    return out
+  }
+
+  block(): Stmt[] {
+    this.expect(':')
+    if (this.peek().k !== 'nl') return [this.simple()] // "if x: y()" on one line
+    this.next()
+    if (this.peek().k !== 'indent') throw new PyParseError(this.peek().line, 'Expected an indented block after the colon. Indent the next line by 4 spaces.')
+    this.next()
+    const body: Stmt[] = []
+    while (this.peek().k !== 'dedent' && this.peek().k !== 'eof') {
+      if (this.peek().k === 'nl') {
+        this.next()
+        continue
+      }
+      body.push(this.stmt())
+    }
+    if (this.peek().k === 'dedent') this.next()
+    return body
+  }
+
+  stmt(): Stmt {
+    const t = this.peek()
+    const line = t.line
+    if (t.k === 'name') {
+      switch (t.t) {
+        case 'if': {
+          this.next()
+          const tests = [{ cond: this.expr(), body: this.block() }]
+          let els: Stmt[] | null = null
+          for (;;) {
+            if (this.is('elif')) {
+              this.next()
+              tests.push({ cond: this.expr(), body: this.block() })
+            } else if (this.is('else')) {
+              this.next()
+              els = this.block()
+              break
+            } else break
+          }
+          return { k: 'if', tests, else: els, line }
+        }
+        case 'while': {
+          this.next()
+          const cond = this.expr()
+          return { k: 'while', cond, body: this.block(), line }
+        }
+        case 'for': {
+          this.next()
+          const v = this.next()
+          if (v.k !== 'name') throw new PyParseError(line, 'Expected a variable name after "for".')
+          this.expect('in', 'Expected "in", as in: for i in range(10):')
+          const iter = this.expr()
+          return { k: 'for', v: v.t, iter, body: this.block(), line }
+        }
+        case 'def': {
+          this.next()
+          const name = this.next()
+          if (name.k !== 'name') throw new PyParseError(line, 'Expected a function name after "def".')
+          this.expect('(')
+          const params: string[] = []
+          while (!this.is(')')) {
+            const p = this.next()
+            if (p.k !== 'name') throw new PyParseError(line, 'Function inputs must be simple names.')
+            params.push(p.t)
+            if (this.is('=')) throw new PyParseError(line, 'Default values for function inputs aren’t supported in the simulator yet.')
+            if (this.is(',')) this.next()
+            else break
+          }
+          this.expect(')')
+          return { k: 'def', name: name.t, params, body: this.block(), line }
+        }
+        case 'try': {
+          this.next()
+          const body = this.block()
+          const handlers: { type: string | null; body: Stmt[] }[] = []
+          while (this.is('except')) {
+            this.next()
+            let type: string | null = null
+            if (this.peek().k === 'name' && !this.is(':')) {
+              type = this.next().t
+              if (this.is('as')) {
+                this.next()
+                this.next()
+              }
+            }
+            handlers.push({ type, body: this.block() })
+          }
+          let fin: Stmt[] | null = null
+          if (this.is('finally')) {
+            this.next()
+            fin = this.block()
+          }
+          if (!handlers.length && !fin) throw new PyParseError(line, '"try:" needs an "except:" or "finally:" block after it.')
+          return { k: 'try', body, handlers, fin, line }
+        }
+        case 'elif':
+        case 'else':
+          throw new PyParseError(line, `"${t.t}" must come straight after an if block, at the same indent as the "if".`)
+        case 'except':
+        case 'finally':
+          throw new PyParseError(line, `"${t.t}" must come straight after a try block, at the same indent as the "try".`)
+      }
+    }
+    const s = this.simple()
+    this.endLine()
+    return s
+  }
+
+  simple(): Stmt {
+    const t = this.peek()
+    const line = t.line
+    if (t.k === 'name') {
+      switch (t.t) {
+        case 'pass':
+        case 'break':
+        case 'continue':
+          this.next()
+          return { k: t.t, line }
+        case 'return': {
+          this.next()
+          const e = this.peek().k === 'nl' || this.peek().k === 'eof' ? null : this.expr()
+          return { k: 'return', e, line }
+        }
+        case 'global':
+          this.next()
+          while (this.peek().k === 'name' || this.is(',')) this.next()
+          return { k: 'global', line }
+        case 'import': {
+          this.next()
+          const names: { mod: string; as: string }[] = []
+          for (;;) {
+            const mod = this.dotted()
+            let as = mod.split('.')[0]
+            let full = mod
+            if (this.is('as')) {
+              this.next()
+              as = this.next().t
+            } else full = as === mod ? mod : mod // "import RPi.GPIO" binds RPi
+            names.push({ mod: full, as })
+            if (this.is(',')) this.next()
+            else break
+          }
+          return { k: 'import', names, line }
+        }
+        case 'from': {
+          this.next()
+          const mod = this.dotted()
+          this.expect('import', 'Expected "import", as in: from gpiozero import LED')
+          const names: string[] = []
+          const paren = this.is('(')
+          if (paren) this.next()
+          for (;;) {
+            if (this.is('*')) {
+              this.next()
+              names.push('*')
+            } else {
+              const n = this.next()
+              if (n.k !== 'name') throw new PyParseError(line, 'Expected a name to import.')
+              names.push(n.t)
+            }
+            if (this.is(',')) this.next()
+            else break
+          }
+          if (paren) this.expect(')')
+          return { k: 'from', mod, names, line }
+        }
+      }
+    }
+    const e = this.expr()
+    if (this.is('=')) {
+      this.next()
+      const target = this.target(e, line)
+      const value = this.expr()
+      if (this.is('=')) throw new PyParseError(line, 'Chained assignments (a = b = 1) aren’t supported in the simulator.')
+      return { k: 'assign', target, e: value, line }
+    }
+    const aug = ['+=', '-=', '*=', '/=', '//=', '%=', '**='].find((o) => this.is(o))
+    if (aug) {
+      this.next()
+      return { k: 'aug', target: this.target(e, line), op: aug.slice(0, -1), e: this.expr(), line }
+    }
+    if (this.is('==')) throw new PyParseError(line, 'This line compares with == but doesn’t use the answer. Did you mean = to store a value?')
+    return { k: 'expr', e, line }
+  }
+
+  dotted() {
+    let name = this.next().t
+    while (this.is('.')) {
+      this.next()
+      name += `.${this.next().t}`
+    }
+    return name
+  }
+
+  target(e: Expr, line: number): Target {
+    if (e.k === 'name' || e.k === 'attr' || e.k === 'index') return e
+    throw new PyParseError(line, 'You can only store a value in a variable name, like x = 5.')
+  }
+
+  expr(): Expr {
+    return this.or()
+  }
+  or(): Expr {
+    let a = this.and()
+    while (this.is('or')) {
+      this.next()
+      a = { k: 'bool', op: 'or', a, b: this.and() }
+    }
+    return a
+  }
+  and(): Expr {
+    let a = this.not()
+    while (this.is('and')) {
+      this.next()
+      a = { k: 'bool', op: 'and', a, b: this.not() }
+    }
+    return a
+  }
+  not(): Expr {
+    if (this.is('not')) {
+      const line = this.next().line
+      return { k: 'un', op: 'not', e: this.not(), line }
+    }
+    return this.cmp()
+  }
+  cmp(): Expr {
+    const first = this.arith()
+    const ops: string[] = []
+    const items = [first]
+    for (;;) {
+      const p = this.peek()
+      let op: string | null = null
+      if (p.k === 'op' && ['==', '!=', '<', '>', '<=', '>='].includes(p.t)) op = p.t
+      else if (this.is('in')) op = 'in'
+      else if (this.is('is')) op = 'is'
+      else if (this.is('not') && this.peek(1).t === 'in') op = 'not in'
+      if (!op) break
+      this.next()
+      if (op === 'not in') this.next()
+      if (op === 'is' && this.is('not')) {
+        this.next()
+        op = 'is not'
+      }
+      ops.push(op)
+      items.push(this.arith())
+    }
+    if (this.is('=') && this.peek(1).t === '=') throw new PyParseError(this.peek().line, 'Use == (no space) to compare.')
+    return ops.length ? { k: 'cmp', ops, items, line: this.peek().line } : first
+  }
+  arith(): Expr {
+    let a = this.term()
+    while (this.is('+') || this.is('-')) {
+      const op = this.next()
+      a = { k: 'bin', op: op.t, a, b: this.term(), line: op.line }
+    }
+    return a
+  }
+  term(): Expr {
+    let a = this.unary()
+    while (this.is('*') || this.is('/') || this.is('//') || this.is('%')) {
+      const op = this.next()
+      a = { k: 'bin', op: op.t, a, b: this.unary(), line: op.line }
+    }
+    return a
+  }
+  unary(): Expr {
+    if (this.is('-') || this.is('+')) {
+      const op = this.next()
+      return { k: 'un', op: op.t as '-' | '+', e: this.unary(), line: op.line }
+    }
+    return this.power()
+  }
+  power(): Expr {
+    const a = this.postfix()
+    if (this.is('**')) {
+      const op = this.next()
+      return { k: 'bin', op: '**', a, b: this.unary(), line: op.line }
+    }
+    return a
+  }
+  postfix(): Expr {
+    let e = this.atom()
+    for (;;) {
+      if (this.is('(')) {
+        const line = this.next().line
+        const args: Expr[] = []
+        const kw: Record<string, Expr> = {}
+        while (!this.is(')')) {
+          if (this.peek().k === 'name' && this.peek(1).t === '=') {
+            const n = this.next().t
+            this.next()
+            kw[n] = this.expr()
+          } else {
+            if (Object.keys(kw).length) throw new PyParseError(line, 'Named values (like on_time=1) must come after plain ones.')
+            args.push(this.expr())
+          }
+          if (this.is(',')) this.next()
+          else break
+        }
+        this.expect(')', 'Missing ) to close the brackets.')
+        e = { k: 'call', fn: e, args, kw, line }
+      } else if (this.is('.')) {
+        const line = this.next().line
+        const n = this.next()
+        if (n.k !== 'name') throw new PyParseError(line, 'Expected a name after the dot.')
+        e = { k: 'attr', obj: e, name: n.t, line }
+      } else if (this.is('[')) {
+        const line = this.next().line
+        const idx = this.expr()
+        this.expect(']')
+        e = { k: 'index', obj: e, idx, line }
+      } else return e
+    }
+  }
+  atom(): Expr {
+    const t = this.next()
+    if (t.k === 'num') {
+      const f = /[.eE]/.test(t.t)
+      return { k: 'num', v: Number(t.t), f }
+    }
+    if (t.k === 'str') {
+      let v = t.t
+      while (this.peek().k === 'str') v += this.next().t
+      return { k: 'str', v }
+    }
+    if (t.k === 'name') {
+      if (t.t === 'True' || t.t === 'False') return { k: 'const', v: t.t === 'True' }
+      if (t.t === 'None') return { k: 'const', v: null }
+      if (KEYWORDS.has(t.t)) throw new PyParseError(t.line, `"${t.t}" can’t go here.`)
+      return { k: 'name', id: t.t, line: t.line }
+    }
+    if (t.t === '(') {
+      const e = this.expr()
+      this.expect(')', 'Missing ) to close the brackets.')
+      return e
+    }
+    if (t.t === '[') {
+      const items: Expr[] = []
+      while (!this.is(']')) {
+        items.push(this.expr())
+        if (this.is(',')) this.next()
+        else break
+      }
+      this.expect(']')
+      return { k: 'list', items }
+    }
+    if (t.k === 'nl' || t.k === 'eof') throw new PyParseError(t.line, 'This line ends too early.')
+    throw new PyParseError(t.line, `Unexpected "${t.t}".`)
+  }
+}
+
+export type PyParseResult = { ok: true; program: Stmt[] } | { ok: false; error: PyError }
+
+export function parsePython(src: string): PyParseResult {
+  try {
+    const program = new Parser(tokenize(src)).program()
+    if (/^\s*void\s+(setup|loop)\s*\(/m.test(src)) throw new PyParseError(1, 'This looks like Arduino code. The Raspberry Pi runs Python.')
+    return { ok: true, program }
+  } catch (e) {
+    if (e instanceof PyParseError) return { ok: false, error: { line: e.line, message: e.message } }
+    throw e
+  }
+}
+
+// ---------- Values ----------
+
+interface PyFloat {
+  t: 'float'
+  v: number
+}
+interface PyList {
+  t: 'list'
+  items: Value[]
+}
+interface PyFunc {
+  t: 'func'
+  name: string
+  params: string[]
+  body: Stmt[]
+}
+type NativeResult = Value | Generator<Yield, Value, unknown>
+interface Native {
+  t: 'native'
+  name: string
+  fn: (args: Value[], kw: Record<string, Value>, line: number) => NativeResult
+}
+interface PyObj {
+  t: 'obj'
+  cls: string
+  get: (name: string, line: number) => Value | undefined
+  set?: (name: string, v: Value, line: number) => boolean
+}
+type Value = number | string | boolean | null | PyFloat | PyList | PyFunc | Native | PyObj
+
+type Yield = { sleep: number } | { line: number } | { until: () => boolean }
+
+class PyRuntimeError extends Error {
+  line: number
+  type: string
+  constructor(line: number, type: string, message: string) {
+    super(message)
+    this.line = line
+    this.type = type
+  }
+}
+class BreakSignal {}
+class ContinueSignal {}
+class ReturnSignal {
+  v: Value
+  constructor(v: Value) {
+    this.v = v
+  }
+}
+
+const isFloat = (v: Value): v is PyFloat => typeof v === 'object' && v !== null && (v as PyFloat).t === 'float'
+const fl = (v: number): PyFloat => ({ t: 'float', v })
+
+function typeName(v: Value): string {
+  if (v === null) return 'NoneType'
+  if (typeof v === 'boolean') return 'bool'
+  if (typeof v === 'number') return 'int'
+  if (typeof v === 'string') return 'str'
+  if (isFloat(v)) return 'float'
+  if (v.t === 'list') return 'list'
+  if (v.t === 'func' || v.t === 'native') return 'function'
+  return v.cls
+}
+
+function num(v: Value, line: number): number {
+  if (typeof v === 'number') return v
+  if (typeof v === 'boolean') return v ? 1 : 0
+  if (isFloat(v)) return v.v
+  throw new PyRuntimeError(line, 'TypeError', `Expected a number but got ${typeName(v)}${typeof v === 'string' ? ` "${v}". Use int() or float() to turn text into a number` : ''}.`)
+}
+
+function truthy(v: Value): boolean {
+  if (v === null || v === false || v === 0 || v === '') return false
+  if (isFloat(v)) return v.v !== 0
+  if (typeof v === 'object' && v.t === 'list') return v.items.length > 0
+  return true
+}
+
+function fmtFloat(v: number) {
+  if (Number.isInteger(v) && Math.abs(v) < 1e16) return `${v}.0`
+  return String(v)
+}
+
+export function pyStr(v: Value, repr = false): string {
+  if (v === null) return 'None'
+  if (v === true) return 'True'
+  if (v === false) return 'False'
+  if (typeof v === 'number') return String(v)
+  if (typeof v === 'string') return repr ? `'${v}'` : v
+  if (isFloat(v)) return fmtFloat(v.v)
+  if (v.t === 'list') return `[${v.items.map((x) => pyStr(x, true)).join(', ')}]`
+  if (v.t === 'func') return `<function ${v.name}>`
+  if (v.t === 'native') return `<built-in function ${v.name}>`
+  return `<${v.cls} object>`
+}
+
+function eq(a: Value, b: Value): boolean {
+  const an = typeof a === 'number' || typeof a === 'boolean' || isFloat(a)
+  const bn = typeof b === 'number' || typeof b === 'boolean' || isFloat(b)
+  if (an && bn) return num(a, 0) === num(b, 0)
+  if (typeof a === 'object' && a?.t === 'list' && typeof b === 'object' && b?.t === 'list') return a.items.length === b.items.length && a.items.every((x, i) => eq(x, b.items[i]))
+  return a === b
+}
+
+// ---------- Raspberry Pi pins ----------
+
+/** Physical header pin (1–40) → BCM GPIO number, for GPIO.setmode(GPIO.BOARD). */
+export const PHYSICAL_TO_BCM: Record<number, number> = {
+  3: 2, 5: 3, 7: 4, 8: 14, 10: 15, 11: 17, 12: 18, 13: 27, 15: 22, 16: 23, 18: 24, 19: 10, 21: 9, 22: 25, 23: 11, 24: 8, 26: 7, 27: 0, 28: 1, 29: 5, 31: 6, 32: 12, 33: 13, 35: 19, 36: 16, 37: 26, 38: 20, 40: 21,
+}
+
+export interface PyCallbacks {
+  /** Output pins by BCM number. */
+  onPins: (pins: Record<number, PinState>) => void
+  onLine?: (line: number) => void
+  /** Text from print(). */
+  onOutput?: (text: string) => void
+  onWarning?: (message: string) => void
+  onError?: (e: PyError) => void
+  /** Voltage on an input pin from the circuit: 1, 0, or null when nothing drives it. */
+  readInput?: (bcm: number) => 0 | 1 | null
+  /** Next complete line from the serial port, or null if none has arrived yet. */
+  readSerialLine?: () => string | null
+  /** Called when the script finishes (not when it is stopped). */
+  onDone?: () => void
+}
+
+interface Thread {
+  gen: Generator<Yield, unknown, unknown>
+  wake: number
+  until?: () => boolean
+  owner?: object // an LED's blink thread belongs to that LED
+}
+
+// ---------- Running ----------
+
+export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void } {
+  const pins: Record<number, PinState> = {}
+  const warned = new Set<string>()
+  const globals = new Map<string, Value>()
+  const threads: Thread[] = []
+  const watchers: (() => void)[] = [] // run every tick: button edge detection
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const now = () => Date.now()
+
+  const warn = (key: string, msg: string) => {
+    if (warned.has(key)) return
+    warned.add(key)
+    cb.onWarning?.(msg)
+  }
+  const emitPins = () => cb.onPins({ ...pins })
+  const err = (line: number, type: string, msg: string) => new PyRuntimeError(line, type, msg)
+
+  // ----- pins -----
+  const claimed = new Map<number, string>()
+  const checkPin = (pin: Value, line: number, what: string) => {
+    const n = num(pin, line)
+    if (!Number.isInteger(n) || n < 0 || n > 27) throw err(line, 'ValueError', `GPIO${n} doesn’t exist. The Pi’s GPIO numbers go from 0 to 27 (these are BCM numbers, not header pin positions).`)
+    if (claimed.has(n) && claimed.get(n) !== what) throw err(line, 'GPIOPinInUse', `GPIO${n} is already used by ${claimed.get(n)}.`)
+    claimed.set(n, what)
+    return n
+  }
+  const readPin = (pin: number, pull: 'up' | 'down' | 'none') => {
+    const v = cb.readInput?.(pin) ?? null
+    if (v !== null) return v
+    if (pull === 'up') return 1
+    if (pull === 'down') return 0
+    warn(`float${pin}`, `GPIO${pin} isn’t connected to anything definite, so it floats and reads at random. Use a pull-up or pull-down.`)
+    return Math.random() < 0.5 ? 0 : 1
+  }
+  const setOut = (pin: number, high: boolean, pwm?: number) => {
+    pins[pin] = { mode: 'OUTPUT', high, pwm }
+    emitPins()
+  }
+
+  const native = (name: string, fn: Native['fn']): Native => ({ t: 'native', name, fn })
+  const spawn = (gen: Generator<Yield, unknown, unknown>, owner?: object) => threads.push({ gen, wake: 0, owner })
+  const cancelOwned = (owner: object) => {
+    for (let i = threads.length - 1; i >= 0; i--) if (threads[i].owner === owner) threads.splice(i, 1)
+  }
+  /** Call a Python value (function, native, bound method) from native code, as a new thread. */
+  const spawnCall = (f: Value, line: number) => {
+    spawn(
+      (function* () {
+        yield* callValue(f, [], {}, line)
+      })(),
+    )
+  }
+
+  // ----- gpiozero -----
+  function outputDevice(cls: string, pin: number, pwmCapable: boolean): PyObj {
+    let value = 0
+    const self: PyObj = {
+      t: 'obj',
+      cls,
+      get: (name, line) => {
+        switch (name) {
+          case 'on': return native('on', () => (cancelOwned(self), apply(1), null))
+          case 'off': return native('off', () => (cancelOwned(self), apply(0), null))
+          case 'toggle': return native('toggle', () => (cancelOwned(self), apply(value > 0 ? 0 : 1), null))
+          case 'close': return native('close', () => (cancelOwned(self), apply(0), claimed.delete(pin), null))
+          case 'blink':
+          case 'beep':
+            return native(name, (args, kw) => {
+              const on = num(kw.on_time ?? args[0] ?? (name === 'beep' ? 1 : 1), line)
+              const off = num(kw.off_time ?? args[1] ?? 1, line)
+              const n = kw.n ?? args[2] ?? null
+              cancelOwned(self)
+              const times = n === null ? Infinity : num(n, line)
+              const gen = (function* (): Generator<Yield, Value, unknown> {
+                for (let i = 0; i < times; i++) {
+                  apply(1)
+                  yield { sleep: on * 1000 }
+                  apply(0)
+                  yield { sleep: off * 1000 }
+                }
+                return null
+              })()
+              const background = kw.background === undefined ? true : truthy(kw.background)
+              if (background) {
+                spawn(gen, self)
+                return null
+              }
+              return gen
+            })
+          case 'pulse':
+            if (!pwmCapable) return undefined
+            return native('pulse', (args, kw) => {
+              const fadeIn = num(kw.fade_in_time ?? args[0] ?? 1, line)
+              const fadeOut = num(kw.fade_out_time ?? args[1] ?? 1, line)
+              cancelOwned(self)
+              spawn(
+                (function* () {
+                  for (;;) {
+                    for (let i = 0; i <= 20; i++) {
+                      apply(i / 20)
+                      yield { sleep: (fadeIn * 1000) / 20 }
+                    }
+                    for (let i = 20; i >= 0; i--) {
+                      apply(i / 20)
+                      yield { sleep: (fadeOut * 1000) / 20 }
+                    }
+                  }
+                })(),
+                self,
+              )
+              return null
+            })
+          case 'value': return pwmCapable ? fl(value) : value
+          case 'is_lit':
+          case 'is_active': return value > 0
+          case 'pin': return pin
+        }
+        return undefined
+      },
+      set: (name, v, line) => {
+        if (name !== 'value') return false
+        const n = num(v, line)
+        if (n < 0 || n > 1) throw err(line, 'ValueError', `${cls}.value must be between 0 and 1, not ${pyStr(v)}.`)
+        cancelOwned(self)
+        apply(pwmCapable ? n : n >= 0.5 ? 1 : 0)
+        return true
+      },
+    }
+    const apply = (v: number) => {
+      value = v
+      if (pwmCapable && v > 0 && v < 1) setOut(pin, true, Math.round(v * 255))
+      else setOut(pin, v > 0)
+    }
+    apply(0)
+    return self
+  }
+
+  function button(pin: number, pullUp: boolean): PyObj {
+    let whenPressed: Value = null
+    let whenReleased: Value = null
+    const pressed = () => {
+      const v = readPin(pin, pullUp ? 'up' : 'down')
+      return pullUp ? v === 0 : v === 1
+    }
+    let last = pressed()
+    watchers.push(() => {
+      const p = pressed()
+      if (p !== last) {
+        last = p
+        const f = p ? whenPressed : whenReleased
+        if (f !== null) spawnCall(f, 0)
+      }
+    })
+    const self: PyObj = {
+      t: 'obj',
+      cls: 'Button',
+      get: (name) => {
+        switch (name) {
+          case 'is_pressed':
+          case 'is_active':
+          case 'value': return name === 'value' ? (pressed() ? 1 : 0) : pressed()
+          case 'wait_for_press':
+          case 'wait_for_active':
+            return native(name, function* () {
+              yield { until: pressed }
+              return null
+            })
+          case 'wait_for_release':
+          case 'wait_for_inactive':
+            return native(name, function* () {
+              yield { until: () => !pressed() }
+              return null
+            })
+          case 'when_pressed': return whenPressed
+          case 'when_released': return whenReleased
+          case 'pin': return pin
+        }
+        return undefined
+      },
+      set: (name, v) => {
+        if (name === 'when_pressed') whenPressed = v
+        else if (name === 'when_released') whenReleased = v
+        else return false
+        return true
+      },
+    }
+    return self
+  }
+
+  const gpiozero: Record<string, Value> = {
+    LED: native('LED', (args, kw, line) => outputDevice('LED', checkPin(kw.pin ?? args[0], line, 'an LED'), false)),
+    PWMLED: native('PWMLED', (args, kw, line) => outputDevice('PWMLED', checkPin(kw.pin ?? args[0], line, 'a PWMLED'), true)),
+    Buzzer: native('Buzzer', (args, kw, line) => outputDevice('Buzzer', checkPin(kw.pin ?? args[0], line, 'a Buzzer'), false)),
+    OutputDevice: native('OutputDevice', (args, kw, line) => outputDevice('OutputDevice', checkPin(kw.pin ?? args[0], line, 'an OutputDevice'), false)),
+    Button: native('Button', (args, kw, line) => {
+      const pin = checkPin(kw.pin ?? args[0], line, 'a Button')
+      return button(pin, kw.pull_up === undefined ? true : truthy(kw.pull_up))
+    }),
+  }
+
+  // ----- RPi.GPIO -----
+  let gpioMode: 'BCM' | 'BOARD' | null = null
+  const pulls = new Map<number, 'up' | 'down' | 'none'>()
+  const gpioPin = (v: Value, line: number) => {
+    const n = num(v, line)
+    if (!gpioMode) throw err(line, 'RuntimeError', 'Call GPIO.setmode(GPIO.BCM) before using any pins.')
+    if (gpioMode === 'BOARD') {
+      const bcm = PHYSICAL_TO_BCM[n]
+      if (bcm === undefined) throw err(line, 'ValueError', `Header pin ${n} isn’t a GPIO pin (it’s power, ground or doesn’t exist).`)
+      return bcm
+    }
+    if (n < 0 || n > 27) throw err(line, 'ValueError', `GPIO${n} doesn’t exist. BCM numbers go from 0 to 27.`)
+    return n
+  }
+  const GPIO_CONST: Record<string, Value> = { BCM: 'BCM', BOARD: 'BOARD', OUT: 'OUT', IN: 'IN', HIGH: 1, LOW: 0, PUD_UP: 'PUD_UP', PUD_DOWN: 'PUD_DOWN', PUD_OFF: 'PUD_OFF' }
+  const gpioModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (name) => {
+      if (name in GPIO_CONST) return GPIO_CONST[name]
+      switch (name) {
+        case 'setmode': return native('setmode', (args) => ((gpioMode = args[0] === 'BOARD' ? 'BOARD' : 'BCM'), null))
+        case 'setwarnings': return native('setwarnings', () => null)
+        case 'cleanup': return native('cleanup', () => {
+          for (const k of Object.keys(pins)) delete pins[Number(k)]
+          emitPins()
+          return null
+        })
+        case 'setup':
+          return native('setup', (args, kw, line) => {
+            const pin = gpioPin(args[0], line)
+            const dir = args[1]
+            if (dir === 'OUT') setOut(pin, num(kw.initial ?? 0, line) > 0)
+            else if (dir === 'IN') {
+              const pud = kw.pull_up_down ?? args[2] ?? 'PUD_OFF'
+              pulls.set(pin, pud === 'PUD_UP' ? 'up' : pud === 'PUD_DOWN' ? 'down' : 'none')
+              delete pins[pin]
+              emitPins()
+            } else throw err(line, 'ValueError', 'GPIO.setup needs GPIO.OUT or GPIO.IN.')
+            return null
+          })
+        case 'output':
+          return native('output', (args, _kw, line) => {
+            const pin = gpioPin(args[0], line)
+            if (pins[pin]?.mode !== 'OUTPUT') throw err(line, 'RuntimeError', `GPIO${pin} hasn’t been set up as an output. Call GPIO.setup(${pin}, GPIO.OUT) first.`)
+            setOut(pin, truthy(args[1]))
+            return null
+          })
+        case 'input':
+          return native('input', (args, _kw, line) => {
+            const pin = gpioPin(args[0], line)
+            if (pins[pin]?.mode === 'OUTPUT') return pins[pin].high ? 1 : 0
+            if (!pulls.has(pin)) throw err(line, 'RuntimeError', `GPIO${pin} hasn’t been set up. Call GPIO.setup(${pin}, GPIO.IN, pull_up_down=GPIO.PUD_UP) first.`)
+            return readPin(pin, pulls.get(pin)!)
+          })
+        case 'PWM':
+          return native('PWM', (args, _kw, line) => {
+            const pin = gpioPin(args[0], line)
+            let duty = 0
+            const pwmObj: PyObj = {
+              t: 'obj',
+              cls: 'PWM',
+              get: (n) => {
+                const setDuty = (v: Value, l: number) => {
+                  duty = Math.max(0, Math.min(100, num(v, l)))
+                  setOut(pin, duty > 0, duty > 0 && duty < 100 ? Math.round((duty / 100) * 255) : undefined)
+                  return null
+                }
+                if (n === 'start' || n === 'ChangeDutyCycle') return native(n, (a, _k, l) => setDuty(a[0], l))
+                if (n === 'stop') return native('stop', () => (setOut(pin, false), null))
+                if (n === 'ChangeFrequency') return native(n, () => null)
+                if (n === 'duty') return duty
+                return undefined
+              },
+            }
+            return pwmObj
+          })
+      }
+      return undefined
+    },
+  }
+
+  // ----- serial -----
+  const serialModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (name) => {
+      if (name !== 'Serial') return undefined
+      return native('Serial', () => {
+        const port: PyObj = {
+          t: 'obj',
+          cls: 'Serial',
+          get: (n) => {
+            if (n === 'readline')
+              return native('readline', function* () {
+                let line: string | null = null
+                yield {
+                  until: () => {
+                    line = cb.readSerialLine?.() ?? null
+                    return line !== null
+                  },
+                }
+                return `${line}\n`
+              })
+            if (n === 'reset_input_buffer' || n === 'flush' || n === 'close') return native(n, () => null)
+            if (n === 'write') return native('write', () => null)
+            if (n === 'in_waiting') return 0
+            return undefined
+          },
+        }
+        return port
+      })
+    },
+  }
+
+  const timeModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (name) => {
+      if (name === 'sleep') return BUILTINS.sleep
+      if (name === 'time') return native('time', () => fl(now() / 1000))
+      if (name === 'monotonic') return native('monotonic', () => fl(now() / 1000))
+      return undefined
+    },
+  }
+  const pause = native('pause', function* () {
+    yield { until: () => false }
+    return null
+  })
+  const signalModule: PyObj = { t: 'obj', cls: 'module', get: (n) => (n === 'pause' ? pause : undefined) }
+  const gpiozeroModule: PyObj = { t: 'obj', cls: 'module', get: (n) => gpiozero[n] }
+  const randomModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (n) => {
+      if (n === 'randint') return native('randint', (a, _k, l) => num(a[0], l) + Math.floor(Math.random() * (num(a[1], l) - num(a[0], l) + 1)))
+      if (n === 'random') return native('random', () => fl(Math.random()))
+      if (n === 'choice') return native('choice', (a, _k, l) => {
+        const xs = a[0]
+        if (typeof xs !== 'object' || xs === null || xs.t !== 'list' || !xs.items.length) throw err(l, 'TypeError', 'random.choice needs a list with something in it.')
+        return xs.items[Math.floor(Math.random() * xs.items.length)]
+      })
+      return undefined
+    },
+  }
+  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule }
+
+  // ----- builtins -----
+  const toInt = (v: Value, line: number): number => {
+    if (typeof v === 'string') {
+      const s = v.trim()
+      if (!/^[-+]?\d+$/.test(s)) throw err(line, 'ValueError', `int() can’t turn "${v}" into a whole number.`)
+      return parseInt(s, 10)
+    }
+    return Math.trunc(num(v, line))
+  }
+  const toFloat = (v: Value, line: number): number => {
+    if (typeof v === 'string') {
+      const s = v.trim()
+      if (s === '' || isNaN(Number(s))) throw err(line, 'ValueError', `float() can’t turn "${v}" into a number.`)
+      return Number(s)
+    }
+    return num(v, line)
+  }
+  const BUILTINS: Record<string, Value> = {
+    print: native('print', (args, kw) => {
+      const sep = kw.sep !== undefined ? pyStr(kw.sep) : ' '
+      const end = kw.end !== undefined ? pyStr(kw.end) : '\n'
+      cb.onOutput?.(args.map((a) => pyStr(a)).join(sep) + end)
+      return null
+    }),
+    sleep: native('sleep', function* (args, _kw, line) {
+      const s = num(args[0] ?? 0, line)
+      if (s < 0) throw err(line, 'ValueError', 'sleep() needs a positive number of seconds.')
+      yield { sleep: s * 1000 }
+      return null
+    }),
+    range: native('range', (args, _kw, line) => {
+      const n = args.map((a) => toInt(a, line))
+      const [start, stop, step] = n.length === 1 ? [0, n[0], 1] : [n[0], n[1], n[2] ?? 1]
+      if (step === 0) throw err(line, 'ValueError', 'range() step can’t be 0.')
+      const items: Value[] = []
+      for (let i = start; step > 0 ? i < stop : i > stop; i += step) {
+        items.push(i)
+        if (items.length > 100000) throw err(line, 'ValueError', 'That range is too big for the simulator.')
+      }
+      return { t: 'list', items }
+    }),
+    len: native('len', (args, _kw, line) => {
+      const v = args[0]
+      if (typeof v === 'string') return v.length
+      if (typeof v === 'object' && v !== null && v.t === 'list') return v.items.length
+      throw err(line, 'TypeError', `${typeName(v)} has no length.`)
+    }),
+    int: native('int', (args, _kw, line) => toInt(args[0] ?? 0, line)),
+    float: native('float', (args, _kw, line) => fl(toFloat(args[0] ?? 0, line))),
+    str: native('str', (args) => pyStr(args[0] ?? '')),
+    bool: native('bool', (args) => truthy(args[0] ?? false)),
+    abs: native('abs', (args, _kw, line) => (isFloat(args[0]) ? fl(Math.abs(args[0].v)) : Math.abs(num(args[0], line)))),
+    round: native('round', (args, _kw, line) => {
+      const v = num(args[0], line)
+      if (args[1] === undefined) return Math.round(v)
+      const d = toInt(args[1], line)
+      return fl(Math.round(v * 10 ** d) / 10 ** d)
+    }),
+    min: native('min', (args, _kw, line) => args.reduce((a, b) => (num(b, line) < num(a, line) ? b : a))),
+    max: native('max', (args, _kw, line) => args.reduce((a, b) => (num(b, line) > num(a, line) ? b : a))),
+    input: native('input', (_a, _k, line) => {
+      throw err(line, 'RuntimeError', 'input() needs a keyboard on the Pi. The simulator can’t type for you, so set the value in the code instead.')
+    }),
+  }
+
+  // ----- evaluation -----
+  const lookup = (scope: Map<string, Value> | null, id: string, line: number): Value => {
+    if (scope?.has(id)) return scope.get(id)!
+    if (globals.has(id)) return globals.get(id)!
+    if (id in BUILTINS) return BUILTINS[id]
+    const known = [...(scope?.keys() ?? []), ...globals.keys(), ...Object.keys(BUILTINS)]
+    const near = known.find((k) => k.toLowerCase() === id.toLowerCase())
+    if (near) throw err(line, 'NameError', `name '${id}' is not defined. Did you mean "${near}"? Capital letters matter in Python.`)
+    if (id in gpiozero) throw err(line, 'NameError', `name '${id}' is not defined. Add this line at the top: from gpiozero import ${id}`)
+    if (id === 'sleep') throw err(line, 'NameError', "name 'sleep' is not defined. Add this line at the top: from time import sleep")
+    if (id === 'GPIO') throw err(line, 'NameError', "name 'GPIO' is not defined. Add this line at the top: import RPi.GPIO as GPIO")
+    throw err(line, 'NameError', `name '${id}' is not defined. Create it first, e.g. ${id} = 0`)
+  }
+
+  function getAttr(obj: Value, name: string, line: number): Value {
+    if (typeof obj === 'string') {
+      const s = obj
+      const m: Record<string, () => Value> = {
+        strip: () => s.trim(),
+        lower: () => s.toLowerCase(),
+        upper: () => s.toUpperCase(),
+        decode: () => s,
+        encode: () => s,
+      }
+      if (m[name]) return native(name, () => m[name]())
+      if (name === 'split')
+        return native('split', (a) => ({ t: 'list', items: (a[0] === undefined ? s.trim().split(/\s+/).filter(Boolean) : s.split(pyStr(a[0]))) as Value[] }))
+      if (name === 'startswith') return native(name, (a) => s.startsWith(pyStr(a[0])))
+      if (name === 'endswith') return native(name, (a) => s.endsWith(pyStr(a[0])))
+      if (name === 'replace') return native(name, (a) => s.split(pyStr(a[0])).join(pyStr(a[1])))
+    }
+    if (typeof obj === 'object' && obj !== null && obj.t === 'list') {
+      const l = obj
+      if (name === 'append') return native('append', (a) => (l.items.push(a[0]), null))
+      if (name === 'pop') return native('pop', (a, _k, ln) => {
+        if (!l.items.length) throw err(ln, 'IndexError', 'pop from an empty list.')
+        const i = a[0] === undefined ? l.items.length - 1 : toInt(a[0], ln)
+        return l.items.splice(i, 1)[0]
+      })
+    }
+    if (typeof obj === 'object' && obj !== null && obj.t === 'obj') {
+      const v = obj.get(name, line)
+      if (v !== undefined) return v
+      throw err(line, 'AttributeError', `${obj.cls === 'module' ? 'This module' : `A ${obj.cls}`} has no "${name}".${/[A-Z]/.test(name) && obj.cls !== 'module' ? ' Check the capital letters.' : ''}`)
+    }
+    throw err(line, 'AttributeError', `${typeName(obj)} has no "${name}".`)
+  }
+
+  function binop(op: string, a: Value, b: Value, line: number): Value {
+    if (op === '+' && typeof a === 'string' && typeof b === 'string') return a + b
+    if (op === '+' && (typeof a === 'string' || typeof b === 'string')) throw err(line, 'TypeError', `Can’t add text and a number. Use str() on the number, e.g. "Temp: " + str(temp), or print them with a comma between.`)
+    if (op === '*' && typeof a === 'string') return a.repeat(Math.max(0, num(b, line)))
+    if (op === '+' && typeof a === 'object' && a?.t === 'list' && typeof b === 'object' && b?.t === 'list') return { t: 'list', items: [...a.items, ...b.items] }
+    const x = num(a, line)
+    const y = num(b, line)
+    const f = isFloat(a) || isFloat(b)
+    switch (op) {
+      case '+': return f ? fl(x + y) : x + y
+      case '-': return f ? fl(x - y) : x - y
+      case '*': return f ? fl(x * y) : x * y
+      case '/':
+        if (y === 0) throw err(line, 'ZeroDivisionError', 'division by zero.')
+        return fl(x / y)
+      case '//':
+        if (y === 0) throw err(line, 'ZeroDivisionError', 'division by zero.')
+        return f ? fl(Math.floor(x / y)) : Math.floor(x / y)
+      case '%':
+        if (y === 0) throw err(line, 'ZeroDivisionError', 'division by zero.')
+        return f ? fl(((x % y) + y) % y) : ((x % y) + y) % y
+      case '**': return f || y < 0 ? fl(x ** y) : x ** y
+    }
+    throw err(line, 'SyntaxError', `Unknown operator ${op}.`)
+  }
+
+  function compare(op: string, a: Value, b: Value, line: number): boolean {
+    switch (op) {
+      case '==': return eq(a, b)
+      case '!=': return !eq(a, b)
+      case 'is': return a === b || (a === null && b === null)
+      case 'is not': return !(a === b || (a === null && b === null))
+      case 'in':
+      case 'not in': {
+        let r: boolean
+        if (typeof b === 'string') r = b.includes(pyStr(a))
+        else if (typeof b === 'object' && b?.t === 'list') r = b.items.some((x) => eq(x, a))
+        else throw err(line, 'TypeError', `Can’t look inside ${typeName(b)}.`)
+        return op === 'in' ? r : !r
+      }
+    }
+    if (typeof a === 'string' && typeof b === 'string') {
+      return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b
+    }
+    const x = num(a, line)
+    const y = num(b, line)
+    return op === '<' ? x < y : op === '>' ? x > y : op === '<=' ? x <= y : x >= y
+  }
+
+  function* ev(e: Expr, scope: Map<string, Value> | null): Generator<Yield, Value, unknown> {
+    switch (e.k) {
+      case 'num': return e.f ? fl(e.v) : e.v
+      case 'str': return e.v
+      case 'const': return e.v
+      case 'name': return lookup(scope, e.id, e.line)
+      case 'list': {
+        const items: Value[] = []
+        for (const x of e.items) items.push(yield* ev(x, scope))
+        return { t: 'list', items }
+      }
+      case 'attr': return getAttr(yield* ev(e.obj, scope), e.name, e.line)
+      case 'index': {
+        const o = yield* ev(e.obj, scope)
+        const i = toInt(yield* ev(e.idx, scope), e.line)
+        const seq = typeof o === 'string' ? o.split('') : typeof o === 'object' && o?.t === 'list' ? o.items : null
+        if (!seq) throw err(e.line, 'TypeError', `Can’t use [ ] on ${typeName(o)}.`)
+        const j = i < 0 ? seq.length + i : i
+        if (j < 0 || j >= seq.length) throw err(e.line, 'IndexError', `Index ${i} is out of range (there are ${seq.length} items).`)
+        return seq[j]
+      }
+      case 'call': {
+        const f = yield* ev(e.fn, scope)
+        const args: Value[] = []
+        for (const a of e.args) args.push(yield* ev(a, scope))
+        const kw: Record<string, Value> = {}
+        for (const [k, v] of Object.entries(e.kw)) kw[k] = yield* ev(v, scope)
+        return yield* callValue(f, args, kw, e.line)
+      }
+      case 'un': {
+        const v = yield* ev(e.e, scope)
+        if (e.op === 'not') return !truthy(v)
+        if (e.op === '-') return isFloat(v) ? fl(-v.v) : -num(v, e.line)
+        return v
+      }
+      case 'bin': return binop(e.op, yield* ev(e.a, scope), yield* ev(e.b, scope), e.line)
+      case 'cmp': {
+        let left = yield* ev(e.items[0], scope)
+        for (let i = 0; i < e.ops.length; i++) {
+          const right = yield* ev(e.items[i + 1], scope)
+          if (!compare(e.ops[i], left, right, e.line)) return false
+          left = right
+        }
+        return true
+      }
+      case 'bool': {
+        const a = yield* ev(e.a, scope)
+        if (e.op === 'and') return truthy(a) ? yield* ev(e.b, scope) : a
+        return truthy(a) ? a : yield* ev(e.b, scope)
+      }
+    }
+  }
+
+  function* callValue(f: Value, args: Value[], kw: Record<string, Value>, line: number): Generator<Yield, Value, unknown> {
+    if (typeof f === 'object' && f !== null && f.t === 'native') {
+      const r = f.fn(args, kw, line)
+      if (r && typeof r === 'object' && 'next' in r && typeof (r as Generator).next === 'function') return yield* r as Generator<Yield, Value, unknown>
+      return r as Value
+    }
+    if (typeof f === 'object' && f !== null && f.t === 'func') {
+      if (args.length !== f.params.length) throw err(line, 'TypeError', `${f.name}() takes ${f.params.length} input${f.params.length === 1 ? '' : 's'} but got ${args.length}.`)
+      const local = new Map<string, Value>()
+      f.params.forEach((p, i) => local.set(p, args[i]))
+      try {
+        yield* exec(f.body, local)
+      } catch (s) {
+        if (s instanceof ReturnSignal) return s.v
+        throw s
+      }
+      return null
+    }
+    throw err(line, 'TypeError', `${pyStr(f, true)} can’t be called like a function. Did you add () where it isn’t needed?`)
+  }
+
+  function* assign(t: Target, v: Value, scope: Map<string, Value> | null): Generator<Yield, void, unknown> {
+    if (t.k === 'name') {
+      if (scope) scope.set(t.id, v)
+      else globals.set(t.id, v)
+      return
+    }
+    const obj = yield* ev(t.obj, scope)
+    if (t.k === 'attr') {
+      if (typeof obj === 'object' && obj !== null && obj.t === 'obj' && obj.set?.(t.name, v, t.line)) return
+      throw err(t.line, 'AttributeError', `Can’t set "${t.name}" on ${typeName(obj)}.`)
+    }
+    if (typeof obj === 'object' && obj?.t === 'list') {
+      const i = toInt(yield* ev(t.idx, scope), t.line)
+      const j = i < 0 ? obj.items.length + i : i
+      if (j < 0 || j >= obj.items.length) throw err(t.line, 'IndexError', `Index ${i} is out of range.`)
+      obj.items[j] = v
+      return
+    }
+    throw err(t.line, 'TypeError', `Can’t use [ ] = on ${typeName(obj)}.`)
+  }
+
+  function* exec(list: Stmt[], scope: Map<string, Value> | null): Generator<Yield, void, unknown> {
+    for (const s of list) {
+      yield { line: s.line }
+      switch (s.k) {
+        case 'expr':
+          yield* ev(s.e, scope)
+          break
+        case 'assign':
+          yield* assign(s.target, yield* ev(s.e, scope), scope)
+          break
+        case 'aug': {
+          const cur = yield* ev(s.target, scope)
+          yield* assign(s.target, binop(s.op, cur, yield* ev(s.e, scope), s.line), scope)
+          break
+        }
+        case 'if': {
+          let done = false
+          for (const t of s.tests) {
+            if (truthy(yield* ev(t.cond, scope))) {
+              yield* exec(t.body, scope)
+              done = true
+              break
+            }
+          }
+          if (!done && s.else) yield* exec(s.else, scope)
+          break
+        }
+        case 'while':
+          while (truthy(yield* ev(s.cond, scope))) {
+            try {
+              yield* exec(s.body, scope)
+            } catch (sig) {
+              if (sig instanceof BreakSignal) break
+              if (!(sig instanceof ContinueSignal)) throw sig
+            }
+            yield { line: s.line }
+          }
+          break
+        case 'for': {
+          const it = yield* ev(s.iter, scope)
+          const items = typeof it === 'string' ? it.split('') : typeof it === 'object' && it?.t === 'list' ? [...it.items] : null
+          if (!items) throw err(s.line, 'TypeError', `Can’t loop over ${typeName(it)}. Use range(), e.g. for i in range(10):`)
+          for (const v of items) {
+            if (scope) scope.set(s.v, v)
+            else globals.set(s.v, v)
+            try {
+              yield* exec(s.body, scope)
+            } catch (sig) {
+              if (sig instanceof BreakSignal) break
+              if (!(sig instanceof ContinueSignal)) throw sig
+            }
+            yield { line: s.line }
+          }
+          break
+        }
+        case 'def': {
+          const fn: PyFunc = { t: 'func', name: s.name, params: s.params, body: s.body }
+          if (scope) scope.set(s.name, fn)
+          else globals.set(s.name, fn)
+          break
+        }
+        case 'return':
+          throw new ReturnSignal(s.e ? yield* ev(s.e, scope) : null)
+        case 'break':
+          throw new BreakSignal()
+        case 'continue':
+          throw new ContinueSignal()
+        case 'pass':
+        case 'global':
+          break
+        case 'try':
+          try {
+            yield* exec(s.body, scope)
+          } catch (x) {
+            if (!(x instanceof PyRuntimeError)) throw x
+            const h = s.handlers.find((hh) => hh.type === null || hh.type === x.type || hh.type === 'Exception')
+            if (!h) throw x
+            yield* exec(h.body, scope)
+          } finally {
+            if (s.fin) yield* exec(s.fin, scope)
+          }
+          break
+        case 'import':
+          for (const n of s.names) {
+            if (n.mod === 'RPi.GPIO') {
+              if (n.as === 'RPi') globals.set('RPi', { t: 'obj', cls: 'module', get: (x) => (x === 'GPIO' ? gpioModule : undefined) })
+              else globals.set(n.as, gpioModule)
+              continue
+            }
+            const m = MODULES[n.mod]
+            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial and random.`)
+            globals.set(n.as, m)
+          }
+          break
+        case 'from': {
+          const m = MODULES[s.mod]
+          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial and random.`)
+          for (const n of s.names) {
+            if (n === '*') {
+              if (s.mod === 'gpiozero') for (const [k, v] of Object.entries(gpiozero)) globals.set(k, v)
+              continue
+            }
+            const v = m.get(n, s.line)
+            if (v === undefined) throw err(s.line, 'ImportError', `"${s.mod}" has no "${n}". Check the spelling and capital letters.`)
+            globals.set(n, v)
+          }
+          break
+        }
+      }
+    }
+  }
+
+  // ----- scheduler -----
+  spawn(exec(program, null))
+  const main = threads[0]
+
+  const tick = () => {
+    if (stopped) return
+    try {
+      for (const w of watchers) w()
+      const t = now()
+      for (const th of [...threads]) {
+        if (!threads.includes(th)) continue
+        if (th.wake > t) continue
+        if (th.until && !th.until()) continue
+        th.until = undefined
+        let budget = 3000
+        for (;;) {
+          const r = th.gen.next()
+          if (r.done) {
+            threads.splice(threads.indexOf(th), 1)
+            break
+          }
+          const y = r.value
+          if ('line' in y) {
+            if (th === main) cb.onLine?.(y.line)
+            if (--budget <= 0) {
+              warn('busy', 'This loop runs without any sleep(), so on a real Pi it would use a whole CPU core. Add a short sleep(0.1) inside it.')
+              break
+            }
+          } else if ('sleep' in y) {
+            th.wake = t + y.sleep
+            break
+          } else {
+            th.until = y.until
+            if (!y.until()) break
+            th.until = undefined
+          }
+        }
+      }
+      // Like real Python, the script (and its background blinking) ends when the main code does.
+      if (!threads.includes(main)) {
+        if (watchers.length || threads.length) cb.onWarning?.('The script reached its last line and stopped, so buttons and blinking stopped too. Add pause() at the end (from signal import pause) to keep it running.')
+        stopped = true
+        cb.onDone?.()
+        return
+      }
+      timer = setTimeout(tick, 10)
+    } catch (e) {
+      stopped = true
+      if (e instanceof PyRuntimeError) cb.onError?.({ line: e.line, message: `${e.type}: ${e.message}` })
+      else if (e instanceof BreakSignal || e instanceof ContinueSignal) cb.onError?.({ line: 0, message: '"break" and "continue" only work inside a loop.' })
+      else if (e instanceof ReturnSignal) cb.onError?.({ line: 0, message: '"return" only works inside a function (def).' })
+      else throw e
+    }
+  }
+  tick()
+
+  return {
+    stop: () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+    },
+  }
+}

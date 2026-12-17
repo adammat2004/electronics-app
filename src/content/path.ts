@@ -57,10 +57,10 @@ export const LEVELS: Level[] = [
     name: 'Raspberry Pi basics',
     summary: 'Linux, Python and GPIO, and how a Pi differs from an Arduino',
     items: [
-      { id: 'arduino-vs-pi', kind: 'pi', title: 'Arduino vs Raspberry Pi' },
-      { id: 'python-gpio', kind: 'pi', title: 'Python and GPIO' },
-      { id: 'pi-blink', kind: 'pi', title: 'Blink and button in Python' },
-      { id: 'pi-serial', kind: 'pi', title: 'Pi talks to Arduino over serial' },
+      { id: 'arduino-vs-pi', kind: 'pi', title: 'Arduino vs Raspberry Pi', href: '/pi/arduino-vs-pi', blurb: 'Two very different boards, and when to reach for each. About 6 minutes.' },
+      { id: 'python-gpio', kind: 'pi', title: 'Python and GPIO', href: '/pi/python-gpio', blurb: 'Explore the Pi’s 40-pin header and write your first Python for it. About 10 minutes.' },
+      { id: 'pi-blink', kind: 'pi', title: 'Blink and button in Python', href: '/projects/pi-blink', blurb: 'Your Blink and Button circuit again, this time on a Raspberry Pi in Python.' },
+      { id: 'pi-serial', kind: 'pi', title: 'Pi talks to Arduino over serial', href: '/pi/serial', blurb: 'The Arduino reads a sensor, the Pi reacts. Two programs, one USB cable.' },
     ],
   },
   {

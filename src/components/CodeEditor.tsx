@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 interface Props {
   value: string
@@ -14,6 +14,34 @@ const LINE = 22
 
 export default function CodeEditor({ value, onChange, activeLine, error, warning, fileName = 'sketch.ino', actions }: Props) {
   const id = useId()
+  const escaped = useRef(false)
+  const indent = fileName.endsWith('.py') ? '    ' : '  '
+
+  // Tab indents and Enter keeps the indent (Python needs it). Press Esc, then Tab, to leave the editor.
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const ta = e.currentTarget
+    if (e.key === 'Escape') {
+      escaped.current = true
+      return
+    }
+    const wasEscaped = escaped.current
+    escaped.current = false
+    const { selectionStart: a, selectionEnd: b } = ta
+    const put = (text: string, caret: number) => {
+      e.preventDefault()
+      onChange(value.slice(0, a) + text + value.slice(b))
+      requestAnimationFrame(() => ta.setSelectionRange(caret, caret))
+    }
+    if (e.key === 'Tab' && !e.shiftKey && !wasEscaped && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      put(indent, a + indent.length)
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const lineStart = value.lastIndexOf('\n', a - 1) + 1
+      const current = value.slice(lineStart, a)
+      let lead = /^[ \t]*/.exec(current)?.[0] ?? ''
+      if (/[:{]\s*$/.test(current)) lead += indent
+      put(`\n${lead}`, a + 1 + lead.length)
+    }
+  }
   const lines = value.split('\n')
   const hl = error?.line ?? activeLine ?? null
   return (
@@ -36,6 +64,8 @@ export default function CodeEditor({ value, onChange, activeLine, error, warning
             id={id}
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            aria-describedby={`${id}-keys`}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -44,6 +74,7 @@ export default function CodeEditor({ value, onChange, activeLine, error, warning
           />
         </div>
       </div>
+      <span id={`${id}-keys`} className="sr-only">Tab indents. Press Escape then Tab to move out of the editor.</span>
       {error && <p className="code-error" role="alert">Line {error.line}: {error.message}</p>}
       {!error && warning && <p className="code-warn">{warning}</p>}
     </div>

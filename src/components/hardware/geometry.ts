@@ -81,3 +81,29 @@ export function connectedTo(row: BbRow | RailId, col: number): { row: BbRow | Ra
 export function add(a: Point, b: Point): Point {
   return { x: a.x + b.x, y: a.y + b.y }
 }
+
+// ---- Raspberry Pi 4 Model B (85 × 56 mm board), 40-pin header along the top edge ----
+export const PI_W = 85 * MM
+export const PI_H = 56 * MM
+
+/** What each physical header pin (1–40) is. GPIO pins use BCM numbers. */
+export const PI_HEADER: string[] = [
+  '3V3', '5V', 'GPIO2', '5V', 'GPIO3', 'GND', 'GPIO4', 'GPIO14', 'GND', 'GPIO15',
+  'GPIO17', 'GPIO18', 'GPIO27', 'GND', 'GPIO22', 'GPIO23', '3V3', 'GPIO24', 'GPIO10', 'GND',
+  'GPIO9', 'GPIO25', 'GPIO11', 'GPIO8', 'GND', 'GPIO7', 'GPIO0', 'GPIO1', 'GPIO5', 'GND',
+  'GPIO6', 'GPIO12', 'GPIO13', 'GND', 'GPIO19', 'GPIO16', 'GPIO26', 'GPIO20', 'GND', 'GPIO21',
+]
+
+/** Centre of a header pin by physical number. Odd pins are on the inner row, pin 1 on the left. */
+export function piPhysical(n: number): Point {
+  const col = Math.floor((n - 1) / 2)
+  return { x: (8.0 + col * 2.54) * MM, y: (n % 2 === 1 ? 4.77 : 2.23) * MM }
+}
+
+/** Centre of a header pin by id: 'GPIO17', 'GND', '3V3', '5V' (first of each), or 'P11' for physical pin 11. */
+export function piPin(id: string): Point {
+  const m = /^P(\d+)$/.exec(id)
+  const n = m ? Number(m[1]) : PI_HEADER.indexOf(id) + 1
+  if (n < 1 || n > 40) throw new Error(`Unknown Pi pin ${id}`)
+  return piPhysical(n)
+}
