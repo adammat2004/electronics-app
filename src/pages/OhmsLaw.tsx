@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useProgress } from '../state/progress'
+import Quiz, { allCorrect, type Question } from '../components/Quiz'
 
 const LESSON_ID = 'ohms-law'
 
-const QUIZ = [
+const QUIZ: Question[] = [
   { text: 'If you double the voltage and keep the resistance the same, the current...', opts: ['Halves', 'Doubles', 'Stays the same'], right: 1, why: 'I = V ÷ R, so twice the V gives twice the I.' },
   { text: 'Which resistor lets the MOST current through at 5 V?', opts: ['100 Ω', '220 Ω', '1000 Ω'], right: 0, why: 'Less resistance means more current.' },
   { text: '9 V across a 450 Ω resistor gives a current of...', opts: ['2 mA', '20 mA', '200 mA'], right: 1, why: '9 ÷ 450 = 0.02 A, which is 20 mA.' },
@@ -18,14 +19,11 @@ export default function OhmsLaw() {
   const [p, update] = useProgress()
   const [v, setV] = useState(5)
   const [r, setR] = useState(220)
-  const answers = p.quiz[LESSON_ID] ?? {}
   const mA = currentMilliamps(v, r)
   const high = mA > 20
-  const allRight = QUIZ.every((q, i) => answers[i] === q.right)
+  const allRight = allCorrect(p.quiz[LESSON_ID], QUIZ)
   const done = !!p.done[LESSON_ID]
 
-  const pick = (qi: number, oi: number) =>
-    update((s) => ({ ...s, quiz: { ...s.quiz, [LESSON_ID]: { ...(s.quiz[LESSON_ID] ?? {}), [qi]: oi } } }))
   const complete = () => update((s) => ({ ...s, done: { ...s.done, [LESSON_ID]: true } }))
 
   return (
@@ -82,32 +80,7 @@ export default function OhmsLaw() {
         </div>
       </section>
 
-      <section className="card stack" style={{ gap: 20 }}>
-        <h2 style={{ fontSize: 22 }}>Quick check</h2>
-        {QUIZ.map((q, qi) => {
-          const picked = answers[qi]
-          return (
-            <fieldset key={qi} style={{ border: 0, margin: 0, padding: 0 }} className="stack">
-              <legend style={{ fontWeight: 600, fontSize: 16, marginBottom: 10 }}>{qi + 1}. {q.text}</legend>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {q.opts.map((label, oi) => {
-                  const sel = picked === oi
-                  const good = sel && oi === q.right
-                  return (
-                    <button key={oi} type="button" aria-pressed={sel} onClick={() => pick(qi, oi)}
-                      style={{ minHeight: 44, padding: '10px 16px', borderRadius: 10, border: `2px solid ${sel ? (good ? 'var(--good)' : 'var(--bad)') : 'var(--line-strong)'}`, background: sel ? (good ? 'var(--good-soft)' : 'var(--bad-soft)') : '#fff', color: 'var(--ink)', fontWeight: 500, fontSize: 15, cursor: 'pointer' }}>
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
-              <span role="status" style={{ fontSize: 14, fontWeight: 500, minHeight: 20, color: picked === q.right ? 'var(--good)' : 'var(--bad)' }}>
-                {picked === undefined ? '' : picked === q.right ? `Correct. ${q.why}` : `Not quite. ${q.why}`}
-              </span>
-            </fieldset>
-          )
-        })}
-      </section>
+      <Quiz lessonId={LESSON_ID} questions={QUIZ} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <Link to="/path" className="btn btn-ghost">Back to path</Link>

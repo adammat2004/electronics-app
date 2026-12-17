@@ -108,3 +108,7 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 
 .bb-hole:focus-visible rect:first-child { stroke: var(--amber); stroke-width: 2.5; }
 .bb-hole:hover rect:nth-child(2) { fill: #F5A524; opacity: 0.35; }
+
+@keyframes flow { to { stroke-dashoffset: -18; } }
+.flow { animation: flow linear infinite; }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }

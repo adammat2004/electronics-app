@@ -20,7 +20,9 @@ export default function Home() {
       ? { eyebrow: 'Continue learning', title: 'Reading a breadboard', body: 'Click around a real-looking breadboard to see which holes are joined underneath. About 5 minutes.', href: '/theory/breadboard', cta: 'Start the lesson' }
       : !blinkDone
       ? { eyebrow: 'Continue your project', title: 'Blink an LED', body: `Step ${step + 1} of ${BLINK_STEPS.length}: ${BLINK_STEPS[step].title.toLowerCase()}. Works in the simulator or on your own Arduino.`, href: '/projects/blink-led', cta: step > 0 ? 'Continue project' : 'Start project' }
-      : { eyebrow: 'Level 1 complete so far', title: 'More projects are on the way', body: 'You have finished everything available in this version. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
+      : !p.done['series-parallel']
+      ? { eyebrow: 'Continue learning', title: 'Series and parallel circuits', body: 'Two ways to connect parts, and how they share current and voltage. About 10 minutes.', href: '/theory/series-parallel', cta: 'Start the lesson' }
+      : { eyebrow: 'Level 1 complete', title: 'More projects are on the way', body: 'You have finished everything available in this version. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
 
   const pct = !ohmsDone || !bbDone ? 0 : blinkDone ? 100 : Math.round((step / BLINK_STEPS.length) * 100)
 

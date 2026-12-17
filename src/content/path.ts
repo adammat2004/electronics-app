@@ -23,7 +23,7 @@ export const LEVELS: Level[] = [
       { id: 'ohms-law', kind: 'theory', title: "Ohm's law", href: '/theory/ohms-law' },
       { id: 'breadboard', kind: 'theory', title: 'Reading a breadboard', href: '/theory/breadboard' },
       { id: 'blink-led', kind: 'project', title: 'Blink an LED', href: '/projects/blink-led' },
-      { id: 'series-parallel', kind: 'theory', title: 'Series and parallel circuits' },
+      { id: 'series-parallel', kind: 'theory', title: 'Series and parallel circuits', href: '/theory/series-parallel' },
     ],
   },
   {

@@ -7,10 +7,13 @@ import OhmsLaw from './pages/OhmsLaw'
 import BlinkProject from './pages/BlinkProject'
 import Glossary from './pages/Glossary'
 import BreadboardLesson from './pages/BreadboardLesson'
+import SeriesParallel from './pages/SeriesParallel'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
   return null
 }
 
@@ -33,6 +36,7 @@ export default function App() {
           <Route path="path" element={<Path />} />
           <Route path="theory/ohms-law" element={<OhmsLaw />} />
           <Route path="theory/breadboard" element={<BreadboardLesson />} />
+          <Route path="theory/series-parallel" element={<SeriesParallel />} />
           <Route path="projects/blink-led" element={<BlinkProject />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="*" element={<NotFound />} />
