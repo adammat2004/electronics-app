@@ -115,7 +115,7 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 
 /* Workbench: pick parts and plug them in */
 .workbench { display: flex; gap: 14px; align-items: flex-start; outline: none; }
-.palette { flex: 0 0 150px; display: flex; flex-direction: column; gap: 14px; background: var(--soft); border-radius: 12px; padding: 12px; max-height: 640px; overflow-y: auto; }
+.palette { flex: 0 0 150px; display: flex; flex-direction: column; gap: 14px; background: var(--soft); border-radius: 12px; padding: 12px; }
 .palette-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: var(--surface); font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; text-align: left; }
 .palette-title { font-family: Inter, sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
 .palette-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

@@ -126,50 +126,46 @@ export function PushButton({ topLeft, topRight, bottomLeft, bottomRight, pressed
 }
 
 /**
- * TO-92 NPN transistor (e.g. PN2222) standing in three holes side by side,
- * seen from above with its flat face towards you. Legs: emitter, base, collector.
+ * A TO-92 package (transistor, TMP36…) standing in three holes, seen from above.
+ * Legs are given left to right on screen. `flipped` means the flat face points away from you.
  */
-export function Transistor({ e, b, c }: { e: Point; b: Point; c: Point }) {
-  const cx = b.x
-  const flatY = b.y - 10
+function To92({ legs, flipped, fill, label, title }: { legs: Point[]; flipped: boolean; fill: string; label: string; title: string }) {
+  const mid = legs[1]
+  const cx = mid.x
   const r = 12
+  const top = mid.y - 22
+  const bottom = mid.y - 10
+  const shape = (dx: number, dy: number) =>
+    flipped
+      ? `M${cx - r + dx} ${top + dy} H${cx + r + dx} A${r} ${r} 0 0 1 ${cx - r + dx} ${top + dy} Z`
+      : `M${cx - r + dx} ${bottom + dy} H${cx + r + dx} A${r} ${r} 0 0 0 ${cx - r + dx} ${bottom + dy} Z`
   return (
     <g>
-      <title>NPN transistor: E, B, C from left to right with the flat side facing you</title>
-      {[e, b, c].map((p, i) => (
+      <title>{title}</title>
+      {legs.map((p, i) => (
         <g key={i}>
-          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 7} ${flatY}`} stroke="#A9AEB5" strokeWidth="2" />
+          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 7} ${bottom}`} stroke="#A9AEB5" strokeWidth="2" />
           <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
         </g>
       ))}
-      <path d={`M${cx - r + 1.5} ${flatY + 3} H${cx + r + 1.5} A${r} ${r} 0 0 0 ${cx - r + 1.5} ${flatY + 3} Z`} fill="#000" opacity="0.2" />
-      <path d={`M${cx - r} ${flatY} H${cx + r} A${r} ${r} 0 0 0 ${cx - r} ${flatY} Z`} fill="#23252A" stroke="#0E0F11" />
-      <path d={`M${cx - r + 3} ${flatY - 1.5} H${cx + r - 3}`} stroke="#4A4E57" strokeWidth="1.4" />
-      <ellipse cx={cx - 4} cy={flatY - 7} rx="4" ry="2" fill="#fff" opacity="0.14" />
-      <text x={cx} y={flatY - 4} fontSize="5.2" fontFamily="Inter, Arial, sans-serif" fill="#C9CDD3" textAnchor="middle" letterSpacing="1.6">E B C</text>
+      <path d={shape(1.5, 3)} fill="#000" opacity="0.2" />
+      <path d={shape(0, 0)} fill={fill} stroke="#0E0F11" />
+      <path d={`M${cx - r + 3} ${flipped ? top + 1.5 : bottom - 1.5} H${cx + r - 3}`} stroke="#4A4E57" strokeWidth="1.4" />
+      <text x={cx} y={flipped ? top + 8 : bottom - 4} fontSize="5" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#D9DCE1" textAnchor="middle" letterSpacing={label.length < 6 ? 1.6 : 0}>{label}</text>
     </g>
   )
 }
 
-/** TMP36 temperature sensor: same TO-92 package as a transistor. Legs: +V, Vout, GND (flat side facing you). */
+/** TO-92 NPN transistor (e.g. PN2222): emitter, base, collector, left to right with the flat face towards you. */
+export function Transistor({ e, b, c }: { e: Point; b: Point; c: Point }) {
+  const flipped = e.x > c.x
+  return <To92 legs={flipped ? [c, b, e] : [e, b, c]} flipped={flipped} fill="#23252A" label={flipped ? 'C B E' : 'E B C'} title={`NPN transistor: E, B, C from left to right with the flat side facing you${flipped ? ' (this one is turned round)' : ''}`} />
+}
+
+/** TMP36 temperature sensor: same TO-92 package. Legs: +V, Vout, GND with the flat side facing you. */
 export function Tmp36({ vs, out, gnd }: { vs: Point; out: Point; gnd: Point }) {
-  const cx = out.x
-  const flatY = out.y - 10
-  const r = 12
-  return (
-    <g>
-      <title>TMP36 temperature sensor: +V, Vout, GND from left to right with the flat side facing you</title>
-      {[vs, out, gnd].map((p, i) => (
-        <g key={i}>
-          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 7} ${flatY}`} stroke="#A9AEB5" strokeWidth="2" />
-          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
-        </g>
-      ))}
-      <path d={`M${cx - r + 1.5} ${flatY + 3} H${cx + r + 1.5} A${r} ${r} 0 0 0 ${cx - r + 1.5} ${flatY + 3} Z`} fill="#000" opacity="0.2" />
-      <path d={`M${cx - r} ${flatY} H${cx + r} A${r} ${r} 0 0 0 ${cx - r} ${flatY} Z`} fill="#2A2C31" stroke="#0E0F11" />
-      <text x={cx} y={flatY - 3.5} fontSize="5" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#E8EAED" textAnchor="middle">TMP36</text>
-    </g>
-  )
+  const flipped = vs.x > gnd.x
+  return <To92 legs={flipped ? [gnd, out, vs] : [vs, out, gnd]} flipped={flipped} fill="#2A2C31" label="TMP36" title={`TMP36 temperature sensor: +V, Vout, GND from left to right with the flat side facing you${flipped ? ' (this one is turned round)' : ''}`} />
 }
 
 /** Light-dependent resistor (photoresistor): a small disc with a wiggly track. `light` 0–1 tints it. */
@@ -199,7 +195,10 @@ export function Photoresistor({ a, b, light = 0.5 }: { a: Point; b: Point; light
  * Rotary potentiometer with three legs in a row (end, wiper, end).
  * `value` 0–1 turns the knob from fully left to fully right.
  */
-export function Potentiometer({ a, w, b, value = 0.5 }: { a: Point; w: Point; b: Point; value?: number }) {
+export function Potentiometer({ a: a0, w, b: b0, value: v0 = 0.5 }: { a: Point; w: Point; b: Point; value?: number }) {
+  // Turned round, the same knob position reads the other way.
+  const flipped = a0.x > b0.x
+  const [a, b, value] = flipped ? [b0, a0, 1 - v0] : [a0, b0, v0]
   const cx = w.x
   const cy = w.y - 24
   const angle = -135 + value * 270

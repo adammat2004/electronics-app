@@ -438,3 +438,22 @@ function describe(best: Candidate, names: string[], ch: Challenge, usedPins: str
   }
   return out.slice(0, 3)
 }
+
+// ---------- moving and turning ----------
+
+const sameLegs = (a: string[] | null, b: string[]) => !!a && a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Why a whole set of legs can't hold this part (after a move or a turn), or null if they can. */
+export function shapeProblem(part: Placed, legs: (string | null)[], others: Placed[]): string | null {
+  if (legs.some((l) => l === null)) return 'That would put a leg off the breadboard.'
+  const ls = legs as string[]
+  if (new Set(ls).size !== ls.length) return 'Two legs can’t share one hole.'
+  const taken = new Set(others.filter((x) => x.id !== part.id).flatMap((x) => x.legs))
+  if (ls.some((l) => taken.has(l))) return 'Something is already plugged in there.'
+  if (part.kind !== 'wire' && ls.some((l) => l.startsWith('uno:'))) return 'Only wires plug into the Arduino’s headers.'
+  if (part.kind === 'button' && !sameLegs(expandLegs('button', ls[0]), ls)) return 'A button has to straddle the middle gap.'
+  if (THREE_IN_A_ROW.has(part.kind) && !sameLegs(expandLegs(part.kind, ls[0]), ls) && !sameLegs(expandLegs(part.kind, ls[2]), [...ls].reverse())) return 'This part needs three holes side by side in one row.'
+  if ((part.kind === 'led' || part.kind === 'ldr') && pitchDistance(ls[0], ls[1]) > 3.01) return 'Those legs would be too far apart.'
+  if (part.kind === 'resistor' && pitchDistance(ls[0], ls[1]) > 8.01) return 'Those legs would be too far apart.'
+  return null
+}

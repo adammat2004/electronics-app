@@ -9,7 +9,7 @@ import {
   UNO_TOP_LEFT, UNO_TOP_LEFT_X, UNO_TOP_RIGHT, UNO_TOP_RIGHT_X, UNO_TOP_Y, add, type Point, type RailId,
 } from './hardware/geometry'
 import {
-  LED_HEX, LEGS_TO_CLICK, boardPos, checkBuild, expandLegs, netsOf, ohmsLabel, pinLabel, placementProblem,
+  LED_HEX, LEGS_TO_CLICK, boardPos, checkBuild, expandLegs, netsOf, ohmsLabel, pinLabel, placementProblem, shapeProblem,
   type Challenge, type CheckResult, type LedColor, type PartKind, type Placed,
 } from '../sim/build'
 
@@ -58,6 +58,71 @@ function holeLabel(id: string) {
   if (m) return `${m[2]} ${m[3] === '+' ? 'plus' : 'minus'} rail, hole ${m[4]}`
   return `Hole ${id}`
 }
+
+const ALL_POINTS = [...ALL_HOLES, ...UNO_PINS.map((x) => `uno:${x.id}`)]
+
+/** The hole (or, for wires, Arduino pin) nearest a point, if one is close enough. */
+function nearestPoint(p: Point, withUno: boolean, max = PITCH * 0.75): string | null {
+  let best: string | null = null
+  let bd = max
+  for (const id of withUno ? ALL_POINTS : ALL_HOLES) {
+    const q = pos(id)
+    const d = Math.hypot(q.x - p.x, q.y - p.y)
+    if (d < bd) {
+      bd = d
+      best = id
+    }
+  }
+  return best
+}
+
+const THREE_LEGS = new Set<PartKind>(['npn', 'pot', 'tmp36'])
+
+/** Legs for a part dropped from the palette with its first leg in `at`. */
+function dropLegs(kind: PartKind, at: string): string[] | null {
+  if (LEGS_TO_CLICK[kind] === 1) return expandLegs(kind, at)
+  const span = kind === 'resistor' ? 4 : 1
+  const p = pos(at)
+  const other = nearestPoint({ x: p.x + span * PITCH, y: p.y }, false, PITCH * 0.45) ?? nearestPoint({ x: p.x - span * PITCH, y: p.y }, false, PITCH * 0.45)
+  return other ? [at, other] : null
+}
+
+/** Where a part's legs land if leg `grab` is dragged to `to`. Wires move just that end. */
+function movedLegs(part: Placed, grab: number, to: Point): (string | null)[] {
+  if (part.kind === 'wire') return part.legs.map((l, i) => (i === grab ? nearestPoint(to, true) : l))
+  const target = nearestPoint(to, false)
+  if (!target) return part.legs.map(() => null)
+  const from = pos(part.legs[grab])
+  const t = pos(target)
+  return part.legs.map((l) => {
+    const q = pos(l)
+    return nearestPoint({ x: q.x + t.x - from.x, y: q.y + t.y - from.y }, false, PITCH * 0.6)
+  })
+}
+
+/**
+ * Ways to turn a part, best first: a quarter turn about the first leg (then the
+ * other way, then half a turn). Three-legged parts turn round to face the other way.
+ */
+function turnOptions(part: Placed): (string | null)[][] | null {
+  if (THREE_LEGS.has(part.kind)) return [[...part.legs].reverse()]
+  if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr') {
+    const a = pos(part.legs[0])
+    const b = pos(part.legs[1])
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    return [
+      [part.legs[0], nearestPoint({ x: a.x - dy, y: a.y + dx }, false, PITCH * 0.8)],
+      [part.legs[0], nearestPoint({ x: a.x + dy, y: a.y - dx }, false, PITCH * 0.8)],
+      [part.legs[0], nearestPoint({ x: a.x - dx, y: a.y - dy }, false, PITCH * 0.8)],
+    ]
+  }
+  return null
+}
+
+type Drag =
+  | { kind: 'palette'; tool: Tool; startX: number; startY: number; moved: boolean; at: Point | null }
+  | { kind: 'move'; id: string; grab: number; startX: number; startY: number; moved: boolean; at: Point | null }
 
 function pointLabel(id: string) {
   return id.startsWith('uno:') ? `Arduino ${pinLabel(id.slice(4))}` : holeLabel(id).replace(/^Hole /, 'hole ')
@@ -209,6 +274,12 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
   const [showCheck, setShowCheck] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const svgRef = useRef<SVGSVGElement>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const partsRef = useRef(parts)
+  useEffect(() => {
+    partsRef.current = parts
+  }, [parts])
 
   useEffect(() => {
     try {
@@ -270,7 +341,111 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     setSelected(null)
   }
 
+  const turn = (id: string) => {
+    const part = parts.find((x) => x.id === id)
+    if (!part) return
+    const options = turnOptions(part)
+    if (!options) {
+      setProblem(part.kind === 'button' ? 'A push button only fits one way: across the middle gap.' : 'Wires don’t turn. Drag an end to move it.')
+      return
+    }
+    const legs = options.find((o) => !shapeProblem(part, o, parts))
+    if (!legs) {
+      setProblem(`Can’t turn it there. ${shapeProblem(part, options[0], parts)}`)
+      return
+    }
+    setProblem(null)
+    setParts(parts.map((x) => (x.id === id ? { ...x, legs: legs as string[] } : x)))
+  }
+
+  const svgPoint = (clientX: number, clientY: number): Point | null => {
+    const svg = svgRef.current
+    const ctm = svg?.getScreenCTM()
+    if (!svg || !ctm) return null
+    const r = svg.getBoundingClientRect()
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null
+    const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+    return { x: pt.x, y: pt.y }
+  }
+
+  const finishDrag = (d: Drag) => {
+    const all = partsRef.current
+    if (d.kind === 'palette') {
+      if (!d.moved) return pickTool(d.tool)
+      if (!d.at) return
+      if (d.tool.kind === 'wire') {
+        const start = nearestPoint(d.at, true)
+        if (!start) return
+        const why = placementProblem('wire', [], start, all)
+        setTool(d.tool)
+        setSelected(null)
+        setProbe(null)
+        if (why) {
+          setPending([])
+          setProblem(why)
+        } else {
+          setPending([start])
+          setProblem(null)
+        }
+        return
+      }
+      const at = nearestPoint(d.at, false)
+      const legs = at ? dropLegs(d.tool.kind, at) : null
+      const part: Placed = { id: newId(), kind: d.tool.kind, legs: legs ?? [] }
+      if (d.tool.kind === 'resistor') part.ohms = d.tool.ohms
+      if (d.tool.kind === 'led') part.color = d.tool.color
+      const why = legs ? shapeProblem(part, legs, all) : 'Drop it onto the breadboard, with room for all its legs.'
+      if (why) return setProblem(why)
+      setProblem(null)
+      setTool(null)
+      setPending([])
+      setParts([...all, part])
+      setSelected(part.id)
+      return
+    }
+    const part = all.find((x) => x.id === d.id)
+    if (!part) return
+    if (!d.moved) {
+      setProbe(null)
+      setSelected((cur) => (cur === part.id ? null : part.id))
+      return
+    }
+    if (!d.at) return
+    const legs = movedLegs(part, d.grab, d.at)
+    const why = shapeProblem(part, legs, all)
+    if (why) return setProblem(`Can’t put it there. ${why}`)
+    setProblem(null)
+    setSelected(part.id)
+    setParts(all.map((x) => (x.id === part.id ? { ...x, legs: legs as string[] } : x)))
+  }
+
+  const beginDrag = (d: Drag) => {
+    dragRef.current = d
+    setDrag(d)
+    const move = (e: PointerEvent) => {
+      const cur = dragRef.current
+      if (!cur) return
+      const moved = cur.moved || Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY) > 5
+      const next = { ...cur, moved, at: svgPoint(e.clientX, e.clientY) }
+      dragRef.current = next
+      setDrag(next)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      const fin = dragRef.current
+      dragRef.current = null
+      setDrag(null)
+      if (fin) finishDrag(fin)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.key === 'r' || e.key === 'R') && selected && !(e.target instanceof HTMLInputElement)) turn(selected)
     if (e.key === 'Escape') {
       cancel()
       setSelected(null)
@@ -315,18 +490,86 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
 
   const placing = !!tool
   const partProps = (x: Placed) => ({
-    onClick: (e: React.MouseEvent) => {
-      if (placing) return
+    role: 'button',
+    tabIndex: placing ? -1 : 0,
+    'aria-label': `${describePart(x)}. Drag to move${x.kind === 'wire' ? ' an end' : ''}.`,
+    'aria-pressed': selected === x.id,
+    onPointerDown: (e: React.PointerEvent) => {
+      if (placing || e.button !== 0) return
+      if (x.kind === 'button' && buttonLive) return // pressing it, not moving it
       e.stopPropagation()
-      setProbe(null)
-      setSelected(selected === x.id ? null : x.id)
+      e.preventDefault()
+      const at = svgPoint(e.clientX, e.clientY)
+      const legs = x.legs.map(pos)
+      const grab = at ? legs.reduce((bi, q, i) => (Math.hypot(q.x - at.x, q.y - at.y) < Math.hypot(legs[bi].x - at.x, legs[bi].y - at.y) ? i : bi), 0) : 0
+      beginDrag({ kind: 'move', id: x.id, grab, startX: e.clientX, startY: e.clientY, moved: false, at })
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        setProbe(null)
+        setSelected(selected === x.id ? null : x.id)
+      }
     },
     style: {
-      cursor: placing ? undefined : 'pointer',
+      cursor: placing ? undefined : drag?.kind === 'move' && drag.moved ? 'grabbing' : 'grab',
       pointerEvents: placing ? ('none' as const) : undefined,
+      outline: 'none',
+      touchAction: 'none' as const,
+      opacity: drag?.kind === 'move' && drag.moved && drag.id === x.id ? 0.25 : 1,
       filter: selected === x.id ? 'drop-shadow(0 0 3px #0FA3A3) drop-shadow(0 0 2px #0FA3A3)' : undefined,
     },
   })
+
+  // What a drag would do if dropped now.
+  let ghost: { part: Placed; ok: boolean } | null = null
+  let dropRing: { p: Point; ok: boolean } | null = null
+  if (drag?.moved && drag.at) {
+    if (drag.kind === 'palette') {
+      if (drag.tool.kind === 'wire') {
+        const at = nearestPoint(drag.at, true)
+        if (at) dropRing = { p: pos(at), ok: !placementProblem('wire', [], at, parts) }
+      } else {
+        const at = nearestPoint(drag.at, false)
+        const legs = at ? dropLegs(drag.tool.kind, at) : null
+        const t = drag.tool
+        const part: Placed = { id: 'ghost', kind: t.kind, legs: legs ?? [], ohms: t.kind === 'resistor' ? t.ohms : undefined, color: t.kind === 'led' ? t.color : undefined }
+        if (legs) ghost = { part, ok: !shapeProblem(part, legs, parts) }
+      }
+    } else {
+      const part = parts.find((x) => x.id === drag.id)
+      if (part) {
+        const legs = movedLegs(part, drag.grab, drag.at)
+        const ok = !shapeProblem(part, legs, parts)
+        if (legs.every((l) => l !== null)) ghost = { part: { ...part, id: 'ghost', legs: legs as string[] }, ok }
+        else dropRing = { p: drag.at, ok: false }
+      }
+    }
+  }
+
+  const renderPart = (x: Placed) => {
+    const p = x.legs.map(pos)
+    switch (x.kind) {
+      case 'wire': {
+        const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)
+        return <Wire from={p[0]} to={p[1]} color={x.wireColor ?? '#E5484D'} sag={-12 - Math.min(70, d * 0.18)} title={describePart(x)} />
+      }
+      case 'resistor':
+        return <Resistor from={p[0]} to={p[1]} ohms={x.ohms ?? 220} />
+      case 'led':
+        return <Led anode={p[0]} cathode={p[1]} color={LED_HEX[x.color ?? 'red']} brightness={x.id === 'ghost' ? 0 : ledBrightness(x)} />
+      case 'button':
+        return <PushButton topLeft={p[0]} bottomLeft={p[1]} topRight={p[2]} bottomRight={p[3]} pressed={pressed} onPress={buttonLive && !placing && x.id !== 'ghost' ? onPress : undefined} />
+      case 'npn':
+        return <Transistor e={p[0]} b={p[1]} c={p[2]} />
+      case 'tmp36':
+        return <Tmp36 vs={p[0]} out={p[1]} gnd={p[2]} />
+      case 'pot':
+        return <Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? 0.5} />
+      case 'ldr':
+        return <Photoresistor a={p[0]} b={p[1]} light={look?.light ?? 0.5} />
+    }
+  }
 
   const ordered = [...parts.filter((x) => x.kind !== 'wire'), ...parts.filter((x) => x.kind === 'wire')]
   const prompt = tool ? PROMPTS[tool.kind][pending.length] : null
@@ -351,7 +594,17 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
       <h3 className="palette-title">{title}</h3>
       <div className={compact ? 'palette-swatches' : 'stack'} style={compact ? undefined : { gap: 6 }}>
         {tools.map((t) => (
-          <button key={t.name} type="button" className={`palette-item${compact ? ' swatch' : ''}`} aria-pressed={tool?.name === t.name} aria-label={compact ? t.name : undefined} title={t.name} onClick={() => pickTool(t)}>
+          <button key={t.name} type="button" className={`palette-item${compact ? ' swatch' : ''}`} aria-pressed={tool?.name === t.name} aria-label={compact ? t.name : undefined} title={`${t.name}: click, or drag onto the breadboard`}
+            style={{ touchAction: 'none' }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              beginDrag({ kind: 'palette', tool: t, startX: e.clientX, startY: e.clientY, moved: false, at: null })
+            }}
+            onClick={(e) => {
+              // Pointer clicks are handled by the drag code; this is for the keyboard.
+              if (e.detail === 0) pickTool(t)
+            }}>
             <ToolIcon tool={t} />
             {!compact && t.name}
           </button>
@@ -372,7 +625,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
 
       <div className="stack" style={{ gap: 10, minWidth: 0, flex: 1 }}>
         <div className={`bench-prompt${problem ? ' bad' : tool ? ' active' : ''}`} aria-live="polite">
-          {problem ?? prompt ?? (parts.length ? 'Pick another part on the left, click a part to select it, or click any hole to see what it’s connected to.' : 'Pick a part on the left, then click holes on the breadboard to plug it in.')}
+          {problem ?? prompt ?? (parts.length ? 'Drag parts to move them, click one to select it, or click any hole to see what it’s connected to.' : 'Drag a part from the left onto the breadboard, or click a part and then click holes to plug it in.')}
           {tool && (
             <button type="button" className="btn btn-ghost" style={{ minHeight: 32, padding: '4px 12px', fontSize: 13, marginLeft: 'auto' }} onClick={cancel}>
               {tool.kind === 'wire' && !pending.length ? 'Done with wires' : 'Cancel'}
@@ -409,33 +662,14 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
             )
           })}
 
-          {ordered.map((x) => {
-            const p = x.legs.map(pos)
-            switch (x.kind) {
-              case 'wire': {
-                const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)
-                return <g key={x.id} {...partProps(x)}><Wire from={p[0]} to={p[1]} color={x.wireColor ?? '#E5484D'} sag={-12 - Math.min(70, d * 0.18)} title={describePart(x)} /></g>
-              }
-              case 'resistor':
-                return <g key={x.id} {...partProps(x)}><Resistor from={p[0]} to={p[1]} ohms={x.ohms ?? 220} /></g>
-              case 'led':
-                return <g key={x.id} {...partProps(x)}><Led anode={p[0]} cathode={p[1]} color={LED_HEX[x.color ?? 'red']} brightness={ledBrightness(x)} /></g>
-              case 'button':
-                return (
-                  <g key={x.id} {...partProps(x)}>
-                    <PushButton topLeft={p[0]} bottomLeft={p[1]} topRight={p[2]} bottomRight={p[3]} pressed={pressed} onPress={buttonLive && !placing ? onPress : undefined} />
-                  </g>
-                )
-              case 'npn':
-                return <g key={x.id} {...partProps(x)}><Transistor e={p[0]} b={p[1]} c={p[2]} /></g>
-              case 'tmp36':
-                return <g key={x.id} {...partProps(x)}><Tmp36 vs={p[0]} out={p[1]} gnd={p[2]} /></g>
-              case 'pot':
-                return <g key={x.id} {...partProps(x)}><Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? 0.5} /></g>
-              case 'ldr':
-                return <g key={x.id} {...partProps(x)}><Photoresistor a={p[0]} b={p[1]} light={look?.light ?? 0.5} /></g>
-            }
-          })}
+          {ordered.map((x) => <g key={x.id} {...partProps(x)}>{renderPart(x)}</g>)}
+
+          {ghost && (
+            <g style={{ pointerEvents: 'none', opacity: 0.7, filter: ghost.ok ? 'drop-shadow(0 0 3px #F5A524)' : 'drop-shadow(0 0 3px #D93A30) grayscale(0.6)' }}>
+              {renderPart(ghost.part)}
+            </g>
+          )}
+          {dropRing && <circle cx={dropRing.p.x} cy={dropRing.p.y} r="8" fill="none" stroke={dropRing.ok ? '#F5A524' : '#D93A30'} strokeWidth="3" style={{ pointerEvents: 'none' }} />}
 
           {pending.length > 0 && cursor && (
             <line x1={pos(pending[0]).x} y1={pos(pending[0]).y} x2={cursor.x} y2={cursor.y} stroke={tool?.kind === 'wire' ? tool.wireColor : '#8A9099'} strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" opacity="0.8" style={{ pointerEvents: 'none' }} />
@@ -447,6 +681,11 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
             <>
               <span style={{ fontSize: 14 }}><strong>Selected:</strong> {describePart(selectedPart)}</span>
               <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => remove(selectedPart.id)}>Remove</button>
+              {selectedPart.kind !== 'wire' && selectedPart.kind !== 'button' && (
+                <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => turn(selectedPart.id)} title="Shortcut: R">
+                  {THREE_LEGS.has(selectedPart.kind) ? 'Turn round' : 'Turn'}
+                </button>
+              )}
             </>
           )}
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
