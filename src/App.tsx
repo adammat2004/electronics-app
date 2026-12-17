@@ -10,6 +10,7 @@ import BreadboardLesson from './pages/BreadboardLesson'
 import SeriesParallel from './pages/SeriesParallel'
 import DigitalPins from './pages/DigitalPins'
 import Pullups from './pages/Pullups'
+import Pwm from './pages/Pwm'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="theory/series-parallel" element={<SeriesParallel />} />
           <Route path="theory/digital-pins" element={<DigitalPins />} />
           <Route path="theory/pullups" element={<Pullups />} />
+          <Route path="theory/pwm" element={<Pwm />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="*" element={<NotFound />} />

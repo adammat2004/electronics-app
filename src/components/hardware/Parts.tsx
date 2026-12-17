@@ -66,7 +66,7 @@ export function Led({ anode, cathode, color = '#FF3B30', brightness = 0 }: { ano
         <radialGradient id={`${id}-dome`} cx="0.38" cy="0.35" r="0.7">
           <stop offset="0" stopColor="#fff" stopOpacity={0.55 + brightness * 0.45} />
           <stop offset="0.35" stopColor={color} stopOpacity={0.55 + brightness * 0.45} />
-          <stop offset="1" stopColor={brightness > 0 ? color : '#7A1F1A'} stopOpacity="0.95" />
+          <stop offset="1" stopColor={color} stopOpacity="0.95" />
         </radialGradient>
         <radialGradient id={`${id}-glow`}>
           <stop offset="0" stopColor={color} stopOpacity="0.75" />
@@ -80,8 +80,10 @@ export function Led({ anode, cathode, color = '#FF3B30', brightness = 0 }: { ano
       {brightness > 0 && <circle cx={cx} cy={cy} r={22 + brightness * 26} fill={`url(#${id}-glow)`} opacity={brightness} style={{ pointerEvents: 'none' }} />}
       <circle cx={cx + 1} cy={cy + 2} r="12.5" fill="#000" opacity="0.18" />
       {/* rim with a flat on the cathode side */}
-      <path d={`M${cx + 9} ${cy - 9.7} A13 13 0 1 0 ${cx + 9} ${cy + 9.7} Z`} fill={brightness > 0 ? color : '#8E2A23'} opacity="0.9" />
+      <path d={`M${cx + 9} ${cy - 9.7} A13 13 0 1 0 ${cx + 9} ${cy + 9.7} Z`} fill={color} opacity="0.9" />
       <circle cx={cx} cy={cy} r="10.5" fill={`url(#${id}-dome)`} />
+      {/* unlit LEDs look darker and duller */}
+      <circle cx={cx} cy={cy} r="13" fill="#1A0F0E" opacity={0.5 * (1 - brightness)} />
       <ellipse cx={cx - 3.5} cy={cy - 4} rx="3.2" ry="2.2" fill="#fff" opacity="0.55" />
     </g>
   )

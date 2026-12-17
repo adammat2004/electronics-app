@@ -73,7 +73,7 @@ void loop(){ n++; n += 2; if (n > 10) n = 0; else if (n == 3) digitalWrite(LED_B
   })
 
   it('says when a feature is not supported yet', () => {
-    expect(errorOf('void setup(){} void loop(){ for (;;) {} }').message).toContain('for loops')
+    expect(errorOf('void setup(){} void loop(){ Serial.begin(9600); }').message).toContain('Serial')
   })
 })
 
@@ -115,6 +115,48 @@ describe('runProgram', () => {
     const run = runProgram(r.program, { onPins: (p) => (pins = p) })
     vi.advanceTimersByTime(30)
     expect(pins[13].dim).toBe(true)
+    run.stop()
+  })
+})
+
+describe('loops and PWM', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('fades with a for loop and analogWrite', () => {
+    const r = parseSketch(`const int led = 9;
+void setup() { pinMode(led, OUTPUT); }
+void loop() {
+  for (int b = 0; b <= 255; b += 5) { analogWrite(led, b); delay(10); }
+}`)
+    if (!r.ok) throw new Error(r.error.message)
+    let pins: Record<number, PinState> = {}
+    const run = runProgram(r.program, { onPins: (p) => (pins = p) })
+    vi.advanceTimersByTime(105)
+    expect(pins[9].pwm).toBe(50)
+    run.stop()
+  })
+
+  it('runs while loops', () => {
+    const r = parseSketch(`int n = 0;
+void setup() { pinMode(13, OUTPUT); }
+void loop() { while (n < 3) { n++; delay(5); } digitalWrite(13, HIGH); delay(1000); }`)
+    if (!r.ok) throw new Error(r.error.message)
+    let pins: Record<number, PinState> = {}
+    const run = runProgram(r.program, { onPins: (p) => (pins = p) })
+    vi.advanceTimersByTime(9)
+    expect(pins[13]?.high).toBeFalsy()
+    vi.advanceTimersByTime(10)
+    expect(pins[13].high).toBe(true)
+    run.stop()
+  })
+
+  it('warns when analogWrite is used on a pin without PWM', () => {
+    const r = parseSketch('void setup(){pinMode(13,OUTPUT);} void loop(){analogWrite(13, 200); delay(100);}')
+    if (!r.ok) throw new Error()
+    const warnings: string[] = []
+    const run = runProgram(r.program, { onPins: () => {}, onWarning: (w) => warnings.push(w) })
+    expect(warnings.some((w) => w.includes("can't do PWM"))).toBe(true)
     run.stop()
   })
 })

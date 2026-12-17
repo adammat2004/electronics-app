@@ -1,11 +1,13 @@
 import type { ComponentType } from 'react'
-import BlinkCircuit, { type LedState } from '../components/BlinkCircuit'
+import BlinkCircuit, { FaderCircuit, TrafficCircuit, type Brightness } from '../components/BlinkCircuit'
 import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
+import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
+import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
 
 export interface CircuitProps {
-  led: LedState
+  brightness: Brightness
   pressed: boolean
   onPress?: (down: boolean) => void
 }
@@ -48,5 +50,27 @@ export const PROJECTS: Project[] = [
     theory: { href: '/theory/pullups', title: 'Buttons and pull-up resistors' },
     buttonPin: 2,
     Circuit: ButtonCircuit,
+  },
+  {
+    id: FADER_ID,
+    title: 'LED fader',
+    eyebrow: 'Level 2 · Project',
+    fileName: 'fader.ino',
+    sketch: FADER_SKETCH,
+    steps: FADER_STEPS,
+    parts: ['Everything from Blink an LED', 'Move one wire to pin 9'],
+    theory: { href: '/theory/pwm', title: 'PWM: fake analog' },
+    Circuit: FaderCircuit,
+  },
+  {
+    id: TRAFFIC_ID,
+    title: 'Traffic light',
+    eyebrow: 'Level 2 · Project',
+    fileName: 'traffic_light.ino',
+    sketch: TRAFFIC_SKETCH,
+    steps: TRAFFIC_STEPS,
+    parts: ['Arduino Uno and USB cable', 'Breadboard', 'Red, yellow and green LEDs', '3 × 220 Ω resistors', '7 jumper wires'],
+    theory: { href: '/theory/series-parallel', title: 'Series and parallel circuits' },
+    Circuit: TrafficCircuit,
   },
 ]

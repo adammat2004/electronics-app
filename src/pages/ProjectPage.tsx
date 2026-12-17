@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
 import { parseSketch, runProgram, type PinState } from '../sim/sketch'
-import { type LedState } from '../components/BlinkCircuit'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
 
@@ -82,8 +81,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
   const goTo = (i: number) => update((s) => ({ ...s, projectStep: { ...s.projectStep, [BLINK_ID]: i } }))
   const finish = () => update((s) => ({ ...s, done: { ...s.done, [BLINK_ID]: true } }))
 
-  const pin13 = pins[13]
-  const led: LedState = !sim ? 'on' : !running || !pin13 ? 'off' : pin13.dim ? 'dim' : !pin13.high ? 'off' : pin13.mode === 'OUTPUT' ? 'on' : 'dim'
+  // How bright an LED on each pin looks. In build mode every LED is drawn lit.
+  const brightness = (pin: number) => {
+    if (!sim) return 1
+    const s = pins[pin]
+    if (!running || !s) return 0
+    if (s.pwm !== undefined) return s.pwm / 255
+    if (s.dim) return 0.35
+    if (!s.high) return 0
+    return s.mode === 'OUTPUT' ? 1 : 0.35
+  }
 
   const copy = async () => {
     try {
@@ -159,7 +166,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
                 </div>
               )}
             </div>
-            <Circuit led={led} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+            <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
             {sim && project.buttonPin !== undefined && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <button

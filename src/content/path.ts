@@ -34,10 +34,10 @@ export const LEVELS: Level[] = [
     items: [
       { id: 'digital-pins', kind: 'theory', title: 'Digital pins: HIGH and LOW', href: '/theory/digital-pins', blurb: 'What a pin really does when your code says HIGH or LOW. About 6 minutes.' },
       { id: 'pullups', kind: 'theory', title: 'Buttons and pull-up resistors', href: '/theory/pullups', blurb: 'Why a button pin needs a pull-up resistor, shown live. About 8 minutes.' },
-      { id: 'pwm', kind: 'theory', title: 'PWM: fake analog' },
+      { id: 'pwm', kind: 'theory', title: 'PWM: fake analog', href: '/theory/pwm', blurb: 'How a pin that can only be on or off makes an LED glow at half brightness. About 7 minutes.' },
       { id: 'button-led', kind: 'project', title: 'Button-controlled LED', href: '/projects/button-led', blurb: 'Add a push button and decide when the LED lights. Works in the simulator or for real.' },
-      { id: 'fader', kind: 'project', title: 'LED fader' },
-      { id: 'traffic-light', kind: 'project', title: 'Traffic light' },
+      { id: 'fader', kind: 'project', title: 'LED fader', href: '/projects/fader', blurb: 'Make an LED breathe in and out with analogWrite and for loops.' },
+      { id: 'traffic-light', kind: 'project', title: 'Traffic light', href: '/projects/traffic-light', blurb: 'Three LEDs, three pins, one sequence. Your biggest build so far.' },
     ],
   },
   {

@@ -21,7 +21,7 @@ interface Tok {
   line: number
 }
 
-const OPS = ['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '<', '>', '=', '!', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ',']
+const OPS = ['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '<', '>', '=', '!', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ',', '.']
 
 class ParseError extends Error {
   line: number
@@ -88,6 +88,8 @@ export type Stmt =
   | { k: 'assign'; name: string; op: '=' | '+=' | '-=' | '++' | '--'; e: Expr | null; line: number }
   | { k: 'call'; call: Extract<Expr, { k: 'call' }>; line: number }
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
+  | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
+  | { k: 'for'; init: Stmt | null; cond: Expr | null; update: Stmt | null; body: Stmt[]; line: number }
 
 export interface Program {
   globals: Stmt[]
@@ -98,11 +100,11 @@ export interface Program {
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
 const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'delay'])
+const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay'])
 const VALUE_CALLS = new Set(['digitalRead', 'millis'])
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
 const NOT_YET: Record<string, string> = {
-  for: 'for loops', while: 'while loops', analogWrite: 'analogWrite (it arrives with the LED fader project)', analogRead: 'analogRead (it arrives in Level 3)', Serial: 'Serial (it arrives in Level 3)', float: 'decimal numbers (float)', double: 'decimal numbers (double)',
+analogRead: 'analogRead (it arrives in Level 3)', Serial: 'Serial (it arrives in Level 3)', float: 'decimal numbers (float)', double: 'decimal numbers (double)',
 }
 export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
@@ -186,7 +188,7 @@ class Parser {
     return this.is('{') ? this.block() : [this.stmt()]
   }
 
-  decl(): Stmt {
+  decl(semi = true): Stmt {
     const line = this.peek().line
     while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) this.next()
     const nameTok = this.next()
@@ -197,7 +199,7 @@ class Parser {
       this.next()
       init = this.expr()
     }
-    this.expect(';')
+    if (semi) this.expect(';')
     return { k: 'decl', name: nameTok.text, init, line }
   }
 
@@ -218,27 +220,48 @@ class Parser {
       }
       return { k: 'if', cond, then, else: els, line: t.line }
     }
+    if (t.text === 'while') {
+      this.next()
+      this.expect('(')
+      const cond = this.expr()
+      this.expect(')')
+      return { k: 'while', cond, body: this.body(), line: t.line }
+    }
+    if (t.text === 'for') {
+      this.next()
+      this.expect('(')
+      const init = this.is(';') ? null : this.peek().kind === 'id' && TYPES.has(this.peek().text) ? this.decl(false) : this.assign(false)
+      this.expect(';')
+      const cond = this.is(';') ? null : this.expr()
+      this.expect(';')
+      const update = this.is(')') ? null : this.assign(false)
+      this.expect(')', '")" to close the for loop')
+      return { k: 'for', init, cond, update, body: this.body(), line: t.line }
+    }
     if (t.kind === 'id' && this.peek(1).text === '(') {
       const call = this.call()
       if (VALUE_CALLS.has(call.name)) throw new ParseError(t.line, `${call.name}() gives back a value. Store it, e.g. int x = ${call.name}(...);`)
       this.expect(';')
       return { k: 'call', call, line: t.line }
     }
-    if (t.kind === 'id') {
-      this.next()
-      const op = this.next()
-      if (op.text === '++' || op.text === '--') {
-        this.expect(';')
-        return { k: 'assign', name: t.text, op: op.text, e: null, line: t.line }
-      }
-      if (op.text === '=' || op.text === '+=' || op.text === '-=') {
-        const e = this.expr()
-        this.expect(';')
-        return { k: 'assign', name: t.text, op: op.text, e, line: t.line }
-      }
+    if (t.kind === 'id') return this.assign(true)
+    throw new ParseError(t.line, `Unexpected "${t.text}".`)
+  }
+
+  assign(semi: boolean): Stmt {
+    const t = this.next()
+    if (t.kind !== 'id') throw new ParseError(t.line, `Unexpected "${t.text}".`)
+    const op = this.next()
+    let stmt: Stmt
+    if (op.text === '++' || op.text === '--') {
+      stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line }
+    } else if (op.text === '=' || op.text === '+=' || op.text === '-=') {
+      stmt = { k: 'assign', name: t.text, op: op.text, e: this.expr(), line: t.line }
+    } else {
       throw new ParseError(t.line, `The simulator doesn't understand "${t.text} ${op.text}". Check spelling and capital letters.`)
     }
-    throw new ParseError(t.line, `Unexpected "${t.text}".`)
+    if (semi) this.expect(';')
+    return stmt
   }
 
   call(): Extract<Expr, { k: 'call' }> {
@@ -255,7 +278,7 @@ class Parser {
       else break
     }
     this.expect(')', '")"')
-    const want = { pinMode: 2, digitalWrite: 2, delay: 1, digitalRead: 1, millis: 0 }[name.text as 'delay']
+    const want = { pinMode: 2, digitalWrite: 2, analogWrite: 2, delay: 1, digitalRead: 1, millis: 0 }[name.text as 'delay']
     if (args.length !== want) throw new ParseError(name.line, `${name.text}() needs ${want} value${want === 1 ? '' : 's'} in its brackets.`)
     if (name.text === 'pinMode') {
       const m = args[1]
@@ -331,6 +354,15 @@ function checkNames(prog: Program) {
         visitE(s.cond, scope)
         visit(s.then, new Set(scope))
         if (s.else) visit(s.else, new Set(scope))
+      } else if (s.k === 'while') {
+        visitE(s.cond, scope)
+        visit(s.body, new Set(scope))
+      } else if (s.k === 'for') {
+        const inner = new Set(scope)
+        if (s.init) visit([s.init], inner)
+        if (s.cond) visitE(s.cond, inner)
+        if (s.update) visit([s.update], inner)
+        visit(s.body, inner)
       }
     }
   }
@@ -357,7 +389,11 @@ export interface PinState {
   high: boolean
   /** Switched on and off within one delay-free loop() pass: looks dimly lit. */
   dim?: boolean
+  /** Set by analogWrite: 0–255 duty cycle. Cleared by digitalWrite. */
+  pwm?: number
 }
+
+export const PWM_PINS = new Set([3, 5, 6, 9, 10, 11])
 
 export interface RunnerCallbacks {
   onPins: (pins: Record<number, PinState>) => void
@@ -465,6 +501,18 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         vars.set(s.name, s.op === '=' ? v : s.op === '+=' ? cur + v : s.op === '-=' ? cur - v : s.op === '++' ? cur + 1 : cur - 1)
       } else if (s.k === 'if') {
         yield* exec(evalE(s.cond) ? s.then : (s.else ?? []))
+      } else if (s.k === 'while') {
+        while (evalE(s.cond)) {
+          yield* exec(s.body)
+          yield { line: s.line }
+        }
+      } else if (s.k === 'for') {
+        if (s.init) yield* exec([s.init])
+        while (!s.cond || evalE(s.cond)) {
+          yield* exec(s.body)
+          if (s.update) yield* exec([s.update])
+          yield { line: s.line }
+        }
       } else {
         const { name, args } = s.call
         if (name === 'delay') {
@@ -483,7 +531,23 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           const high = evalE(args[1]) !== 0
           if (pins[pin]?.mode !== 'OUTPUT') warn(`out${pin}`, `Pin ${pin} was never set with pinMode(${pin}, OUTPUT), so on a real board an LED on it would be very dim.`)
           ;(high ? passHigh : passLow).add(pin)
-          pins[pin] = { ...pins[pin], high }
+          pins[pin] = { ...pins[pin], high, pwm: undefined }
+          cb.onPins({ ...pins })
+        } else if (name === 'analogWrite') {
+          const pin = evalE(args[0])
+          checkPin(pin, s.line)
+          let value = evalE(args[1])
+          if (value < 0 || value > 255) {
+            warn(`range${pin}`, `analogWrite takes 0 to 255, but got ${value}. Values outside that range wrap around on a real board; the simulator clamps them.`)
+            value = Math.max(0, Math.min(255, value))
+          }
+          if (pins[pin]?.mode !== 'OUTPUT') warn(`out${pin}`, `Pin ${pin} was never set with pinMode(${pin}, OUTPUT). analogWrite still works, but it's good practice to set it.`)
+          if (!PWM_PINS.has(pin)) {
+            warn(`nopwm${pin}`, `Pin ${pin} can't do PWM on an Uno (only 3, 5, 6, 9, 10 and 11 can, marked ~). analogWrite on it just switches fully on (128 and above) or off.`)
+            pins[pin] = { ...pins[pin], high: value >= 128, pwm: undefined }
+          } else {
+            pins[pin] = { ...pins[pin], high: value > 0, pwm: value }
+          }
           cb.onPins({ ...pins })
         }
       }
