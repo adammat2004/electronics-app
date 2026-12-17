@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS } from '../content/blink'
+import { useProgress } from '../state/progress'
+import { parseSketch, runProgram, type PinState } from '../sim/sketch'
+import BlinkCircuit, { type LedState } from '../components/BlinkCircuit'
+import CodeEditor from '../components/CodeEditor'
+import ModeToggle from '../components/ModeToggle'
+
+const PARTS = ['Arduino Uno and USB cable', 'Breadboard', 'Red LED', '220 Ω resistor (red, red, brown)', '2 jumper wires']
+
+export default function BlinkProject() {
+  const [p, update] = useProgress()
+  const step = Math.min(p.projectStep[BLINK_ID] ?? 0, BLINK_STEPS.length - 1)
+  const sim = p.mode === 'sim'
+  const code = p.sketches[BLINK_ID] ?? BLINK_SKETCH
+  const cur = BLINK_STEPS[step]
+  const done = !!p.done[BLINK_ID]
+
+  const [running, setRunning] = useState(false)
+  const [pins, setPins] = useState<Record<number, PinState>>({})
+  const [line, setLine] = useState<number | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [copied, setCopied] = useState(false)
+  const parsed = useMemo(() => parseSketch(code), [code])
+  const runner = useRef<{ stop: () => void } | null>(null)
+
+  const stop = () => {
+    runner.current?.stop()
+    runner.current = null
+    setRunning(false)
+    setLine(null)
+    setPins({})
+  }
+
+  const run = () => {
+    stop()
+    if (!parsed.ok) return
+    setWarning(null)
+    setRunning(true)
+    runner.current = runProgram(parsed.program, { onPins: setPins, onLine: setLine, onWarning: setWarning })
+  }
+
+  // Stop the simulation when leaving the page or switching to build mode.
+  useEffect(() => () => runner.current?.stop(), [])
+  useEffect(() => {
+    if (!sim) stop()
+  }, [sim])
+
+  const setCode = (v: string) => {
+    if (running) stop()
+    setWarning(null)
+    update((s) => ({ ...s, sketches: { ...s.sketches, [BLINK_ID]: v } }))
+  }
+  const goTo = (i: number) => update((s) => ({ ...s, projectStep: { ...s.projectStep, [BLINK_ID]: i } }))
+  const finish = () => update((s) => ({ ...s, done: { ...s.done, [BLINK_ID]: true } }))
+
+  const pin13 = pins[13]
+  const fastLoop = !!warning && warning.startsWith('loop() has no delay')
+  const led: LedState = !sim ? 'on' : !running || !pin13?.high ? (running && fastLoop ? 'dim' : 'off') : pin13.mode === 'OUTPUT' && !fastLoop ? 'on' : 'dim'
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // Clipboard blocked: the code is still selectable in the editor.
+    }
+  }
+
+  return (
+    <div className="page wide">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <Link to="/path" className="eyebrow">Level 1 · Project</Link>
+          <h1 style={{ fontSize: 34 }}>Blink an LED</h1>
+        </div>
+        <ModeToggle label="Project mode" />
+      </div>
+
+      <div className="row">
+        <section className="stack" style={{ flex: '1 1 340px', minWidth: 0, gap: 16 }}>
+          <ol className="card" style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'hidden' }}>
+            {BLINK_STEPS.map((s, i) => {
+              const past = i < step || done
+              return (
+                <li key={s.title}>
+                  <button type="button" onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined}
+                    style={{ width: '100%', border: 0, borderBottom: '1px solid #F0F2F5', background: i === step ? 'var(--teal-soft)' : '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', fontWeight: 500, fontSize: 15, color: 'var(--ink)', minHeight: 48 }}>
+                    <span style={{ flex: '0 0 28px', height: 28, borderRadius: '50%', background: past ? 'var(--teal)' : i === step ? 'var(--amber)' : 'var(--soft)', color: past ? '#fff' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
+                      {past ? '✓' : i + 1}
+                    </span>
+                    {s.title}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+
+          <article className="card stack">
+            <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Step {step + 1} of {BLINK_STEPS.length}</span>
+            <h2 style={{ fontSize: 24 }}>{cur.title}</h2>
+            <p style={{ fontSize: 16, lineHeight: 1.6 }}>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
+            {(sim ? cur.tip : cur.buildTip ?? cur.tip) && <div className="tip">{sim ? cur.tip : cur.buildTip ?? cur.tip}</div>}
+            {cur.theoryLink && <Link to="/theory/ohms-law" style={{ fontWeight: 600, fontSize: 15 }}>Refresh: Ohm's law</Link>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>Back</button>
+              {step < BLINK_STEPS.length - 1 ? (
+                <button type="button" className="btn btn-primary" onClick={() => goTo(step + 1)}>Next step</button>
+              ) : done ? (
+                <Link to="/path" className="btn btn-primary">Back to the path</Link>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={finish}>Finish project</button>
+              )}
+            </div>
+            {done && step === BLINK_STEPS.length - 1 && <p style={{ color: 'var(--good)', fontWeight: 600 }}>Project complete. Nice work.</p>}
+          </article>
+        </section>
+
+        <section className="stack" style={{ flex: '999 1 560px', minWidth: 0, gap: 16 }}>
+          <div className="card stack" style={{ padding: 16, gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: 18 }}>{sim ? 'Simulator' : 'Wiring diagram'}</h2>
+              {sim && (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <span className="muted" style={{ fontSize: 14 }} aria-live="polite">{running ? 'Running' : parsed.ok ? 'Stopped' : 'Fix the code to run'}</span>
+                  {running ? (
+                    <button type="button" className="btn btn-ghost" onClick={stop}>Stop</button>
+                  ) : (
+                    <button type="button" className="btn btn-amber" onClick={run} disabled={!parsed.ok}>Run</button>
+                  )}
+                </div>
+              )}
+            </div>
+            <BlinkCircuit led={led} />
+          </div>
+
+          <CodeEditor
+            fileName="blink.ino"
+            value={code}
+            onChange={setCode}
+            activeLine={sim && running ? line : null}
+            error={parsed.ok ? null : parsed.error}
+            warning={sim ? warning : null}
+            actions={
+              <span style={{ display: 'flex', gap: 8 }}>
+                {code !== BLINK_SKETCH && (
+                  <button type="button" className="btn btn-ghost-dark" style={{ minHeight: 32, padding: '4px 10px', fontSize: 13 }} onClick={() => setCode(BLINK_SKETCH)}>Reset code</button>
+                )}
+                <button type="button" className="btn btn-ghost-dark" style={{ minHeight: 32, padding: '4px 10px', fontSize: 13 }} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+              </span>
+            }
+          />
+
+          {!sim && (
+            <div className="row" style={{ gap: 16 }}>
+              <fieldset className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8, margin: 0 }}>
+                <legend className="sr-only">Parts checklist</legend>
+                <h3 style={{ fontSize: 16 }} aria-hidden="true">Parts checklist</h3>
+                {PARTS.map((part) => (
+                  <label key={part} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 15, minHeight: 32 }}>
+                    <input type="checkbox" checked={!!checked[part]} onChange={(e) => setChecked({ ...checked, [part]: e.target.checked })} /> {part}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8 }}>
+                <h3 style={{ fontSize: 16 }}>Upload to your board</h3>
+                <ol style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.7 }}>
+                  <li>Plug the Arduino into your laptop by USB.</li>
+                  <li>Open the Arduino IDE and pick Board: Arduino Uno.</li>
+                  <li>Copy the sketch above, paste it in and click Upload.</li>
+                </ol>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}

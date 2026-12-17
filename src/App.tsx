@@ -1,0 +1,41 @@
+import { HashRouter, Route, Routes, Link, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
+import Layout from './components/Layout'
+import Home from './pages/Home'
+import Path from './pages/Path'
+import OhmsLaw from './pages/OhmsLaw'
+import BlinkProject from './pages/BlinkProject'
+import Glossary from './pages/Glossary'
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => window.scrollTo(0, 0), [pathname])
+  return null
+}
+
+function NotFound() {
+  return (
+    <div className="page narrow">
+      <h1>Page not found</h1>
+      <Link to="/">Go home</Link>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="path" element={<Path />} />
+          <Route path="theory/ohms-law" element={<OhmsLaw />} />
+          <Route path="projects/blink-led" element={<BlinkProject />} />
+          <Route path="glossary" element={<Glossary />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}
