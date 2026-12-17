@@ -10,16 +10,19 @@ export default function Home() {
   const step = p.projectStep[BLINK_ID] ?? 0
   const blinkDone = !!p.done[BLINK_ID]
   const ohmsDone = !!p.done['ohms-law']
+  const bbDone = !!p.done['breadboard']
   const started = step > 0 || blinkDone || ohmsDone
 
   // Suggest the theory first, then the project.
   const next = !ohmsDone
     ? { eyebrow: started ? 'Continue learning' : 'Start here', title: "Ohm's law", body: 'The one rule that tells you which resistor keeps an LED safe. About 8 minutes.', href: '/theory/ohms-law', cta: 'Start the lesson' }
-    : !blinkDone
+    : !bbDone
+      ? { eyebrow: 'Continue learning', title: 'Reading a breadboard', body: 'Click around a real-looking breadboard to see which holes are joined underneath. About 5 minutes.', href: '/theory/breadboard', cta: 'Start the lesson' }
+      : !blinkDone
       ? { eyebrow: 'Continue your project', title: 'Blink an LED', body: `Step ${step + 1} of ${BLINK_STEPS.length}: ${BLINK_STEPS[step].title.toLowerCase()}. Works in the simulator or on your own Arduino.`, href: '/projects/blink-led', cta: step > 0 ? 'Continue project' : 'Start project' }
       : { eyebrow: 'Level 1 complete so far', title: 'More projects are on the way', body: 'You have finished everything available in this version. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
 
-  const pct = !ohmsDone ? 0 : blinkDone ? 100 : Math.round((step / BLINK_STEPS.length) * 100)
+  const pct = !ohmsDone || !bbDone ? 0 : blinkDone ? 100 : Math.round((step / BLINK_STEPS.length) * 100)
 
   return (
     <div className="page">
@@ -34,7 +37,7 @@ export default function Home() {
             <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#F5C46A' }}>{next.eyebrow}</span>
             <h2 style={{ fontSize: 30 }}>{next.title}</h2>
             <p style={{ color: '#C9CFD8', lineHeight: 1.5 }}>{next.body}</p>
-            {ohmsDone && !blinkDone && (
+            {ohmsDone && bbDone && !blinkDone && (
               <div className="bar" style={{ background: '#2B313B' }} aria-label={`${pct}% complete`}>
                 <span style={{ width: `${pct}%`, background: 'var(--amber)' }} />
               </div>

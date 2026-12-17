@@ -105,3 +105,6 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
   .header { padding: 12px 16px; }
   .page { padding: 24px 16px 48px; }
 }
+
+.bb-hole:focus-visible rect:first-child { stroke: var(--amber); stroke-width: 2.5; }
+.bb-hole:hover rect:nth-child(2) { fill: #F5A524; opacity: 0.35; }

@@ -6,6 +6,7 @@ import Path from './pages/Path'
 import OhmsLaw from './pages/OhmsLaw'
 import BlinkProject from './pages/BlinkProject'
 import Glossary from './pages/Glossary'
+import BreadboardLesson from './pages/BreadboardLesson'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -31,6 +32,7 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="path" element={<Path />} />
           <Route path="theory/ohms-law" element={<OhmsLaw />} />
+          <Route path="theory/breadboard" element={<BreadboardLesson />} />
           <Route path="projects/blink-led" element={<BlinkProject />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="*" element={<NotFound />} />

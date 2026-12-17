@@ -13,11 +13,12 @@ export interface GlossaryEntry {
 const OHMS = { href: '/theory/ohms-law', label: "Open Ohm's law" }
 const BLINK = { href: '/projects/blink-led', label: 'Used in Blink an LED' }
 const PATH = { href: '/path', label: 'See it on the learning path' }
+const BREADBOARD = { href: '/theory/breadboard', label: 'Open Reading a breadboard' }
 
 export const GLOSSARY: GlossaryEntry[] = [
   { name: 'LED', symbol: 'LED', category: 'Component', short: 'A tiny light that only lets current flow one way.', long: 'Light-emitting diode. Current flows from the long leg (anode) to the short leg (cathode) and makes it glow. It needs a resistor in series or it will draw too much current.', tip: 'Backwards does no harm: it simply stays dark.', link: BLINK },
   { name: 'Resistor', symbol: 'Ω', category: 'Component', short: 'Limits how much current flows.', long: 'Resists the flow of current, measured in ohms (Ω). The coloured bands tell you its value: red, red, brown is 220 Ω.', tip: 'It works either way round.', link: OHMS },
-  { name: 'Breadboard', symbol: '▦', category: 'Component', short: 'Lets you build circuits without soldering.', long: 'Holes in each short row of five are connected underneath. The long rails down the sides are usually for power and ground.', tip: 'Parts in the same row are joined; parts in different rows are not.', link: BLINK },
+  { name: 'Breadboard', symbol: '▦', category: 'Component', short: 'Lets you build circuits without soldering.', long: 'In each numbered column, holes a–e are joined underneath, and so are f–j. The channel down the middle separates the two halves. The long + and − rails along the edges carry power and ground.', tip: 'Parts in the same column strip are joined; parts in different columns are not.', link: BREADBOARD },
   { name: 'Jumper wire', symbol: '⌇', category: 'Component', short: 'A short wire with pins on the ends.', long: 'Connects your board to the breadboard, or one row of the breadboard to another. Colours don’t matter electrically, but red for power and black for ground helps you read a circuit.', tip: 'Wiggle a wire if a circuit stops working: loose wires are the most common fault.', link: BLINK },
   { name: 'Push button', symbol: 'BTN', category: 'Component', short: 'Connects two points while pressed.', long: 'A momentary switch. Pair it with a pull-up or pull-down resistor so the pin reads a clear HIGH or LOW.', tip: 'Covered in Level 2: Inputs and outputs.', link: PATH },
   { name: 'Potentiometer', symbol: 'POT', category: 'Component', short: 'A knob that acts as a variable resistor.', long: 'Turning the knob slides a contact along a resistor, giving a voltage you can read with an analog pin.', tip: 'Covered in Level 3: Sensors and analog.', link: PATH },
