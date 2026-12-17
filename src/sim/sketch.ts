@@ -1,9 +1,11 @@
 // A small interpreter for the beginner subset of Arduino C++.
 //
-// Supported: global and local integer variables, setup() and loop(),
-// if / else if / else, comparisons and && || !, + - * / %,
-// x = …, x += …, x++ and x--, and the calls pinMode, digitalWrite,
-// digitalRead, delay and millis. Comments are ignored.
+// Supported: global and local int and float variables, setup() and loop(),
+// if / else if / else, while and for, comparisons and && || !, + - * / %,
+// x = …, x += … (and -=, *=, /=), x++ and x--, and the calls pinMode,
+// digitalWrite, digitalRead, analogWrite, analogRead, delay, millis, map,
+// constrain, abs, min, max, random, and Serial.begin / print / println.
+// Comments are ignored.
 
 export type PinModeValue = 'OUTPUT' | 'INPUT' | 'INPUT_PULLUP'
 
@@ -14,14 +16,14 @@ export interface SketchError {
 
 // ---------- Tokens ----------
 
-type TokKind = 'num' | 'id' | 'op' | 'eof'
+type TokKind = 'num' | 'id' | 'op' | 'str' | 'eof'
 interface Tok {
   kind: TokKind
   text: string
   line: number
 }
 
-const OPS = ['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '<', '>', '=', '!', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ',', '.']
+const OPS = ['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '<', '>', '=', '!', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ',', '.']
 
 class ParseError extends Error {
   line: number
@@ -49,15 +51,33 @@ function tokenize(src: string): Tok[] {
       const stop = end === -1 ? src.length : end + 2
       for (let j = i; j < stop; j++) if (src[j] === '\n') line++
       i = stop
-    } else if (/[0-9]/.test(c)) {
+    } else if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
       let j = i
       while (j < src.length && /[0-9]/.test(src[j])) j++
+      if (src[j] === '.' && /[0-9]/.test(src[j + 1] ?? '')) {
+        j++
+        while (j < src.length && /[0-9]/.test(src[j])) j++
+      } else if (src[j] === '.' && !/[A-Za-z_]/.test(src[j + 1] ?? '')) j++ // "5." is a float too
+      const text = src.slice(i, j)
       if (/[A-Za-z_]/.test(src[j] ?? '')) {
-        // allow suffixes like 1000UL / 1000L
-        while (j < src.length && /[ULul]/.test(src[j])) j++
+        // allow suffixes like 1000UL / 1000L / 2.5f
+        while (j < src.length && /[ULulFf]/.test(src[j])) j++
       }
-      toks.push({ kind: 'num', text: src.slice(i, j).replace(/[ULul]+$/, ''), line })
+      toks.push({ kind: 'num', text: /[fF]$/.test(src.slice(i, j)) && !text.includes('.') ? `${text}.0` : text, line })
       i = j
+    } else if (c === '"') {
+      let j = i + 1
+      let text = ''
+      while (j < src.length && src[j] !== '"' && src[j] !== '\n') {
+        if (src[j] === '\\' && j + 1 < src.length) {
+          const e = src[j + 1]
+          text += e === 'n' ? '\n' : e === 't' ? '\t' : e
+          j += 2
+        } else text += src[j++]
+      }
+      if (src[j] !== '"') throw new ParseError(line, 'This text is missing its closing " mark.')
+      toks.push({ kind: 'str', text, line })
+      i = j + 1
     } else if (/[A-Za-z_]/.test(c)) {
       let j = i
       while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++
@@ -77,15 +97,16 @@ function tokenize(src: string): Tok[] {
 // ---------- Syntax tree ----------
 
 export type Expr =
-  | { k: 'num'; v: number }
+  | { k: 'num'; v: number; f: boolean }
+  | { k: 'str'; v: string; line: number }
   | { k: 'var'; name: string; line: number }
   | { k: 'call'; name: string; args: Expr[]; line: number }
   | { k: 'un'; op: '!' | '-'; e: Expr }
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
 
 export type Stmt =
-  | { k: 'decl'; name: string; init: Expr | null; line: number }
-  | { k: 'assign'; name: string; op: '=' | '+=' | '-=' | '++' | '--'; e: Expr | null; line: number }
+  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number }
+  | { k: 'assign'; name: string; op: '=' | '+=' | '-=' | '*=' | '/=' | '++' | '--'; e: Expr | null; line: number }
   | { k: 'call'; call: Extract<Expr, { k: 'call' }>; line: number }
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
@@ -99,14 +120,17 @@ export interface Program {
 
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
-const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay'])
-const VALUE_CALLS = new Set(['digitalRead', 'millis'])
+const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
+const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println'])
+const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random'])
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
-const NOT_YET: Record<string, string> = {
-analogRead: 'analogRead (it arrives in Level 3)', Serial: 'Serial (it arrives in Level 3)', float: 'decimal numbers (float)', double: 'decimal numbers (double)',
+/** How many values each call takes: [fewest, most]. */
+const ARGS: Record<string, [number, number]> = {
+  pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
+  map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
 }
-export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13 }
+const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
+export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
 const PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
@@ -190,7 +214,11 @@ class Parser {
 
   decl(semi = true): Stmt {
     const line = this.peek().line
-    while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) this.next()
+    let float = false
+    while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) {
+      const ty = this.next().text
+      if (ty === 'float' || ty === 'double') float = true
+    }
     const nameTok = this.next()
     if (nameTok.kind !== 'id') throw new ParseError(nameTok.line, 'Expected a variable name.')
     if (NOT_YET[nameTok.text]) throw new ParseError(nameTok.line, `The simulator doesn't support ${NOT_YET[nameTok.text]} yet.`)
@@ -198,9 +226,10 @@ class Parser {
     if (this.is('=')) {
       this.next()
       init = this.expr()
+      if (init.k === 'str') throw new ParseError(line, 'Number variables can’t hold text in quotes.')
     }
     if (semi) this.expect(';')
-    return { k: 'decl', name: nameTok.text, init, line }
+    return { k: 'decl', name: nameTok.text, init, float, line }
   }
 
   stmt(): Stmt {
@@ -238,7 +267,7 @@ class Parser {
       this.expect(')', '")" to close the for loop')
       return { k: 'for', init, cond, update, body: this.body(), line: t.line }
     }
-    if (t.kind === 'id' && this.peek(1).text === '(') {
+    if (t.kind === 'id' && (this.peek(1).text === '(' || (t.text === 'Serial' && this.peek(1).text === '.'))) {
       const call = this.call()
       if (VALUE_CALLS.has(call.name)) throw new ParseError(t.line, `${call.name}() gives back a value. Store it, e.g. int x = ${call.name}(...);`)
       this.expect(';')
@@ -255,8 +284,10 @@ class Parser {
     let stmt: Stmt
     if (op.text === '++' || op.text === '--') {
       stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line }
-    } else if (op.text === '=' || op.text === '+=' || op.text === '-=') {
-      stmt = { k: 'assign', name: t.text, op: op.text, e: this.expr(), line: t.line }
+    } else if (op.text === '=' || op.text === '+=' || op.text === '-=' || op.text === '*=' || op.text === '/=') {
+      const e = this.expr()
+      if (e.k === 'str') throw new ParseError(t.line, 'Number variables can’t hold text in quotes.')
+      stmt = { k: 'assign', name: t.text, op: op.text, e, line: t.line }
     } else {
       throw new ParseError(t.line, `The simulator doesn't understand "${t.text} ${op.text}". Check spelling and capital letters.`)
     }
@@ -265,7 +296,17 @@ class Parser {
   }
 
   call(): Extract<Expr, { k: 'call' }> {
-    const name = this.next()
+    const name = { ...this.next() }
+    if (name.text === 'Serial') {
+      if (!this.is('.')) throw new ParseError(name.line, 'Serial needs a dot and a command, like Serial.println(...).')
+      this.next()
+      const m = this.next()
+      name.text = `Serial.${m.text}`
+      if (!KNOWN.has(name.text)) {
+        const near = ['begin', 'print', 'println'].find((k) => k.toLowerCase() === m.text.toLowerCase())
+        throw new ParseError(name.line, near ? `"Serial.${m.text}" should be "Serial.${near}". Capital letters matter.` : `The simulator knows Serial.begin, Serial.print and Serial.println, but not Serial.${m.text}.`)
+      }
+    }
     if (!KNOWN.has(name.text)) {
       const near = [...KNOWN].find((k) => k.toLowerCase() === name.text.toLowerCase())
       throw new ParseError(name.line, near ? `"${name.text}" should be "${near}". Capital letters matter in Arduino code.` : `The simulator doesn't know "${name.text}()" yet. Check spelling and capital letters.`)
@@ -278,8 +319,15 @@ class Parser {
       else break
     }
     this.expect(')', '")"')
-    const want = { pinMode: 2, digitalWrite: 2, analogWrite: 2, delay: 1, digitalRead: 1, millis: 0 }[name.text as 'delay']
-    if (args.length !== want) throw new ParseError(name.line, `${name.text}() needs ${want} value${want === 1 ? '' : 's'} in its brackets.`)
+    const [lo, hi] = ARGS[name.text]
+    if (args.length < lo || args.length > hi) {
+      const want = lo === hi ? `${lo}` : `${lo} or ${hi}`
+      throw new ParseError(name.line, `${name.text}() needs ${want} value${want === '1' ? '' : 's'} in its brackets.`)
+    }
+    const textOk = name.text === 'Serial.print' || name.text === 'Serial.println'
+    args.forEach((a, i) => {
+      if (a.k === 'str' && !(textOk && i === 0)) throw new ParseError(name.line, `Text in quotes can't go inside ${name.text}(). Only Serial.print and Serial.println take text.`)
+    })
     if (name.text === 'pinMode') {
       const m = args[1]
       if (m.k !== 'var' || !MODES.has(m.name)) throw new ParseError(name.line, 'pinMode needs OUTPUT, INPUT or INPUT_PULLUP as its second value.')
@@ -295,6 +343,7 @@ class Parser {
       if (p === undefined || p <= min) return a
       this.next()
       const b = this.expr(p)
+      if (a.k === 'str' || b.k === 'str') throw new ParseError(t.line, 'Text in quotes can’t be used in sums or comparisons. Print the text and the number separately.')
       a = { k: 'bin', op: t.text, a, b, line: t.line }
     }
   }
@@ -313,10 +362,15 @@ class Parser {
     }
     if (t.kind === 'num') {
       this.next()
-      return { k: 'num', v: parseInt(t.text, 10) }
+      const f = t.text.includes('.')
+      return { k: 'num', v: f ? parseFloat(t.text) : parseInt(t.text, 10), f }
+    }
+    if (t.kind === 'str') {
+      this.next()
+      return { k: 'str', v: t.text, line: t.line }
     }
     if (t.kind === 'id') {
-      if (this.peek(1).text === '(') {
+      if (this.peek(1).text === '(' || (t.text === 'Serial' && this.peek(1).text === '.')) {
         const c = this.call()
         if (STATEMENT_CALLS.has(c.name)) throw new ParseError(t.line, `${c.name}() doesn't give back a value.`)
         return c
@@ -406,6 +460,10 @@ export interface RunnerCallbacks {
    * with plain INPUT it "floats" and reads at random.
    */
   readInput?: (pin: number) => 0 | 1 | null
+  /** The reading (0–1023) the outside circuit gives an analog pin (14–19 = A0–A5), or null if nothing is connected. */
+  readAnalog?: (pin: number) => number | null
+  /** Text sent with Serial.print / println. */
+  onSerial?: (text: string) => void
 }
 
 type Yield = { delay: number } | { line: number }
@@ -422,6 +480,8 @@ class RuntimeError extends Error {
 export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () => void } {
   const pins: Record<number, PinState> = {}
   const vars = new Map<string, number>()
+  const floats = new Set<string>()
+  let serialBegun = false
   const warned = new Set<string>()
   const start = Date.now()
   let stopped = false
@@ -435,6 +495,34 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
 
   const checkPin = (pin: number, line: number) => {
     if (!Number.isInteger(pin) || pin < 0 || pin > 19) throw new RuntimeError(line, `Pin ${pin} doesn't exist on an Arduino Uno. Digital pins are 0 to 13.`)
+  }
+
+  /** Does this expression give a decimal (float) result? */
+  const isF = (e: Expr): boolean => {
+    switch (e.k) {
+      case 'num': return e.f
+      case 'var': return floats.has(e.name)
+      case 'un': return e.op === '-' && isF(e.e)
+      case 'bin': return ['+', '-', '*', '/'].includes(e.op) && (isF(e.a) || isF(e.b))
+      case 'call': return (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
+      default: return false
+    }
+  }
+
+  const analogIn = (raw: number, line: number) => {
+    const pin = raw >= 0 && raw <= 5 ? raw + 14 : raw
+    if (pin < 14 || pin > 19) throw new RuntimeError(line, `analogRead works on the analog pins A0 to A5, not pin ${raw}.`)
+    const v = cb.readAnalog?.(pin) ?? null
+    if (v !== null) return Math.max(0, Math.min(1023, Math.round(v)))
+    warn(`afloat${pin}`, `A${pin - 14} isn't connected to anything, so its reading drifts at random. Wire a sensor or potentiometer to it.`)
+    return 280 + Math.floor(Math.random() * 120)
+  }
+
+  const fmt = (e: Expr, digits?: number) => {
+    if (e.k === 'str') return e.v
+    const v = evalE(e)
+    if (isF(e)) return v.toFixed(digits ?? 2)
+    return String(Math.trunc(v))
   }
 
   const read = (pin: number): number => {
@@ -451,24 +539,41 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     switch (e.k) {
       case 'num':
         return e.v
+      case 'str':
+        return 0
       case 'var':
         if (vars.has(e.name)) return vars.get(e.name)!
         if (e.name in CONSTANTS) return CONSTANTS[e.name]
         return 0
       case 'un':
         return e.op === '!' ? (evalE(e.e) ? 0 : 1) : -evalE(e.e)
-      case 'call':
-        if (e.name === 'millis') return Date.now() - start
-        {
-          const pin = evalE(e.args[0])
-          checkPin(pin, e.line)
-          return read(pin)
+      case 'call': {
+        const a = e.args.map(evalE)
+        switch (e.name) {
+          case 'millis': return Date.now() - start
+          case 'analogRead': return analogIn(a[0], e.line)
+          case 'map':
+            if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
+            return Math.trunc(((a[0] - a[1]) * (a[4] - a[3])) / (a[2] - a[1]) + a[3])
+          case 'constrain': return Math.min(Math.max(a[0], a[1]), a[2])
+          case 'abs': return Math.abs(a[0])
+          case 'min': return Math.min(a[0], a[1])
+          case 'max': return Math.max(a[0], a[1])
+          case 'random': {
+            const [lo, hi] = a.length === 1 ? [0, a[0]] : [a[0], a[1]]
+            return hi <= lo ? lo : lo + Math.floor(Math.random() * (hi - lo))
+          }
+          default:
+            checkPin(a[0], e.line)
+            return read(a[0])
         }
+      }
       case 'bin': {
         const a = evalE(e.a)
         if (e.op === '&&') return a && evalE(e.b) ? 1 : 0
         if (e.op === '||') return a || evalE(e.b) ? 1 : 0
         const b = evalE(e.b)
+        const intMath = !isF(e.a) && !isF(e.b)
         switch (e.op) {
           case '==': return a === b ? 1 : 0
           case '!=': return a !== b ? 1 : 0
@@ -481,7 +586,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           case '*': return a * b
           case '/':
             if (b === 0) throw new RuntimeError(e.line, 'Division by zero.')
-            return Math.trunc(a / b)
+            return intMath ? Math.trunc(a / b) : a / b
           case '%':
             if (b === 0) throw new RuntimeError(e.line, 'Division by zero.')
             return a % b
@@ -494,11 +599,19 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   function* exec(list: Stmt[]): Generator<Yield> {
     for (const s of list) {
       yield { line: s.line }
-      if (s.k === 'decl') vars.set(s.name, s.init ? evalE(s.init) : 0)
-      else if (s.k === 'assign') {
+      if (s.k === 'decl') {
+        if (s.float) floats.add(s.name)
+        else floats.delete(s.name)
+        const v = s.init ? evalE(s.init) : 0
+        vars.set(s.name, s.float ? v : Math.trunc(v))
+      } else if (s.k === 'assign') {
         const cur = vars.get(s.name) ?? 0
         const v = s.e ? evalE(s.e) : 0
-        vars.set(s.name, s.op === '=' ? v : s.op === '+=' ? cur + v : s.op === '-=' ? cur - v : s.op === '++' ? cur + 1 : cur - 1)
+        if (s.op === '/=' && v === 0) throw new RuntimeError(s.line, 'Division by zero.')
+        const intDiv = s.op === '/=' && !floats.has(s.name) && !(s.e && isF(s.e))
+        let next = s.op === '=' ? v : s.op === '+=' ? cur + v : s.op === '-=' ? cur - v : s.op === '*=' ? cur * v : s.op === '/=' ? (intDiv ? Math.trunc(cur / v) : cur / v) : s.op === '++' ? cur + 1 : cur - 1
+        if (!floats.has(s.name)) next = Math.trunc(next)
+        vars.set(s.name, next)
       } else if (s.k === 'if') {
         yield* exec(evalE(s.cond) ? s.then : (s.else ?? []))
       } else if (s.k === 'while') {
@@ -515,8 +628,15 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         }
       } else {
         const { name, args } = s.call
-        if (name === 'delay') {
-          const ms = evalE(args[0])
+        if (name === 'Serial.begin') {
+          serialBegun = true
+        } else if (name === 'Serial.print' || name === 'Serial.println') {
+          if (!serialBegun) warn('serial', 'Call Serial.begin(9600); in setup() before printing. On a real board nothing would show up without it.')
+          const digits = args[1] ? evalE(args[1]) : undefined
+          const text = args[0] ? fmt(args[0], digits) : ''
+          cb.onSerial?.(name === 'Serial.println' ? `${text}\n` : text)
+        } else if (name === 'delay') {
+          const ms = Math.trunc(evalE(args[0]))
           if (ms < 0) throw new RuntimeError(s.line, 'delay() needs a positive number.')
           yield { delay: ms }
         } else if (name === 'pinMode') {
@@ -536,7 +656,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         } else if (name === 'analogWrite') {
           const pin = evalE(args[0])
           checkPin(pin, s.line)
-          let value = evalE(args[1])
+          let value = Math.trunc(evalE(args[1]))
           if (value < 0 || value > 255) {
             warn(`range${pin}`, `analogWrite takes 0 to 255, but got ${value}. Values outside that range wrap around on a real board; the simulator clamps them.`)
             value = Math.max(0, Math.min(255, value))

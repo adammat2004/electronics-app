@@ -12,6 +12,8 @@ import DigitalPins from './pages/DigitalPins'
 import Pullups from './pages/Pullups'
 import Pwm from './pages/Pwm'
 import WorkbenchPage from './pages/WorkbenchPage'
+import Dividers from './pages/Dividers'
+import AnalogRead from './pages/AnalogRead'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -44,6 +46,8 @@ export default function App() {
           <Route path="theory/digital-pins" element={<DigitalPins />} />
           <Route path="theory/pullups" element={<Pullups />} />
           <Route path="theory/pwm" element={<Pwm />} />
+          <Route path="theory/dividers" element={<Dividers />} />
+          <Route path="theory/analog-read" element={<AnalogRead />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

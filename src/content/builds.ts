@@ -74,4 +74,41 @@ export const TRANSISTOR_BUILD: Challenge = {
   ),
 }
 
-export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, TRANSISTOR_BUILD]
+export const DIMMER_BUILD: Challenge = {
+  id: 'build-dimmer',
+  title: 'Potentiometer dimmer',
+  brief: 'An LED with a 220 Ω resistor on pin 9, and a potentiometer with its outer legs on 5V and GND and its middle leg on A0.',
+  parts: {
+    R1: { kind: 'resistor', label: 'the resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the LED', pin: 9 },
+    POT1: { kind: 'pot', label: 'the potentiometer' },
+  },
+  alternatives: combine(chain('uno:D9', [R('R1'), LED('LED1')], 'uno:GND'), [[['POT1.a', 'uno:5V'], ['POT1.b', 'uno:GND'], ['POT1.w', 'uno:A0']]]),
+}
+
+export const NIGHT_BUILD: Challenge = {
+  id: 'build-night-light',
+  title: 'Night light',
+  brief: 'A divider: 5V → light sensor → A0 → 10 kΩ resistor → GND. Plus an LED with a 220 Ω resistor on pin 9.',
+  parts: {
+    R1: { kind: 'resistor', label: 'the LED’s resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the LED', pin: 9 },
+    LDR1: { kind: 'ldr', label: 'the light sensor' },
+    R2: { kind: 'resistor', label: 'the 10 kΩ resistor', ohms: 10000 },
+  },
+  alternatives: combine(chain('uno:D9', [R('R1'), LED('LED1')], 'uno:GND'), [[['uno:5V', 'LDR1.a'], ['LDR1.b', 'uno:A0', 'R2.a'], ['R2.b', 'uno:GND']]]),
+}
+
+export const THERMO_BUILD: Challenge = {
+  id: 'build-thermometer',
+  title: 'Thermometer',
+  brief: 'A TMP36 with its flat side facing you: left leg to 5V, middle leg to A0, right leg to GND. Plus a warning LED with a 220 Ω resistor on pin 13.',
+  parts: {
+    R1: { kind: 'resistor', label: 'the resistor', ohms: 220 },
+    LED1: { kind: 'led', label: 'the LED', pin: 13 },
+    T1: { kind: 'tmp36', label: 'the TMP36' },
+  },
+  alternatives: combine(chain('uno:D13', [R('R1'), LED('LED1')], 'uno:GND'), [[['T1.vs', 'uno:5V'], ['T1.out', 'uno:A0'], ['T1.gnd', 'uno:GND']]]),
+}
+
+export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD]

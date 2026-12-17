@@ -132,3 +132,15 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 @media (max-width: 900px) { .workbench { flex-direction: column; } .palette { flex: none; width: 100%; max-height: none; flex-direction: row; flex-wrap: wrap; } }
 .segmented.small { padding: 3px; }
 .segmented.small button { min-height: 32px; padding: 5px 12px; font-size: 13.5px; }
+
+/* Serial monitor */
+.serial { background: #0F1318; color: #D7DEE6; border-radius: 12px; overflow: hidden; }
+.serial-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 8px 16px; background: #1A2028; font-size: 13.5px; font-weight: 600; }
+.serial pre { margin: 0; padding: 12px 16px; height: 150px; overflow-y: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
+
+/* Sensor sliders */
+.sensor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--soft); border-radius: 10px; padding: 10px 14px; font-size: 14.5px; }
+.sensor label { font-weight: 600; min-width: 150px; }
+.sensor input[type=range] { flex: 1 1 200px; accent-color: var(--teal); min-height: 28px; }
+.sensor output { font-family: var(--mono); font-size: 13.5px; min-width: 190px; color: var(--muted); }
+.code-snippet { margin: 0; background: #14181F; color: #E6EDF3; border-radius: 10px; padding: 14px 16px; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; overflow-x: auto; }

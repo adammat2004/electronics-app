@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArduinoUno from './hardware/ArduinoUno'
 import Breadboard, { type HoleId } from './hardware/Breadboard'
-import { Led, PushButton, Resistor, Transistor, Wire, resistorBands } from './hardware/Parts'
+import { Led, Photoresistor, Potentiometer, PushButton, Resistor, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
 import { BB, UNO } from './hardware/Scene'
 import {
   BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
@@ -71,6 +71,9 @@ type Tool =
   | { kind: 'led'; color: LedColor; name: string }
   | { kind: 'button'; name: string }
   | { kind: 'npn'; name: string }
+  | { kind: 'pot'; name: string }
+  | { kind: 'ldr'; name: string }
+  | { kind: 'tmp36'; name: string }
 
 const WIRES: Tool[] = [
   { kind: 'wire', wireColor: '#E5484D', name: 'Red wire' },
@@ -81,10 +84,13 @@ const WIRES: Tool[] = [
 ]
 const RESISTORS: Tool[] = [220, 1000, 10000].map((ohms) => ({ kind: 'resistor', ohms, name: `${ohmsLabel(ohms)} resistor` }))
 const LEDS: Tool[] = (['red', 'yellow', 'green', 'blue'] as LedColor[]).map((color) => ({ kind: 'led', color, name: `${color[0].toUpperCase()}${color.slice(1)} LED` }))
-const OTHER: Tool[] = [
+const INPUTS: Tool[] = [
   { kind: 'button', name: 'Push button' },
-  { kind: 'npn', name: 'NPN transistor' },
+  { kind: 'pot', name: 'Potentiometer' },
+  { kind: 'ldr', name: 'Light sensor' },
+  { kind: 'tmp36', name: 'TMP36 temp sensor' },
 ]
+const OTHER: Tool[] = [{ kind: 'npn', name: 'NPN transistor' }]
 
 const PROMPTS: Record<PartKind, string[]> = {
   wire: ['Click where the wire starts: a breadboard hole or an Arduino pin.', 'Now click where the wire ends.'],
@@ -92,6 +98,9 @@ const PROMPTS: Record<PartKind, string[]> = {
   led: ['Click a hole for the LED’s long leg (+).', 'Click a hole for its short leg (−), next to the first one.'],
   button: ['Click a column for the button’s left legs. It straddles the middle gap and its right legs go two columns along.'],
   npn: ['Click a hole for the emitter (left leg). The base and collector fill the next two holes to the right.'],
+  pot: ['Click a hole for the potentiometer’s left leg. The middle leg (wiper) and right leg fill the next two holes.'],
+  ldr: ['Click a hole for one leg of the light sensor.', 'Click a hole for its other leg, next to the first. It works either way round.'],
+  tmp36: ['Click a hole for the TMP36’s +V leg (left, flat side facing you). Vout and GND fill the next two holes.'],
 }
 
 function ToolIcon({ tool }: { tool: Tool }) {
@@ -126,10 +135,30 @@ function ToolIcon({ tool }: { tool: Tool }) {
         </>,
       )
     case 'npn':
+    case 'tmp36':
       return box(
         <>
           {[11, 17, 23].map((x) => <line key={x} x1={x} y1="13" x2={x} y2="22" stroke="#A9AEB5" strokeWidth="2" />)}
-          <path d="M7 14 H27 A10 10 0 0 0 7 14 Z" fill="#23252A" />
+          <path d="M7 14 H27 A10 10 0 0 0 7 14 Z" fill={tool.kind === 'npn' ? '#23252A' : '#3A3D45'} />
+          {tool.kind === 'tmp36' && <text x="17" y="12" fontSize="4.5" fill="#fff" textAnchor="middle" fontWeight="700">TMP</text>}
+        </>,
+      )
+    case 'pot':
+      return box(
+        <>
+          {[11, 17, 23].map((x) => <line key={x} x1={x} y1="16" x2={x} y2="22" stroke="#A9AEB5" strokeWidth="2" />)}
+          <rect x="7" y="1" width="20" height="16" rx="2" fill="#2E66C7" />
+          <circle cx="17" cy="9" r="6" fill="#E8EAED" />
+          <rect x="16" y="3.5" width="2" height="5" fill="#2A2C31" />
+        </>,
+      )
+    case 'ldr':
+      return box(
+        <>
+          <line x1="14" y1="14" x2="14" y2="22" stroke="#A9AEB5" strokeWidth="2" />
+          <line x1="20" y1="14" x2="20" y2="22" stroke="#A9AEB5" strokeWidth="2" />
+          <circle cx="17" cy="9" r="7.5" fill="#E9E2CF" stroke="#B9AE8E" />
+          <path d="M12 6 L22 7.5 L12 9 L22 10.5 L12 12" fill="none" stroke="#C0612B" strokeWidth="1.3" />
         </>,
       )
   }
@@ -162,12 +191,14 @@ interface Props {
   onPress?: (down: boolean) => void
   /** Shown after "That’s the right circuit." */
   doneNote?: string
+  /** How placed inputs look: potentiometer knob (0–1) and light on the light sensor (0–1). */
+  look?: { pot?: number; light?: number }
   /** Called with the latest check whenever the build changes. */
   onCheck?: (r: CheckResult | null) => void
 }
 
 /** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
-export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.' }: Props) {
+export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look }: Props) {
   const [parts, setParts] = useState<Placed[]>(() => load(storageKey))
   const [tool, setTool] = useState<Tool | null>(null)
   const [pending, setPending] = useState<string[]>([])
@@ -309,6 +340,9 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
       case 'led': return `${x.color} LED, long leg in ${where[0]}, short leg in ${where[1]}`
       case 'button': return `Push button across columns ${x.legs[0].slice(1)} and ${x.legs[2].slice(1)}`
       case 'npn': return `Transistor: E in ${where[0]}, B in ${where[1]}, C in ${where[2]}`
+      case 'pot': return `Potentiometer: ends in ${where[0]} and ${where[2]}, wiper in ${where[1]}`
+      case 'ldr': return `Light sensor in ${where[0]} and ${where[1]}`
+      case 'tmp36': return `TMP36: +V in ${where[0]}, Vout in ${where[1]}, GND in ${where[2]}`
     }
   }
 
@@ -332,6 +366,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
         {paletteGroup('Wires', WIRES, true)}
         {paletteGroup('Resistors', RESISTORS)}
         {paletteGroup('LEDs', LEDS, true)}
+        {paletteGroup('Inputs and sensors', INPUTS)}
         {paletteGroup('Other parts', OTHER)}
       </aside>
 
@@ -393,6 +428,12 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
                 )
               case 'npn':
                 return <g key={x.id} {...partProps(x)}><Transistor e={p[0]} b={p[1]} c={p[2]} /></g>
+              case 'tmp36':
+                return <g key={x.id} {...partProps(x)}><Tmp36 vs={p[0]} out={p[1]} gnd={p[2]} /></g>
+              case 'pot':
+                return <g key={x.id} {...partProps(x)}><Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? 0.5} /></g>
+              case 'ldr':
+                return <g key={x.id} {...partProps(x)}><Photoresistor a={p[0]} b={p[1]} light={look?.light ?? 0.5} /></g>
             }
           })}
 

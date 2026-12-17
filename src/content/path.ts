@@ -45,10 +45,11 @@ export const LEVELS: Level[] = [
     name: 'Sensors and analog',
     summary: 'Analog read, voltage dividers, light and temperature sensors',
     items: [
-      { id: 'dividers', kind: 'theory', title: 'Voltage dividers' },
-      { id: 'analog-read', kind: 'theory', title: 'Analog read and the serial monitor' },
-      { id: 'night-light', kind: 'project', title: 'Night light' },
-      { id: 'thermometer', kind: 'project', title: 'Thermometer' },
+      { id: 'dividers', kind: 'theory', title: 'Voltage dividers', href: '/theory/dividers', blurb: 'Two resistors make a new voltage. The trick behind every analog sensor. About 8 minutes.' },
+      { id: 'analog-read', kind: 'theory', title: 'Analog read and the serial monitor', href: '/theory/analog-read', blurb: 'Turn a voltage into a number and print it to your laptop. About 8 minutes.' },
+      { id: 'dimmer', kind: 'project', title: 'Potentiometer dimmer', href: '/projects/dimmer', blurb: 'Turn a knob, dim an LED: your first analog input.' },
+      { id: 'night-light', kind: 'project', title: 'Night light', href: '/projects/night-light', blurb: 'An LED that switches on by itself when the room gets dark.' },
+      { id: 'thermometer', kind: 'project', title: 'Thermometer', href: '/projects/thermometer', blurb: 'Read a temperature sensor and print degrees to the serial monitor.' },
     ],
   },
   {

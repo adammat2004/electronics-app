@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
@@ -6,6 +6,10 @@ import { parseSketch, runProgram, type PinState } from '../sim/sketch'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
 import Workbench from '../components/Workbench'
+import SerialMonitor, { appendSerial } from '../components/SerialMonitor'
+import { describeLightLevel, lightReading, potReading, tmp36Reading } from '../sim/analog'
+import type { CheckResult } from '../sim/build'
+import type { AnalogControl } from '../content/projects'
 
 export default function ProjectRoute() {
   const { id } = useParams()
@@ -45,7 +49,24 @@ function ProjectPage({ projectId }: { projectId: string }) {
   const [runError, setRunError] = useState<{ line: number; message: string } | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState(false)
-  const [diy, setDiy] = useState(false)
+  const [diy, setDiyState] = useState(false)
+  const diyRef = useRef(false)
+  const setDiy = (v: boolean) => {
+    diyRef.current = v
+    setDiyState(v)
+  }
+  const buildOk = useRef(false)
+  const onCheck = useCallback((r: CheckResult | null) => {
+    buildOk.current = !!r?.ok
+  }, [])
+  const [look, setLookState] = useState({ pot: 0.5, light: 0.7, temp: 21 })
+  const lookRef = useRef(look)
+  const setLook = (v: typeof look) => {
+    lookRef.current = v
+    setLookState(v)
+  }
+  const [serial, setSerial] = useState('')
+  const usesSerial = /Serial\s*\./.test(code) || !!project.analog
   const parsed = useMemo(() => parseSketch(code), [code])
   const runner = useRef<{ stop: () => void } | null>(null)
 
@@ -63,7 +84,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
     setWarning(null)
     setRunError(null)
     setRunning(true)
-    runner.current = runProgram(parsed.program, { readInput: (pin) => (project.buttonPin === pin && pressedRef.current ? 0 : null), onPins: setPins, onLine: setLine, onWarning: setWarning, onError: (e) => { setRunError(e); setRunning(false) } })
+    setSerial('')
+    // On your own build, inputs only work once the circuit is right.
+    const wired = () => !diyRef.current || buildOk.current
+    const readAnalog = (pin: number) => {
+      const c = project.analog?.find((a) => a.pin === pin)
+      if (!c || !wired()) return null
+      const l = lookRef.current
+      return c.kind === 'pot' ? potReading(l.pot) : c.kind === 'light' ? lightReading(l.light) : tmp36Reading(l.temp)
+    }
+    runner.current = runProgram(parsed.program, { readInput: (pin) => (project.buttonPin === pin && pressedRef.current && wired() ? 0 : null), readAnalog, onSerial: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError: (e) => { setRunError(e); setRunning(false) } })
   }
 
   // Stop the simulation when leaving the page or switching to build mode.
@@ -179,11 +209,12 @@ function ProjectPage({ projectId }: { projectId: string }) {
             {diy && project.build ? (
               <>
                 <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>{project.build.brief}</p>
-                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} onCheck={onCheck} look={look} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
               </>
             ) : (
-              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} />
             )}
+            {sim && project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
             {sim && project.buttonPin !== undefined && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <button
@@ -208,6 +239,8 @@ function ProjectPage({ projectId }: { projectId: string }) {
               </div>
             )}
           </div>
+
+          {sim && usesSerial && <SerialMonitor text={serial} onClear={() => setSerial('')} running={running} />}
 
           <CodeEditor
             fileName={project.fileName}
@@ -249,6 +282,39 @@ function ProjectPage({ projectId }: { projectId: string }) {
           )}
         </section>
       </div>
+    </div>
+  )
+}
+
+function SensorSlider({ control, look, setLook }: { control: AnalogControl; look: { pot: number; light: number; temp: number }; setLook: (v: { pot: number; light: number; temp: number }) => void }) {
+  const id = `sensor-${control.kind}`
+  const pin = `A${control.pin - 14}`
+  if (control.kind === 'pot') {
+    const r = potReading(look.pot)
+    return (
+      <div className="sensor">
+        <label htmlFor={id}>Potentiometer knob</label>
+        <input id={id} type="range" min={0} max={100} value={Math.round(look.pot * 100)} onChange={(e) => setLook({ ...look, pot: Number(e.target.value) / 100 })} />
+        <output htmlFor={id}>{Math.round(look.pot * 100)}% · {pin} ≈ {r} ({((r * 5) / 1023).toFixed(2)} V)</output>
+      </div>
+    )
+  }
+  if (control.kind === 'light') {
+    const r = lightReading(look.light)
+    return (
+      <div className="sensor">
+        <label htmlFor={id}>Light level</label>
+        <input id={id} type="range" min={0} max={100} value={Math.round(look.light * 100)} onChange={(e) => setLook({ ...look, light: Number(e.target.value) / 100 })} aria-valuetext={describeLightLevel(look.light)} />
+        <output htmlFor={id}>{describeLightLevel(look.light)} · {pin} ≈ {r}</output>
+      </div>
+    )
+  }
+  const r = tmp36Reading(look.temp)
+  return (
+    <div className="sensor">
+      <label htmlFor={id}>Room temperature</label>
+      <input id={id} type="range" min={-10} max={50} value={look.temp} onChange={(e) => setLook({ ...look, temp: Number(e.target.value) })} aria-valuetext={`${look.temp} degrees Celsius`} />
+      <output htmlFor={id}>{look.temp} °C · {pin} ≈ {r} ({((r * 5) / 1023).toFixed(2)} V)</output>
     </div>
   )
 }

@@ -4,7 +4,11 @@ import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
 import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
-import { BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD } from './builds'
+import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
+import { DimmerCircuit, NightLightCircuit, ThermometerCircuit, type Look } from '../components/AnalogCircuits'
+import { DIMMER_ID, DIMMER_SKETCH, DIMMER_STEPS } from './dimmer'
+import { NIGHT_ID, NIGHT_SKETCH, NIGHT_STEPS } from './nightlight'
+import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
 import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
 
@@ -12,6 +16,13 @@ export interface CircuitProps {
   brightness: Brightness
   pressed: boolean
   onPress?: (down: boolean) => void
+  look: Look
+}
+
+/** A sensor the learner controls with a slider in the simulator, wired to an analog pin. */
+export interface AnalogControl {
+  pin: number // 14 = A0
+  kind: 'pot' | 'light' | 'temp'
 }
 
 export interface Project {
@@ -29,6 +40,7 @@ export interface Project {
   Circuit: ComponentType<CircuitProps>
   /** The circuit learners can build themselves on the workbench. */
   build?: Challenge
+  analog?: AnalogControl[]
 }
 
 export const PROJECTS: Project[] = [
@@ -80,5 +92,44 @@ export const PROJECTS: Project[] = [
     theory: { href: '/theory/series-parallel', title: 'Series and parallel circuits' },
     Circuit: TrafficCircuit,
     build: TRAFFIC_BUILD,
+  },
+  {
+    id: DIMMER_ID,
+    title: 'Potentiometer dimmer',
+    eyebrow: 'Level 3 · Project',
+    fileName: 'dimmer.ino',
+    sketch: DIMMER_SKETCH,
+    steps: DIMMER_STEPS,
+    parts: ['Your LED fader circuit (LED and 220 Ω resistor on pin 9)', '10 kΩ potentiometer', '3 more jumper wires', '2 wires for the 5V and GND rails'],
+    theory: { href: '/theory/dividers', title: 'Voltage dividers' },
+    Circuit: DimmerCircuit,
+    build: DIMMER_BUILD,
+    analog: [{ pin: 14, kind: 'pot' }],
+  },
+  {
+    id: NIGHT_ID,
+    title: 'Night light',
+    eyebrow: 'Level 3 · Project',
+    fileName: 'night_light.ino',
+    sketch: NIGHT_SKETCH,
+    steps: NIGHT_STEPS,
+    parts: ['LED and 220 Ω resistor on pin 9', 'Photoresistor (light sensor, LDR)', '10 kΩ resistor (brown, black, orange)', '5 jumper wires'],
+    theory: { href: '/theory/dividers', title: 'Voltage dividers' },
+    Circuit: NightLightCircuit,
+    build: NIGHT_BUILD,
+    analog: [{ pin: 14, kind: 'light' }],
+  },
+  {
+    id: THERMO_ID,
+    title: 'Thermometer',
+    eyebrow: 'Level 3 · Project',
+    fileName: 'thermometer.ino',
+    sketch: THERMO_SKETCH,
+    steps: THERMO_STEPS,
+    parts: ['TMP36 temperature sensor', 'LED and 220 Ω resistor on pin 13', '5 jumper wires'],
+    theory: { href: '/theory/analog-read', title: 'Analog read and the serial monitor' },
+    Circuit: ThermometerCircuit,
+    build: THERMO_BUILD,
+    analog: [{ pin: 14, kind: 'temp' }],
   },
 ]

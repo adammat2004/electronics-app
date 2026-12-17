@@ -73,7 +73,9 @@ void loop(){ n++; n += 2; if (n > 10) n = 0; else if (n == 3) digitalWrite(LED_B
   })
 
   it('says when a feature is not supported yet', () => {
-    expect(errorOf('void setup(){} void loop(){ Serial.begin(9600); }').message).toContain('Serial')
+    expect(errorOf('String s; void setup(){} void loop(){}').message).toContain('String')
+    expect(errorOf('void setup(){ Serial.Println(1); } void loop(){}').message).toContain('Serial.println')
+    expect(errorOf('void setup(){ int x = "hi"; } void loop(){}').message).toContain('text')
   })
 })
 
@@ -158,5 +160,43 @@ void loop() { while (n < 3) { n++; delay(5); } digitalWrite(13, HIGH); delay(100
     const run = runProgram(r.program, { onPins: () => {}, onWarning: (w) => warnings.push(w) })
     expect(warnings.some((w) => w.includes("can't do PWM"))).toBe(true)
     run.stop()
+  })
+})
+
+describe('analog, maths and serial', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const runWith = (src: string, analog: (pin: number) => number | null, ms = 50) => {
+    const r = parseSketch(src)
+    if (!r.ok) throw new Error(r.error.message)
+    let out = ''
+    let pins: Record<number, PinState> = {}
+    const warnings: string[] = []
+    const run = runProgram(r.program, { onPins: (p) => (pins = p), readAnalog: analog, onSerial: (t) => (out += t), onWarning: (w) => warnings.push(w) })
+    vi.advanceTimersByTime(ms)
+    run.stop()
+    return { out, pins, warnings }
+  }
+
+  it('reads A0 and prints it', () => {
+    const { out } = runWith('void setup(){ Serial.begin(9600); } void loop(){ int v = analogRead(A0); Serial.print("v="); Serial.println(v); delay(1000); }', (p) => (p === 14 ? 512 : null))
+    expect(out).toBe('v=512\n')
+  })
+
+  it('does float maths and prints two decimals', () => {
+    const { out } = runWith('void setup(){ Serial.begin(9600); float volts = 512 * (5.0 / 1023.0); Serial.println(volts); Serial.println(volts, 1); int half = 7 / 2; Serial.println(half); } void loop(){ delay(1000); }', () => null)
+    expect(out).toBe('2.50\n2.5\n3\n')
+  })
+
+  it('maps and constrains', () => {
+    const { pins } = runWith('void setup(){ pinMode(9, OUTPUT); } void loop(){ int b = map(analogRead(A0), 0, 1023, 0, 255); analogWrite(9, constrain(b, 0, 200)); delay(10); }', () => 1023)
+    expect(pins[9].pwm).toBe(200)
+  })
+
+  it('warns about printing before Serial.begin and floating analog pins', () => {
+    const { warnings } = runWith('void setup(){ Serial.println(analogRead(A1)); } void loop(){ delay(1000); }', () => null)
+    expect(warnings.join(' ')).toMatch(/Serial.begin/)
+    expect(warnings.join(' ')).toMatch(/A1 isn't connected/)
   })
 })

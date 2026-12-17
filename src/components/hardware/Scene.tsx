@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import ArduinoUno from './ArduinoUno'
 import Breadboard from './Breadboard'
 import { Wire } from './Parts'
-import { BB_H, BB_W, RAIL_HOLES, UNO_H, add, bbHole, bbRail, railHoleX, unoPin, type BbRow, type Point } from './geometry'
+import { BB_H, BB_W, RAIL_HOLES, UNO_H, add, bbHole, bbRail, railHoleX, unoPin, type BbRow, type Point, type RailId } from './geometry'
 
 export const UNO = { x: 40, y: 100 }
 export const BB = { x: 430, y: 72 }
@@ -13,12 +13,15 @@ export const scene = {
   pin: (id: string): Point => add(UNO, unoPin(id)),
   hole: (row: BbRow, col: number): Point => add(BB, bbHole(row, col)),
   /** The ground-rail hole nearest a terminal column, for short jumpers. */
-  groundNear: (col: number): Point => {
+  groundNear: (col: number): Point => scene.railNear('top-', col),
+  /** The hole of a rail nearest a terminal column. */
+  railNear: (rail: RailId, col: number): Point => {
     const x = bbHole('a', col).x
     let best = 1
     for (let n = 1; n <= RAIL_HOLES; n++) if (Math.abs(railHoleX(n) - x) < Math.abs(railHoleX(best) - x)) best = n
-    return add(BB, bbRail('top-', best))
+    return add(BB, bbRail(rail, best))
   },
+  rail: (rail: RailId, n: number): Point => add(BB, bbRail(rail, n)),
 }
 
 /** Arduino Uno next to a breadboard, with GND already wired to the top − rail. */

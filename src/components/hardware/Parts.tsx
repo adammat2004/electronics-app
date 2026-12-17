@@ -150,3 +150,75 @@ export function Transistor({ e, b, c }: { e: Point; b: Point; c: Point }) {
     </g>
   )
 }
+
+/** TMP36 temperature sensor: same TO-92 package as a transistor. Legs: +V, Vout, GND (flat side facing you). */
+export function Tmp36({ vs, out, gnd }: { vs: Point; out: Point; gnd: Point }) {
+  const cx = out.x
+  const flatY = out.y - 10
+  const r = 12
+  return (
+    <g>
+      <title>TMP36 temperature sensor: +V, Vout, GND from left to right with the flat side facing you</title>
+      {[vs, out, gnd].map((p, i) => (
+        <g key={i}>
+          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 7} ${flatY}`} stroke="#A9AEB5" strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      <path d={`M${cx - r + 1.5} ${flatY + 3} H${cx + r + 1.5} A${r} ${r} 0 0 0 ${cx - r + 1.5} ${flatY + 3} Z`} fill="#000" opacity="0.2" />
+      <path d={`M${cx - r} ${flatY} H${cx + r} A${r} ${r} 0 0 0 ${cx - r} ${flatY} Z`} fill="#2A2C31" stroke="#0E0F11" />
+      <text x={cx} y={flatY - 3.5} fontSize="5" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#E8EAED" textAnchor="middle">TMP36</text>
+    </g>
+  )
+}
+
+/** Light-dependent resistor (photoresistor): a small disc with a wiggly track. `light` 0–1 tints it. */
+export function Photoresistor({ a, b, light = 0.5 }: { a: Point; b: Point; light?: number }) {
+  const cx = (a.x + b.x) / 2
+  const cy = (a.y + b.y) / 2 - 16
+  const track = Array.from({ length: 6 }, (_, i) => `${i === 0 ? 'M' : 'L'}${cx - 6 + (i % 2) * 12} ${cy - 6 + i * 2.4}`).join(' ')
+  return (
+    <g>
+      <title>Light sensor (photoresistor): its resistance drops as light gets brighter</title>
+      {[a, b].map((p, i) => (
+        <g key={i}>
+          <path d={`M${p.x} ${p.y} L${cx + (i ? 3 : -3)} ${cy + 6}`} stroke="#A9AEB5" strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      {light > 0.05 && <circle cx={cx} cy={cy} r={14 + light * 10} fill="#FFE27A" opacity={0.15 + light * 0.35} style={{ pointerEvents: 'none' }} />}
+      <circle cx={cx + 1} cy={cy + 2} r="10" fill="#000" opacity="0.18" />
+      <circle cx={cx} cy={cy} r="10" fill="#E9E2CF" stroke="#B9AE8E" />
+      <path d={track} fill="none" stroke="#C0612B" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx={cx} cy={cy} r="10" fill="#fff" opacity="0.15" />
+    </g>
+  )
+}
+
+/**
+ * Rotary potentiometer with three legs in a row (end, wiper, end).
+ * `value` 0–1 turns the knob from fully left to fully right.
+ */
+export function Potentiometer({ a, w, b, value = 0.5 }: { a: Point; w: Point; b: Point; value?: number }) {
+  const cx = w.x
+  const cy = w.y - 24
+  const angle = -135 + value * 270
+  return (
+    <g>
+      <title>Potentiometer: turning the knob slides the middle leg between the two ends</title>
+      {[a, w, b].map((p, i) => (
+        <g key={i}>
+          <path d={`M${p.x} ${p.y} L${cx + (i - 1) * 9} ${cy + 12}`} stroke="#A9AEB5" strokeWidth="2.2" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      <rect x={cx - 16} y={cy - 14} width="32" height="28" rx="3" fill="#000" opacity="0.2" transform="translate(2 3)" />
+      <rect x={cx - 16} y={cy - 14} width="32" height="28" rx="3" fill="#2E66C7" stroke="#1E4B98" />
+      <circle cx={cx} cy={cy} r="11" fill="#E8EAED" stroke="#9AA1AA" />
+      <circle cx={cx} cy={cy} r="8" fill="#D2D6DC" />
+      <g transform={`rotate(${angle} ${cx} ${cy})`}>
+        <rect x={cx - 1.6} y={cy - 10} width="3.2" height="9" rx="1.2" fill="#2A2C31" />
+      </g>
+    </g>
+  )
+}

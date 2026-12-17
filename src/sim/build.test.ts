@@ -98,3 +98,24 @@ describe('checking a build', () => {
     expect(checkBuild(swapped, TRANSISTOR_BUILD).messages[0]).toMatch(/base resistor should be 1 kΩ/)
   })
 })
+
+describe('sensor builds', () => {
+  it('checks the night light divider and spots it upside down', async () => {
+    const { NIGHT_BUILD } = await import('../content/builds')
+    const ledSide = [wire('uno:D9', 'a2'), res('c2', 'c6'), led('e6', 'e7'), wire('a7', 'uno:GND_TOP')]
+    const ldr: Placed = { id: 'ldr', kind: 'ldr', legs: ['g10', 'g11'] }
+    const good = [...ledSide, ldr, wire('uno:5V', 'j10'), res('h11', 'h15', 10000), wire('j15', 'uno:GND'), wire('i11', 'uno:A0')]
+    expect(checkBuild(good, NIGHT_BUILD).messages).toEqual([])
+    const flipped = [...ledSide, ldr, wire('uno:GND', 'j10'), res('h11', 'h15', 10000), wire('j15', 'uno:5V'), wire('i11', 'uno:A0')]
+    const r = checkBuild(flipped, NIGHT_BUILD)
+    expect(r.ok).toBe(false)
+  })
+  it('checks the thermometer legs', async () => {
+    const { THERMO_BUILD } = await import('../content/builds')
+    const t: Placed = { id: 't', kind: 'tmp36', legs: expandLegs('tmp36', 'f20')! }
+    const base = [wire('uno:D13', 'a2'), res('c2', 'c6'), led('e6', 'e7'), wire('a7', 'uno:GND_TOP'), t]
+    expect(checkBuild([...base, wire('j20', 'uno:5V'), wire('j21', 'uno:A0'), wire('j22', 'uno:GND')], THERMO_BUILD).ok).toBe(true)
+    const wrong = checkBuild([...base, wire('j22', 'uno:5V'), wire('j21', 'uno:A0'), wire('j20', 'uno:GND')], THERMO_BUILD)
+    expect(wrong.messages.join(' ')).toMatch(/TMP36/)
+  })
+})

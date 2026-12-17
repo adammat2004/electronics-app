@@ -2,7 +2,7 @@
 // the result matches a project's circuit. Pure logic: no drawing here.
 import { BB_COLS, BB_ROWS, PITCH, RAIL_HOLES, bbHole, bbRail, type BbRow, type Point, type RailId } from '../components/hardware/geometry'
 
-export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn'
+export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn' | 'pot' | 'ldr' | 'tmp36'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 
 export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC21A', green: '#2BD46A', blue: '#2F7BFF' }
@@ -15,6 +15,9 @@ export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC
  *  - led: [anode (long leg), cathode (short leg)]
  *  - button: [left top, left bottom, right top, right bottom]
  *  - npn: [emitter, base, collector]
+ *  - pot: [end, wiper, end]
+ *  - ldr: [leg, leg]
+ *  - tmp36: [+V, Vout, GND]
  */
 export interface Placed {
   id: string
@@ -71,7 +74,10 @@ export function stripOf(id: string): string {
 
 // ---------- placing ----------
 
-export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1 }
+export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1, pot: 1, ldr: 2, tmp36: 1 }
+
+/** Parts that sit in three holes side by side. */
+const THREE_IN_A_ROW = new Set<PartKind>(['npn', 'pot', 'tmp36'])
 
 /** Holes a one-click part fills when its first leg goes in `id`; null if it doesn't fit. */
 export function expandLegs(kind: PartKind, id: string): string[] | null {
@@ -81,7 +87,7 @@ export function expandLegs(kind: PartKind, id: string): string[] | null {
     if (!p || p.type !== 'hole' || p.col + 2 > BB_COLS) return null
     return [`e${p.col}`, `f${p.col}`, `e${p.col + 2}`, `f${p.col + 2}`]
   }
-  if (kind === 'npn') {
+  if (THREE_IN_A_ROW.has(kind)) {
     if (!p || p.type !== 'hole' || p.col + 2 > BB_COLS) return null
     return [0, 1, 2].map((i) => `${p.row}${p.col + i}`)
   }
@@ -100,13 +106,14 @@ export function placementProblem(kind: PartKind, sofar: string[], id: string, pa
   const taken = new Set(parts.flatMap((x) => x.legs))
   const legs = sofar.length === 0 ? expandLegs(kind, id) : [id]
   if (!legs) {
-    return kind === 'button' ? 'A button has to straddle the middle gap, two columns wide. Pick a column further left.' : 'The transistor needs three holes side by side in one row. Pick a hole further left.'
+    return kind === 'button' ? 'A button has to straddle the middle gap, two columns wide. Pick a column further left.' : 'This part needs three holes side by side in one row of the breadboard. Pick a hole further left.'
   }
   const p = parsePoint(id)
   if (!p) return 'That isn’t a hole.'
   if (p.type === 'uno' && kind !== 'wire') return 'Only wires plug into the Arduino’s headers. Put parts on the breadboard.'
   if (legs.some((l) => taken.has(l)) || sofar.includes(id)) return 'Something is already plugged in there. Pick an empty hole.'
   if (sofar.length === 1) {
+    if (kind === 'ldr' && pitchDistance(sofar[0], id) > 3.01) return 'The light sensor’s legs only reach a few holes apart. Pick a hole closer to the first leg.'
     if (kind === 'led' && pitchDistance(sofar[0], id) > 3.01) return 'An LED’s legs only reach a few holes apart. Pick a hole closer to the first leg.'
     if (kind === 'resistor' && pitchDistance(sofar[0], id) > 8.01) return 'A resistor’s legs reach about 8 holes at most. Pick a hole closer to the first leg.'
   }
@@ -157,6 +164,9 @@ const TERMINALS: Record<Exclude<PartKind, 'wire'>, string[]> = {
   led: ['anode', 'cathode'],
   button: ['l', 'r'],
   npn: ['e', 'b', 'c'],
+  pot: ['a', 'w', 'b'],
+  ldr: ['a', 'b'],
+  tmp36: ['vs', 'out', 'gnd'],
 }
 
 /** The leg (point id) behind a terminal of a placed part. */
@@ -248,6 +258,9 @@ function label(t: string, parts: Record<string, ExpectedPart>) {
   const [name, term] = t.split('.')
   const part = parts[name]
   const l = part?.label ?? name
+  if (part?.kind === 'tmp36') return `${l}’s ${term === 'vs' ? '+V leg (left)' : term === 'out' ? 'Vout leg (middle)' : 'GND leg (right)'}`
+  if (part?.kind === 'pot' && term === 'w') return `${l}’s middle leg (wiper)`
+  if (part?.kind === 'ldr') return `one leg of ${l}`
   if (part?.kind === 'npn') return `${l}’s ${term === 'e' ? 'emitter (E, left leg)' : term === 'b' ? 'base (B, middle leg)' : 'collector (C, right leg)'}`
   switch (term) {
     case 'a': return `one end of ${l}`
@@ -267,6 +280,9 @@ const KIND_NAMES: Record<Exclude<PartKind, 'wire'>, [string, string]> = {
   led: ['LED', 'LEDs'],
   button: ['push button', 'push buttons'],
   npn: ['transistor', 'transistors'],
+  pot: ['potentiometer', 'potentiometers'],
+  ldr: ['light sensor', 'light sensors'],
+  tmp36: ['temperature sensor', 'temperature sensors'],
 }
 
 interface Candidate {
@@ -297,8 +313,8 @@ export function checkBuild(placed: Placed[], ch: Challenge, tryFlips = true): Ch
   // 2. Parts whose legs are shorted together by the strip they sit in.
   const net = netsOf(placed)
   for (const x of parts) {
-    if ((x.kind === 'resistor' || x.kind === 'led') && net(x.legs[0]) === net(x.legs[1])) {
-      const what = x.kind === 'led' ? 'the LED' : 'a resistor'
+    if ((x.kind === 'resistor' || x.kind === 'led' || x.kind === 'ldr') && net(x.legs[0]) === net(x.legs[1])) {
+      const what = x.kind === 'led' ? 'the LED' : x.kind === 'ldr' ? 'the light sensor' : 'a resistor'
       return fail([`Both legs of ${what} are connected to each other${stripOf(x.legs[0]) === stripOf(x.legs[1]) ? ' through the same breadboard column' : ''}, so current goes around it instead of through it. Move one leg to another column.`])
     }
   }
@@ -310,7 +326,7 @@ export function checkBuild(placed: Placed[], ch: Challenge, tryFlips = true): Ch
   for (const kind of Object.keys(KIND_NAMES)) {
     const exp = expectedByKind(kind)
     if (!exp.length) continue
-    const symmetric = kind === 'resistor' || kind === 'button'
+    const symmetric = kind === 'resistor' || kind === 'button' || kind === 'ldr' || kind === 'pot'
     const next: typeof mappings = []
     for (const m of mappings) {
       for (const perm of permutations(byKind(kind))) {
@@ -335,7 +351,7 @@ export function checkBuild(placed: Placed[], ch: Challenge, tryFlips = true): Ch
       const [name, term] = t.split('.')
       const { part, flip } = m[name]
       const swap: Record<string, string> = { a: 'b', b: 'a', l: 'r', r: 'l' }
-      return net(legOf(part, flip ? swap[term] : term))
+      return net(legOf(part, flip ? (swap[term] ?? term) : term))
     }
     const valueProblems: string[] = []
     for (const n of names) {
