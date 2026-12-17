@@ -45,6 +45,8 @@ export default function BlinkProject() {
   // Stop the simulation when leaving the page or switching to build mode.
   useEffect(() => () => runner.current?.stop(), [])
   useEffect(() => {
+    // Leaving simulate mode ends the run; the state reset is intentional here.
+    // oxlint-disable-next-line react/set-state-in-effect
     if (!sim) stop()
   }, [sim])
 

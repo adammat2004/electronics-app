@@ -10,7 +10,7 @@ const QUIZ = [
   { text: '9 V across a 450 Ω resistor gives a current of...', opts: ['2 mA', '20 mA', '200 mA'], right: 1, why: '9 ÷ 450 = 0.02 A, which is 20 mA.' },
 ]
 
-export function currentMilliamps(volts: number, ohms: number) {
+function currentMilliamps(volts: number, ohms: number) {
   return (volts / ohms) * 1000
 }
 
