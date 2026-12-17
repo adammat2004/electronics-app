@@ -100,7 +100,7 @@ export type Expr =
   | { k: 'num'; v: number; f: boolean }
   | { k: 'str'; v: string; line: number }
   | { k: 'var'; name: string; line: number }
-  | { k: 'call'; name: string; args: Expr[]; line: number }
+  | { k: 'call'; name: string; args: Expr[]; line: number; obj?: string }
   | { k: 'un'; op: '!' | '-'; e: Expr }
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
 
@@ -113,6 +113,8 @@ export type Stmt =
   | { k: 'for'; init: Stmt | null; cond: Expr | null; update: Stmt | null; body: Stmt[]; line: number }
 
 export interface Program {
+  /** Servo objects declared with "Servo name;". */
+  servos: string[]
   globals: Stmt[]
   setup: Stmt[]
   loop: Stmt[]
@@ -121,13 +123,15 @@ export interface Program {
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
 const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println'])
-const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random'])
+const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Servo.attach', 'Servo.write', 'Servo.writeMicroseconds', 'Servo.detach', 'tone', 'noTone'])
+const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'Servo.read', 'Servo.attached'])
+const SERVO_METHODS = ['attach', 'write', 'writeMicroseconds', 'detach', 'read', 'attached']
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
 /** How many values each call takes: [fewest, most]. */
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
+  'Servo.attach': [1, 3], 'Servo.write': [1, 1], 'Servo.writeMicroseconds': [1, 1], 'Servo.detach': [0, 0], 'Servo.read': [0, 0], 'Servo.attached': [0, 0], tone: [2, 3], noTone: [1, 1],
 }
 const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
 export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
@@ -137,6 +141,7 @@ const PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 
 
 class Parser {
   i = 0
+  servos = new Set<string>()
   toks: Tok[]
   constructor(toks: Tok[]) {
     this.toks = toks
@@ -163,7 +168,7 @@ class Parser {
   }
 
   program(): Program {
-    const prog: Program = { globals: [], setup: [], loop: [] }
+    const prog: Program = { servos: [], globals: [], setup: [], loop: [] }
     let sawSetup = false
     let sawLoop = false
     while (this.peek().kind !== 'eof') {
@@ -187,6 +192,17 @@ class Parser {
         }
       } else if (t.kind === 'id' && TYPES.has(t.text)) {
         prog.globals.push(this.decl())
+      } else if (t.text === 'Servo') {
+        this.next()
+        for (;;) {
+          const n = this.next()
+          if (n.kind !== 'id') throw new ParseError(n.line, 'Expected a name for the servo, like: Servo myServo;')
+          this.servos.add(n.text)
+          prog.servos.push(n.text)
+          if (this.is(',')) this.next()
+          else break
+        }
+        this.expect(';')
       } else {
         throw new ParseError(t.line, `Unexpected "${t.text}" outside setup() and loop().`)
       }
@@ -267,9 +283,11 @@ class Parser {
       this.expect(')', '")" to close the for loop')
       return { k: 'for', init, cond, update, body: this.body(), line: t.line }
     }
-    if (t.kind === 'id' && (this.peek(1).text === '(' || (t.text === 'Serial' && this.peek(1).text === '.'))) {
+    if (t.text === 'Servo' && t.kind === 'id') throw new ParseError(t.line, 'Declare servos at the top of the sketch, outside setup() and loop(): Servo myServo;')
+    if (t.kind === 'id' && (this.peek(1).text === '(' || ((t.text === 'Serial' || this.servos.has(t.text)) && this.peek(1).text === '.'))) {
       const call = this.call()
-      if (VALUE_CALLS.has(call.name)) throw new ParseError(t.line, `${call.name}() gives back a value. Store it, e.g. int x = ${call.name}(...);`)
+      const shown = call.obj ? call.name.replace('Servo', call.obj) : call.name
+      if (VALUE_CALLS.has(call.name)) throw new ParseError(t.line, `${shown}() gives back a value. Store it, e.g. int x = ${shown}(...);`)
       this.expect(';')
       return { k: 'call', call, line: t.line }
     }
@@ -297,7 +315,17 @@ class Parser {
 
   call(): Extract<Expr, { k: 'call' }> {
     const name = { ...this.next() }
-    if (name.text === 'Serial') {
+    let obj: string | undefined
+    if (this.servos.has(name.text)) {
+      obj = name.text
+      this.expect('.')
+      const m = this.next()
+      if (!SERVO_METHODS.includes(m.text)) {
+        const near = SERVO_METHODS.find((k) => k.toLowerCase() === m.text.toLowerCase())
+        throw new ParseError(name.line, near ? `"${obj}.${m.text}" should be "${obj}.${near}". Capital letters matter.` : `Servos understand attach, write, read and detach, not ${m.text}.`)
+      }
+      name.text = `Servo.${m.text}`
+    } else if (name.text === 'Serial') {
       if (!this.is('.')) throw new ParseError(name.line, 'Serial needs a dot and a command, like Serial.println(...).')
       this.next()
       const m = this.next()
@@ -323,6 +351,10 @@ class Parser {
     if (args.length < lo || args.length > hi) {
       const want = lo === hi ? `${lo}` : `${lo} or ${hi}`
       throw new ParseError(name.line, `${name.text}() needs ${want} value${want === '1' ? '' : 's'} in its brackets.`)
+    }
+    if (obj) {
+      if (args.some((a) => a.k === 'str')) throw new ParseError(name.line, 'Servos take numbers, not text.')
+      return { k: 'call', name: name.text, args, line: name.line, obj }
     }
     const textOk = name.text === 'Serial.print' || name.text === 'Serial.println'
     args.forEach((a, i) => {
@@ -370,9 +402,9 @@ class Parser {
       return { k: 'str', v: t.text, line: t.line }
     }
     if (t.kind === 'id') {
-      if (this.peek(1).text === '(' || (t.text === 'Serial' && this.peek(1).text === '.')) {
+      if (this.peek(1).text === '(' || ((t.text === 'Serial' || this.servos.has(t.text)) && this.peek(1).text === '.')) {
         const c = this.call()
-        if (STATEMENT_CALLS.has(c.name)) throw new ParseError(t.line, `${c.name}() doesn't give back a value.`)
+        if (STATEMENT_CALLS.has(c.name)) throw new ParseError(t.line, `${c.obj ? c.name.replace('Servo', c.obj) : c.name}() doesn't give back a value.`)
         return c
       }
       if (NOT_YET[t.text]) throw new ParseError(t.line, `The simulator doesn't support ${NOT_YET[t.text]} yet.`)
@@ -425,9 +457,28 @@ function checkNames(prog: Program) {
   visit(prog.loop, new Set(globals))
 }
 
+/** Handle #include (ignored: the simulator has Servo built in) and simple #define constants. Keeps line numbers. */
+function preprocess(source: string) {
+  return source
+    .split('\n')
+    .map((line, i) => {
+      const t = line.trim()
+      if (!t.startsWith('#')) return line
+      const inc = /^#include\s*[<"]([^>"]+)[>"]/.exec(t)
+      if (inc) {
+        if (!['Servo.h', 'Arduino.h'].includes(inc[1])) throw new ParseError(i + 1, `The simulator doesn't have the ${inc[1]} library. It has Servo.h built in.`)
+        return ''
+      }
+      const def = /^#define\s+([A-Za-z_]\w*)\s+(.+?)\s*(\/\/.*)?$/.exec(t)
+      if (def) return `const ${/\d\.\d/.test(def[2]) ? 'float' : 'int'} ${def[1]} = ${def[2]};`
+      throw new ParseError(i + 1, 'The simulator only understands #include and #define lines.')
+    })
+    .join('\n')
+}
+
 export function parseSketch(source: string): ParseResult {
   try {
-    const program = new Parser(tokenize(source)).program()
+    const program = new Parser(tokenize(preprocess(source))).program()
     checkNames(program)
     return { ok: true, program }
   } catch (e) {
@@ -445,6 +496,10 @@ export interface PinState {
   dim?: boolean
   /** Set by analogWrite: 0–255 duty cycle. Cleared by digitalWrite. */
   pwm?: number
+  /** Angle (0–180) of a servo attached to this pin. */
+  servo?: number
+  /** Frequency in Hz while tone() plays on this pin. */
+  tone?: number
 }
 
 export const PWM_PINS = new Set([3, 5, 6, 9, 10, 11])
@@ -482,6 +537,16 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   const vars = new Map<string, number>()
   const floats = new Set<string>()
   let serialBegun = false
+  const servos = new Map(program.servos.map((n) => [n, { pin: null as number | null, angle: 90 }]))
+  const servoSet = (name: string, angle: number) => {
+    const sv = servos.get(name)!
+    sv.angle = Math.max(0, Math.min(180, Math.round(angle)))
+    if (sv.pin === null) warn(`sv${name}`, `${name} isn't attached to a pin yet. Call ${name}.attach(9); in setup() first.`)
+    else {
+      pins[sv.pin] = { ...pins[sv.pin], servo: sv.angle }
+      cb.onPins({ ...pins })
+    }
+  }
   const warned = new Set<string>()
   const start = Date.now()
   let stopped = false
@@ -551,6 +616,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         const a = e.args.map(evalE)
         switch (e.name) {
           case 'millis': return Date.now() - start
+          case 'Servo.read': return servos.get(e.obj!)!.angle
+          case 'Servo.attached': return servos.get(e.obj!)!.pin !== null ? 1 : 0
           case 'analogRead': return analogIn(a[0], e.line)
           case 'map':
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
@@ -628,7 +695,54 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         }
       } else {
         const { name, args } = s.call
-        if (name === 'Serial.begin') {
+        if (name.startsWith('Servo.')) {
+          const obj = s.call.obj!
+          const sv = servos.get(obj)!
+          if (name === 'Servo.attach') {
+            const pin = evalE(args[0])
+            checkPin(pin, s.line)
+            sv.pin = pin
+            pins[pin] = { ...pins[pin], mode: 'OUTPUT', high: false, servo: sv.angle }
+            cb.onPins({ ...pins })
+          } else if (name === 'Servo.detach') {
+            if (sv.pin !== null) {
+              pins[sv.pin] = { ...pins[sv.pin], servo: undefined }
+              cb.onPins({ ...pins })
+            }
+            sv.pin = null
+          } else if (name === 'Servo.write') {
+            const v = evalE(args[0])
+            // Like the real library, big numbers are treated as microseconds.
+            if (v >= 544) servoSet(obj, ((Math.min(2400, v) - 544) / (2400 - 544)) * 180)
+            else {
+              if (v < 0 || v > 180) warn(`svr${obj}`, `Servo angles go from 0 to 180, so ${obj}.write(${v}) is clamped.`)
+              servoSet(obj, v)
+            }
+          } else if (name === 'Servo.writeMicroseconds') {
+            const us = Math.max(544, Math.min(2400, evalE(args[0])))
+            servoSet(obj, ((us - 544) / (2400 - 544)) * 180)
+          }
+        } else if (name === 'tone') {
+          const pin = evalE(args[0])
+          checkPin(pin, s.line)
+          const hz = Math.trunc(evalE(args[1]))
+          pins[pin] = { ...pins[pin], tone: hz, high: true }
+          cb.onPins({ ...pins })
+          if (args[2]) {
+            const ms = Math.trunc(evalE(args[2]))
+            setTimeout(() => {
+              if (!stopped && pins[pin]?.tone === hz) {
+                pins[pin] = { ...pins[pin], tone: undefined, high: false }
+                cb.onPins({ ...pins })
+              }
+            }, ms)
+          }
+        } else if (name === 'noTone') {
+          const pin = evalE(args[0])
+          checkPin(pin, s.line)
+          pins[pin] = { ...pins[pin], tone: undefined, high: false }
+          cb.onPins({ ...pins })
+        } else if (name === 'Serial.begin') {
           serialBegun = true
         } else if (name === 'Serial.print' || name === 'Serial.println') {
           if (!serialBegun) warn('serial', 'Call Serial.begin(9600); in setup() before printing. On a real board nothing would show up without it.')

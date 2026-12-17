@@ -111,4 +111,31 @@ export const THERMO_BUILD: Challenge = {
   alternatives: combine(chain('uno:D13', [R('R1'), LED('LED1')], 'uno:GND'), [[['T1.vs', 'uno:5V'], ['T1.out', 'uno:A0'], ['T1.gnd', 'uno:GND']]]),
 }
 
-export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD]
+export const SERVO_BUILD: Challenge = {
+  id: 'build-servo-dial',
+  title: 'Servo dial',
+  brief: 'A potentiometer with its ends on 5V and GND and its middle leg on A0. A servo with its brown wire on GND, red on 5V and orange (signal) on pin 9.',
+  parts: {
+    POT1: { kind: 'pot', label: 'the potentiometer' },
+    S1: { kind: 'servo', label: 'the servo' },
+  },
+  alternatives: [[['POT1.a', 'uno:5V', 'S1.vcc'], ['POT1.b', 'uno:GND', 'S1.gnd'], ['POT1.w', 'uno:A0'], ['S1.sig', 'uno:D9']]],
+  servoPin: 9,
+}
+
+export const FAN_BUILD: Challenge = {
+  id: 'build-fan',
+  title: 'Fan controller',
+  brief: 'Pin 9 → 1 kΩ → transistor base. Emitter to GND. Collector to one motor lead, the other motor lead to 5V. A diode across the motor with its stripe (cathode) on the 5V side. A TMP36 on 5V, A0 and GND.',
+  parts: {
+    Q1: { kind: 'npn', label: 'the transistor' },
+    R1: { kind: 'resistor', label: 'the base resistor', ohms: 1000 },
+    M1: { kind: 'motor', label: 'the motor' },
+    D1: { kind: 'diode', label: 'the diode' },
+    T1: { kind: 'tmp36', label: 'the TMP36' },
+  },
+  alternatives: combine(chain('uno:D9', [R('R1')], 'Q1.b'), [[['Q1.e', 'uno:GND', 'T1.gnd'], ['Q1.c', 'M1.b', 'D1.anode'], ['M1.a', 'D1.cathode', 'uno:5V', 'T1.vs'], ['T1.out', 'uno:A0']]]),
+  motorPin: 9,
+}
+
+export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD, SERVO_BUILD, FAN_BUILD]

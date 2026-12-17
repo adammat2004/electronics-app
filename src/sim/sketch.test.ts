@@ -200,3 +200,43 @@ describe('analog, maths and serial', () => {
     expect(warnings.join(' ')).toMatch(/A1 isn't connected/)
   })
 })
+
+describe('servos, tone and the preprocessor', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('moves a servo from a potentiometer', () => {
+    const r = parseSketch(`#include <Servo.h>
+#define POT A0
+Servo dial;
+void setup() { dial.attach(9); }
+void loop() {
+  int angle = map(analogRead(POT), 0, 1023, 0, 180);
+  dial.write(angle);
+  delay(15);
+}`)
+    if (!r.ok) throw new Error(r.error.message)
+    let pins: Record<number, PinState> = {}
+    const run = runProgram(r.program, { onPins: (p) => (pins = p), readAnalog: () => 1023 })
+    vi.advanceTimersByTime(40)
+    expect(pins[9].servo).toBe(180)
+    run.stop()
+  })
+
+  it('explains servo mistakes', () => {
+    expect(errorOf('Servo s; void setup(){ s.Write(5); } void loop(){}').message).toContain('s.write')
+    expect(errorOf('void setup(){ Servo s; } void loop(){}').message).toContain('top of the sketch')
+    expect(errorOf('#include <Wire.h>\nvoid setup(){} void loop(){}').message).toContain('Wire.h')
+  })
+
+  it('plays a tone', () => {
+    const r = parseSketch('void setup(){ tone(8, 440, 100); } void loop(){ delay(1000); }')
+    if (!r.ok) throw new Error(r.error.message)
+    let pins: Record<number, PinState> = {}
+    const run = runProgram(r.program, { onPins: (p) => (pins = p) })
+    expect(pins[8].tone).toBe(440)
+    vi.advanceTimersByTime(150)
+    expect(pins[8].tone).toBeUndefined()
+    run.stop()
+  })
+})

@@ -218,10 +218,10 @@ function ProjectPage({ projectId }: { projectId: string }) {
             {diy && project.build ? (
               <>
                 <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>{project.build.brief}</p>
-                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} onCheck={onCheck} look={look} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
+                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} onCheck={onCheck} look={look} servoAngles={(pin) => (sim && running ? pins[pin]?.servo : undefined)} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
               </>
             ) : (
-              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} />
+              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} />
             )}
             {sim && project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
             {sim && project.buttonPin !== undefined && (

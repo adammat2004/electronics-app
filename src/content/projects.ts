@@ -4,11 +4,15 @@ import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
 import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
-import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
+import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, FAN_BUILD, NIGHT_BUILD, SERVO_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
 import { DimmerCircuit, NightLightCircuit, ThermometerCircuit, type Look } from '../components/AnalogCircuits'
 import { DIMMER_ID, DIMMER_SKETCH, DIMMER_STEPS } from './dimmer'
 import { NIGHT_ID, NIGHT_SKETCH, NIGHT_STEPS } from './nightlight'
 import { PiButtonCircuit } from '../components/PiCircuits'
+import { FanCircuit, ServoDialCircuit } from '../components/MotorCircuits'
+import { SERVO_ID, SERVO_SKETCH, SERVO_STEPS } from './servodial'
+import { FAN_ID, FAN_SKETCH, FAN_STEPS } from './fan'
+import type { PinState } from '../sim/sketch'
 import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
@@ -19,6 +23,8 @@ export interface CircuitProps {
   pressed: boolean
   onPress?: (down: boolean) => void
   look: Look
+  /** Pin states while the simulator runs (servo angles, tones). */
+  pins?: Record<number, PinState>
 }
 
 /** A sensor the learner controls with a slider in the simulator, wired to an analog pin. */
@@ -148,5 +154,31 @@ export const PROJECTS: Project[] = [
     buttonPin: 2,
     Circuit: PiButtonCircuit,
     lang: 'python',
+  },
+  {
+    id: SERVO_ID,
+    title: 'Servo dial',
+    eyebrow: 'Level 5 · Project',
+    fileName: 'servo_dial.ino',
+    sketch: SERVO_SKETCH,
+    steps: SERVO_STEPS,
+    parts: ['Micro servo (SG90 or similar)', '10 kΩ potentiometer', '3 male-to-male jumper wires for the servo', '5 more jumper wires'],
+    theory: { href: '/theory/motor-power', title: 'Powering motors safely' },
+    Circuit: ServoDialCircuit,
+    build: SERVO_BUILD,
+    analog: [{ pin: 14, kind: 'pot' }],
+  },
+  {
+    id: FAN_ID,
+    title: 'Fan controller',
+    eyebrow: 'Level 5 · Project',
+    fileName: 'fan_controller.ino',
+    sketch: FAN_SKETCH,
+    steps: FAN_STEPS,
+    parts: ['Small DC motor (with a fan blade or a bit of tape as a flag)', 'NPN transistor (PN2222 or 2N2222)', '1N4001 diode', '1 kΩ resistor (brown, black, red)', 'TMP36 temperature sensor', '8 jumper wires'],
+    theory: { href: '/theory/transistors', title: 'Transistors as switches' },
+    Circuit: FanCircuit,
+    build: FAN_BUILD,
+    analog: [{ pin: 14, kind: 'temp' }],
   },
 ]

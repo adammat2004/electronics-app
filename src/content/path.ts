@@ -68,10 +68,10 @@ export const LEVELS: Level[] = [
     name: 'Motors and power',
     summary: 'Transistors, diodes, servos, DC motors and power supplies',
     items: [
-      { id: 'transistors', kind: 'theory', title: 'Transistors as switches' },
-      { id: 'motor-power', kind: 'theory', title: 'Powering motors safely' },
-      { id: 'servo-dial', kind: 'project', title: 'Servo dial' },
-      { id: 'fan', kind: 'project', title: 'Fan controller' },
+      { id: 'transistors', kind: 'theory', title: 'Transistors as switches', href: '/theory/transistors', blurb: 'Let a tiny pin current switch a big one. About 10 minutes.' },
+      { id: 'motor-power', kind: 'theory', title: 'Powering motors safely', href: '/theory/motor-power', blurb: 'Flyback diodes, separate supplies and shared grounds. About 7 minutes.' },
+      { id: 'servo-dial', kind: 'project', title: 'Servo dial', href: '/projects/servo-dial', blurb: 'Turn a knob and a servo follows: your first motor.' },
+      { id: 'fan', kind: 'project', title: 'Fan controller', href: '/projects/fan', blurb: 'A transistor-switched fan that speeds up as it gets warmer.' },
     ],
   },
   {

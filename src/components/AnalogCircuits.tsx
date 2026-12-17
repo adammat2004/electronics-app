@@ -9,7 +9,7 @@ export interface Look {
 }
 
 /** 5V and GND from the Uno's bottom header to the bottom power rails. */
-function BottomPower() {
+export function BottomPower() {
   return (
     <>
       <Wire from={scene.pin('5V')} to={scene.rail('bottom+', 1)} color="#E5484D" sag={-20} title="Red wire: 5V to the bottom + rail" />

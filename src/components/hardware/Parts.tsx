@@ -221,3 +221,95 @@ export function Potentiometer({ a: a0, w, b: b0, value: v0 = 0.5 }: { a: Point; 
     </g>
   )
 }
+
+/** 1N4001-style rectifier diode lying across two holes. The silver band marks the cathode (−). */
+export function Diode({ anode, cathode }: { anode: Point; cathode: Point }) {
+  const len = Math.hypot(cathode.x - anode.x, cathode.y - anode.y)
+  const angle = (Math.atan2(cathode.y - anode.y, cathode.x - anode.x) * 180) / Math.PI
+  const body = 26
+  const start = (len - body) / 2
+  return (
+    <g transform={`translate(${anode.x} ${anode.y}) rotate(${angle})`}>
+      <title>Diode: current flows from the plain end (anode) to the striped end (cathode)</title>
+      <line x1="0" y1="0" x2={len} y2="0" stroke="#A9AEB5" strokeWidth="2" strokeLinecap="round" />
+      <rect x={start + 1.5} y="-3.5" width={body} height="11" rx="3" fill="#000" opacity="0.15" />
+      <rect x={start} y="-5.5" width={body} height="11" rx="3" fill="#1E1F22" />
+      <rect x={start + body - 6} y="-5.5" width="3.6" height="11" fill="#C9CDD3" />
+      <rect x={start} y="-5.5" width={body} height="3" rx="1.5" fill="#fff" opacity="0.12" />
+      {[0, len].map((lx) => <circle key={lx} cx={lx} cy="0" r="2" fill="#8A9099" />)}
+    </g>
+  )
+}
+
+/** A flexible lead from a breadboard hole to a part's body sitting on the desk. */
+function Lead({ from, to, color }: { from: Point; to: Point; color: string }) {
+  const d = `M${from.x} ${from.y} C${from.x} ${from.y + 40}, ${to.x} ${to.y - 50}, ${to.x} ${to.y}`
+  return (
+    <g>
+      <path d={d} fill="none" stroke="#000" strokeOpacity="0.15" strokeWidth="4" transform="translate(1.5 2)" />
+      <path d={d} fill="none" stroke={color} strokeWidth="3.2" strokeLinecap="round" />
+      <rect x={from.x - 3.5} y={from.y - 3.5} width="7" height="7" rx="1" fill="#2B2B2B" />
+      <rect x={from.x - 1.5} y={from.y - 1.5} width="3" height="3" fill="#C8CCD2" />
+    </g>
+  )
+}
+
+/**
+ * SG90 micro servo on the desk at `body`, with its three-wire lead plugged
+ * into the breadboard: brown GND, red +5 V, orange signal. `angle` 0–180 turns the horn.
+ */
+export function Servo({ gnd, vcc, sig, body, angle = 90 }: { gnd: Point; vcc: Point; sig: Point; body: Point; angle?: number }) {
+  const { x, y } = body
+  const shaft = { x: x - 30, y }
+  const a = (angle - 90) * -1 // 90° points up
+  return (
+    <g>
+      <title>Micro servo: brown wire GND, red +5 V, orange signal. The horn is at {Math.round(angle)} degrees.</title>
+      <Lead from={gnd} to={{ x: x + 40, y: y - 10 }} color="#7A4A21" />
+      <Lead from={vcc} to={{ x: x + 44, y: y - 10 }} color="#D93A30" />
+      <Lead from={sig} to={{ x: x + 48, y: y - 10 }} color="#F08A24" />
+      <rect x={x - 82} y={y - 14} width="164" height="28" rx="3" fill="#000" opacity="0.15" transform="translate(2 3)" />
+      <rect x={x - 82} y={y - 14} width="164" height="28" rx="3" fill="#2D6BD6" />
+      <circle cx={x - 72} cy={y} r="4" fill="#ECEAE3" />
+      <circle cx={x + 72} cy={y} r="4" fill="#ECEAE3" />
+      <rect x={x - 58} y={y - 30} width="116" height="60" rx="5" fill="#3A7BE6" stroke="#2556AD" />
+      <text x={x + 18} y={y + 20} fontSize="8" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#DCE8FB" textAnchor="middle">SG90</text>
+      <circle cx={shaft.x} cy={shaft.y} r="14" fill="#2F65BF" />
+      <g transform={`rotate(${a} ${shaft.x} ${shaft.y})`}>
+        <path d={`M${shaft.x - 6} ${shaft.y} L${shaft.x - 3} ${shaft.y - 46} Q${shaft.x} ${shaft.y - 52} ${shaft.x + 3} ${shaft.y - 46} L${shaft.x + 6} ${shaft.y} Z`} fill="#F4F4F2" stroke="#C9C9C4" />
+        {[14, 24, 34].map((d) => <circle key={d} cx={shaft.x} cy={shaft.y - d} r="1.4" fill="#BDBDB7" />)}
+      </g>
+      <circle cx={shaft.x} cy={shaft.y} r="7.5" fill="#F4F4F2" stroke="#C9C9C4" />
+      <circle cx={shaft.x} cy={shaft.y} r="2.2" fill="#8A9099" />
+    </g>
+  )
+}
+
+/** Small DC hobby motor with a fan blade, on the desk at `body`. `speed` 0–1 sets how fast it spins. */
+export function DcMotor({ a, b, body, speed = 0 }: { a: Point; b: Point; body: Point; speed?: number }) {
+  const { x, y } = body
+  const spinning = speed > 0.05
+  // Faster speed → shorter animation period.
+  const period = spinning ? Math.max(0.08, 0.6 - speed * 0.5) : 0
+  return (
+    <g>
+      <title>DC motor with a fan blade{spinning ? `, spinning at ${Math.round(speed * 100)}%` : ', stopped'}</title>
+      <Lead from={a} to={{ x: x + 40, y: y - 8 }} color="#D93A30" />
+      <Lead from={b} to={{ x: x + 40, y: y + 8 }} color="#2B2D31" />
+      <rect x={x - 40} y={y - 26} width="84" height="52" rx="10" fill="#000" opacity="0.15" transform="translate(2 3)" />
+      <rect x={x - 40} y={y - 26} width="84" height="52" rx="10" fill="#C3C8CE" stroke="#8E949B" />
+      <rect x={x - 40} y={y - 26} width="84" height="12" rx="6" fill="#fff" opacity="0.35" />
+      <rect x={x + 34} y={y - 15} width="10" height="30" rx="2" fill="#E8E1CF" stroke="#B9AE8E" />
+      <rect x={x - 52} y={y - 3} width="14" height="6" fill="#9AA1A8" />
+      <g transform={`translate(${x - 58} ${y})`}>
+        <g className={spinning ? 'spin' : undefined} style={spinning ? { animationDuration: `${period}s` } : undefined}>
+          <circle r="21" fill="none" />
+          {[0, 120, 240].map((r) => (
+            <ellipse key={r} cx="0" cy="-20" rx="8" ry="20" fill="#E5484D" opacity={spinning ? 0.55 : 0.95} transform={`rotate(${r})`} />
+          ))}
+          <circle r="5" fill="#B6302F" />
+        </g>
+      </g>
+    </g>
+  )
+}

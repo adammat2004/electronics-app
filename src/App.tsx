@@ -17,6 +17,8 @@ import AnalogRead from './pages/AnalogRead'
 import ArduinoVsPi from './pages/ArduinoVsPi'
 import PythonGpio from './pages/PythonGpio'
 import PiSerial from './pages/PiSerial'
+import Transistors from './pages/Transistors'
+import MotorPower from './pages/MotorPower'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -51,6 +53,8 @@ export default function App() {
           <Route path="theory/pwm" element={<Pwm />} />
           <Route path="theory/dividers" element={<Dividers />} />
           <Route path="theory/analog-read" element={<AnalogRead />} />
+          <Route path="theory/transistors" element={<Transistors />} />
+          <Route path="theory/motor-power" element={<MotorPower />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
           <Route path="pi/serial" element={<PiSerial />} />

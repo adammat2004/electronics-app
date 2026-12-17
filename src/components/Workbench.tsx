@@ -2,8 +2,8 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArduinoUno from './hardware/ArduinoUno'
 import Breadboard, { type HoleId } from './hardware/Breadboard'
-import { Led, Photoresistor, Potentiometer, PushButton, Resistor, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
-import { BB, UNO } from './hardware/Scene'
+import { DcMotor, Diode, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
+import { BB, DESK_H, DESK_Y, UNO } from './hardware/Scene'
 import {
   BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
   UNO_TOP_LEFT, UNO_TOP_LEFT_X, UNO_TOP_RIGHT, UNO_TOP_RIGHT_X, UNO_TOP_Y, add, type Point, type RailId,
@@ -14,7 +14,7 @@ import {
 } from '../sim/build'
 
 const W = BB.x + BB_W + 16
-const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16
+const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16 + DESK_H
 
 // ---------- Arduino header pins you can plug a wire into ----------
 
@@ -76,12 +76,17 @@ function nearestPoint(p: Point, withUno: boolean, max = PITCH * 0.75): string | 
   return best
 }
 
-const THREE_LEGS = new Set<PartKind>(['npn', 'pot', 'tmp36'])
+/** Where a part's body sits on the desk below the breadboard, kept inside the picture. */
+function deskSpot(x: number, halfWidth: number): Point {
+  return { x: Math.max(halfWidth + 10, Math.min(W - halfWidth - 10, x)), y: DESK_Y }
+}
+
+const THREE_LEGS = new Set<PartKind>(['npn', 'pot', 'tmp36', 'servo'])
 
 /** Legs for a part dropped from the palette with its first leg in `at`. */
 function dropLegs(kind: PartKind, at: string): string[] | null {
   if (LEGS_TO_CLICK[kind] === 1) return expandLegs(kind, at)
-  const span = kind === 'resistor' ? 4 : 1
+  const span = kind === 'resistor' || kind === 'diode' ? 4 : kind === 'motor' ? 3 : 1
   const p = pos(at)
   const other = nearestPoint({ x: p.x + span * PITCH, y: p.y }, false, PITCH * 0.45) ?? nearestPoint({ x: p.x - span * PITCH, y: p.y }, false, PITCH * 0.45)
   return other ? [at, other] : null
@@ -106,7 +111,7 @@ function movedLegs(part: Placed, grab: number, to: Point): (string | null)[] {
  */
 function turnOptions(part: Placed): (string | null)[][] | null {
   if (THREE_LEGS.has(part.kind)) return [[...part.legs].reverse()]
-  if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr') {
+  if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr' || part.kind === 'diode') {
     const a = pos(part.legs[0])
     const b = pos(part.legs[1])
     const dx = b.x - a.x
@@ -139,6 +144,9 @@ type Tool =
   | { kind: 'pot'; name: string }
   | { kind: 'ldr'; name: string }
   | { kind: 'tmp36'; name: string }
+  | { kind: 'diode'; name: string }
+  | { kind: 'motor'; name: string }
+  | { kind: 'servo'; name: string }
 
 const WIRES: Tool[] = [
   { kind: 'wire', wireColor: '#E5484D', name: 'Red wire' },
@@ -147,7 +155,7 @@ const WIRES: Tool[] = [
   { kind: 'wire', wireColor: '#F0B90B', name: 'Yellow wire' },
   { kind: 'wire', wireColor: '#3A9A47', name: 'Green wire' },
 ]
-const RESISTORS: Tool[] = [220, 1000, 10000].map((ohms) => ({ kind: 'resistor', ohms, name: `${ohmsLabel(ohms)} resistor` }))
+const RESISTORS: Tool[] = [220, 330, 1000, 10000].map((ohms) => ({ kind: 'resistor', ohms, name: `${ohmsLabel(ohms)} resistor` }))
 const LEDS: Tool[] = (['red', 'yellow', 'green', 'blue'] as LedColor[]).map((color) => ({ kind: 'led', color, name: `${color[0].toUpperCase()}${color.slice(1)} LED` }))
 const INPUTS: Tool[] = [
   { kind: 'button', name: 'Push button' },
@@ -155,7 +163,12 @@ const INPUTS: Tool[] = [
   { kind: 'ldr', name: 'Light sensor' },
   { kind: 'tmp36', name: 'TMP36 temp sensor' },
 ]
-const OTHER: Tool[] = [{ kind: 'npn', name: 'NPN transistor' }]
+const OTHER: Tool[] = [
+  { kind: 'npn', name: 'NPN transistor' },
+  { kind: 'diode', name: 'Diode' },
+  { kind: 'motor', name: 'DC motor' },
+  { kind: 'servo', name: 'Servo' },
+]
 
 const PROMPTS: Record<PartKind, string[]> = {
   wire: ['Click where the wire starts: a breadboard hole or an Arduino pin.', 'Now click where the wire ends.'],
@@ -166,6 +179,9 @@ const PROMPTS: Record<PartKind, string[]> = {
   pot: ['Click a hole for the potentiometer’s left leg. The middle leg (wiper) and right leg fill the next two holes.'],
   ldr: ['Click a hole for one leg of the light sensor.', 'Click a hole for its other leg, next to the first. It works either way round.'],
   tmp36: ['Click a hole for the TMP36’s +V leg (left, flat side facing you). Vout and GND fill the next two holes.'],
+  diode: ['Click a hole for the diode’s plain end (anode).', 'Click a hole for its striped end (cathode).'],
+  motor: ['Click a hole for one of the motor’s leads. The motor itself sits on the desk below.', 'Click a hole for its other lead.'],
+  servo: ['Click a hole for the servo’s brown wire (GND). Red (+5V) and orange (signal) fill the next two holes.'],
 }
 
 function ToolIcon({ tool }: { tool: Tool }) {
@@ -217,6 +233,30 @@ function ToolIcon({ tool }: { tool: Tool }) {
           <rect x="16" y="3.5" width="2" height="5" fill="#2A2C31" />
         </>,
       )
+    case 'diode':
+      return box(
+        <>
+          <line x1="1" y1="11" x2="33" y2="11" stroke="#A9AEB5" strokeWidth="2" />
+          <rect x="9" y="6" width="16" height="10" rx="2.5" fill="#1E1F22" />
+          <rect x="20" y="6" width="2.6" height="10" fill="#C9CDD3" />
+        </>,
+      )
+    case 'motor':
+      return box(
+        <>
+          <rect x="9" y="4" width="22" height="14" rx="4" fill="#C3C8CE" stroke="#8E949B" />
+          <ellipse cx="5" cy="7" rx="3" ry="6" fill="#E5484D" />
+          <ellipse cx="5" cy="15" rx="3" ry="6" fill="#E5484D" opacity="0.7" />
+        </>,
+      )
+    case 'servo':
+      return box(
+        <>
+          <rect x="4" y="6" width="26" height="12" rx="2" fill="#3A7BE6" />
+          <circle cx="11" cy="12" r="3.5" fill="#F4F4F2" />
+          <path d="M10 12 L11 2 L12 12 Z" fill="#F4F4F2" />
+        </>,
+      )
     case 'ldr':
       return box(
         <>
@@ -256,6 +296,8 @@ interface Props {
   onPress?: (down: boolean) => void
   /** Shown after "That’s the right circuit." */
   doneNote?: string
+  /** Angle of a servo on each Arduino pin, from the simulator. */
+  servoAngles?: (pin: number) => number | undefined
   /** How placed inputs look: potentiometer knob (0–1) and light on the light sensor (0–1). */
   look?: { pot?: number; light?: number }
   /** Called with the latest check whenever the build changes. */
@@ -263,7 +305,7 @@ interface Props {
 }
 
 /** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
-export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look }: Props) {
+export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look, servoAngles }: Props) {
   const [parts, setParts] = useState<Placed[]>(() => load(storageKey))
   const [tool, setTool] = useState<Tool | null>(null)
   const [pending, setPending] = useState<string[]>([])
@@ -346,7 +388,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     if (!part) return
     const options = turnOptions(part)
     if (!options) {
-      setProblem(part.kind === 'button' ? 'A push button only fits one way: across the middle gap.' : 'Wires don’t turn. Drag an end to move it.')
+      setProblem(part.kind === 'button' ? 'A push button only fits one way: across the middle gap.' : part.kind === 'motor' ? 'A motor’s leads are flexible: drag a lead’s end to move it.' : 'Wires don’t turn. Drag an end to move it.')
       return
     }
     const legs = options.find((o) => !shapeProblem(part, o, parts))
@@ -486,6 +528,20 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     const pin = name ? challenge.parts[name].pin : undefined
     return pin === undefined ? 0 : brightness(pin)
   }
+  const mappedPin = (part: Placed, pinOf: (n: string) => number | undefined) => {
+    if (!result?.ok || !challenge) return undefined
+    const name = Object.keys(result.mapping).find((n) => result.mapping[n] === part.id)
+    return name ? pinOf(name) : undefined
+  }
+  // A motor spins at the speed of the pin driving its transistor; a servo turns to its pin's angle.
+  const motorSpeed = (part: Placed) => {
+    const pin = mappedPin(part, () => challenge?.motorPin)
+    return pin === undefined || !brightness ? 0 : brightness(pin)
+  }
+  const servoAngle = (part: Placed) => {
+    const pin = mappedPin(part, () => challenge?.servoPin)
+    return pin === undefined ? 90 : (servoAngles?.(pin) ?? 90)
+  }
   const buttonLive = !!(result?.ok && challenge?.buttonPin !== undefined && onPress)
 
   const placing = !!tool
@@ -568,6 +624,12 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
         return <Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? 0.5} />
       case 'ldr':
         return <Photoresistor a={p[0]} b={p[1]} light={look?.light ?? 0.5} />
+      case 'diode':
+        return <Diode anode={p[0]} cathode={p[1]} />
+      case 'motor':
+        return <DcMotor a={p[0]} b={p[1]} body={deskSpot((p[0].x + p[1].x) / 2, 70)} speed={x.id === 'ghost' ? 0 : motorSpeed(x)} />
+      case 'servo':
+        return <Servo gnd={p[0]} vcc={p[1]} sig={p[2]} body={deskSpot(p[1].x, 95)} angle={x.id === 'ghost' ? 90 : servoAngle(x)} />
     }
   }
 
@@ -586,6 +648,9 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
       case 'pot': return `Potentiometer: ends in ${where[0]} and ${where[2]}, wiper in ${where[1]}`
       case 'ldr': return `Light sensor in ${where[0]} and ${where[1]}`
       case 'tmp36': return `TMP36: +V in ${where[0]}, Vout in ${where[1]}, GND in ${where[2]}`
+      case 'diode': return `Diode: plain end in ${where[0]}, striped end in ${where[1]}`
+      case 'motor': return `DC motor with leads in ${where[0]} and ${where[1]}`
+      case 'servo': return `Servo: brown (GND) in ${where[0]}, red (+5V) in ${where[1]}, orange (signal) in ${where[2]}`
     }
   }
 

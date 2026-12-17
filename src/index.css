@@ -151,3 +151,6 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 .compare thead th { background: var(--soft); font-family: var(--display); font-size: 16px; }
 .compare tbody th { font-weight: 600; color: var(--muted); width: 22%; }
 .compare tbody tr:last-child > * { border-bottom: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin linear infinite; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
