@@ -21,8 +21,8 @@ export default function Layout() {
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/path">Learning path</NavLink>
-          <NavLink to="/theory/ohms-law">Theory</NavLink>
-          <NavLink to="/projects/blink-led">Projects</NavLink>
+          <NavLink to="/theory">Theory</NavLink>
+          <NavLink to="/projects">Projects</NavLink>
           <NavLink to="/workbench">Workbench</NavLink>
           <NavLink to="/glossary">Parts &amp; glossary</NavLink>
         </nav>

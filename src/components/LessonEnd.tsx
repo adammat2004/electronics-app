@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Quiz, { allCorrect, type Question } from './Quiz'
 import { useProgress } from '../state/progress'
+import NextUp from './NextUp'
 
 /** Quiz plus the "mark complete" footer every lesson ends with. */
 export default function LessonEnd({ lessonId, questions }: { lessonId: string; questions: Question[] }) {
@@ -20,6 +21,7 @@ export default function LessonEnd({ lessonId, questions }: { lessonId: string; q
           </button>
         )}
       </div>
+      {done && <NextUp after={lessonId} />}
     </>
   )
 }

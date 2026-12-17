@@ -21,6 +21,7 @@ import Transistors from './pages/Transistors'
 import I2cSpi from './pages/I2cSpi'
 import Datasheets from './pages/Datasheets'
 import Interrupts from './pages/Interrupts'
+import Library from './pages/Library'
 import WifiBoards from './pages/WifiBoards'
 import MotorPower from './pages/MotorPower'
 
@@ -49,6 +50,8 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="path" element={<Path />} />
+          <Route path="theory" element={<Library key="lessons" kind="lessons" />} />
+          <Route path="projects" element={<Library key="projects" kind="projects" />} />
           <Route path="theory/ohms-law" element={<OhmsLaw />} />
           <Route path="theory/breadboard" element={<BreadboardLesson />} />
           <Route path="theory/series-parallel" element={<SeriesParallel />} />

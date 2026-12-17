@@ -5,6 +5,7 @@ import { useProgress } from '../state/progress'
 import { parseSketch, runProgram, type LcdView, type PinState, type Program } from '../sim/sketch'
 import { parsePython, runPython, type PyRunner, type Stmt } from '../sim/python'
 import PiBrowser from '../components/PiBrowser'
+import NextUp from '../components/NextUp'
 import CodeEditor from '../components/CodeEditor'
 import ModeToggle from '../components/ModeToggle'
 import Workbench from '../components/Workbench'
@@ -211,6 +212,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
             </div>
             {done && step === BLINK_STEPS.length - 1 && <p style={{ color: 'var(--good)', fontWeight: 600 }}>Project complete. Nice work.</p>}
           </article>
+          {done && step === BLINK_STEPS.length - 1 && <NextUp after={BLINK_ID} />}
         </section>
 
         <section className="stack" style={{ flex: '999 1 560px', minWidth: 0, gap: 16 }}>

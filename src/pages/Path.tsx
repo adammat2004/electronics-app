@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LEVELS, levelProgress, type ItemKind } from '../content/path'
 import { useProgress } from '../state/progress'
 import { ChevronIcon } from '../components/Icons'
+import { currentLevel } from '../components/Layout'
 
 const KIND: Record<ItemKind, { label: string; bg: string; fg: string; name: string }> = {
   theory: { label: 'T', bg: 'var(--teal-soft)', fg: 'var(--teal)', name: 'Theory lesson' },
@@ -12,7 +13,7 @@ const KIND: Record<ItemKind, { label: string; bg: string; fg: string; name: stri
 
 export default function Path() {
   const [p] = useProgress()
-  const [open, setOpen] = useState<Record<number, boolean>>({ 1: true, 2: true })
+  const [open, setOpen] = useState<Record<number, boolean>>(() => ({ [currentLevel(p.done).n]: true }))
 
   return (
     <div className="page row" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 32 }}>

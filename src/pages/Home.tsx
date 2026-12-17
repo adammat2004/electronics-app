@@ -91,12 +91,12 @@ export default function Home() {
       </section>
 
       <section className="row">
-        <Link to="/theory/ohms-law" className="card" style={{ flex: '1 1 320px', textDecoration: 'none', color: 'var(--ink)', display: 'flex', gap: 16 }}>
+        <Link to="/workbench" className="card" style={{ flex: '1 1 320px', textDecoration: 'none', color: 'var(--ink)', display: 'flex', gap: 16 }}>
           <span style={{ flex: '0 0 44px', height: 44, borderRadius: 10, background: 'var(--teal-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookIcon /></span>
           <span className="stack" style={{ gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--teal)' }}>Theory · 8 min</span>
-            <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 19 }}>Ohm's law: why your LED needs a resistor</span>
-            <span className="muted" style={{ fontSize: 15 }}>Play with voltage and resistance and watch the current change.</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--teal)' }}>Workbench</span>
+            <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 19 }}>Build any circuit yourself</span>
+            <span className="muted" style={{ fontSize: 15 }}>Drag parts and wires onto a breadboard, then check your build against any project.</span>
           </span>
         </Link>
         <Link to="/glossary" className="card" style={{ flex: '1 1 320px', textDecoration: 'none', color: 'var(--ink)', display: 'flex', gap: 16 }}>

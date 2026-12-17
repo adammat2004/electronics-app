@@ -94,3 +94,15 @@ export function levelProgress(level: Level, done: Record<string, boolean>) {
   const finished = level.items.filter((i) => done[i.id]).length
   return { finished, total: level.items.length, pct: Math.round((finished / level.items.length) * 100) }
 }
+
+/** Every item on the path, in order, with its level. */
+export const ALL_ITEMS = LEVELS.flatMap((level) => level.items.map((item) => ({ ...item, level })))
+
+/** The item after this one on the path, if there is one. */
+export function nextAfter(id: string) {
+  const i = ALL_ITEMS.findIndex((x) => x.id === id)
+  return i >= 0 ? ALL_ITEMS.slice(i + 1).find((x) => x.href) : undefined
+}
+
+/** Is this item something you build (a project page) rather than a lesson? */
+export const isProject = (item: PathItem) => !!item.href?.startsWith('/projects/')
