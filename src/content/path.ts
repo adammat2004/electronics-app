@@ -79,10 +79,10 @@ export const LEVELS: Level[] = [
     name: 'Advanced projects',
     summary: 'I2C, SPI, displays, interrupts, Wi-Fi and reading datasheets',
     items: [
-      { id: 'i2c-spi', kind: 'theory', title: 'I2C and SPI' },
-      { id: 'datasheets', kind: 'theory', title: 'Reading a datasheet' },
-      { id: 'weather', kind: 'project', title: 'Weather station' },
-      { id: 'pi-dashboard', kind: 'pi', title: 'Home dashboard on the Pi' },
+      { id: 'i2c-spi', kind: 'theory', title: 'I2C and SPI', href: '/theory/i2c-spi', blurb: 'How screens and sensors share two wires, bit by bit. About 12 minutes.' },
+      { id: 'datasheets', kind: 'theory', title: 'Reading a datasheet', href: '/theory/datasheets', blurb: 'Find the five things that matter in any part’s manual. About 10 minutes.' },
+      { id: 'weather', kind: 'project', title: 'Weather station', href: '/projects/weather', blurb: 'A BME280 sensor and an LCD screen sharing two wires: your first I2C build.' },
+      { id: 'pi-dashboard', kind: 'pi', title: 'Home dashboard on the Pi', href: '/projects/pi-dashboard', blurb: 'Serve a live weather page from your Pi that any phone on your Wi-Fi can open.' },
     ],
   },
 ]

@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { Point } from './geometry'
+import { PITCH, type Point } from './geometry'
 
 /** A jumper wire drawn as a soft curve with plug ends. `sag` lifts the middle of the curve. */
 export function Wire({ from, to, color, sag = -40, title }: { from: Point; to: Point; color: string; sag?: number; title?: string }) {
@@ -242,8 +242,9 @@ export function Diode({ anode, cathode }: { anode: Point; cathode: Point }) {
 }
 
 /** A flexible lead from a breadboard hole to a part's body sitting on the desk. */
-function Lead({ from, to, color }: { from: Point; to: Point; color: string }) {
-  const d = `M${from.x} ${from.y} C${from.x} ${from.y + 40}, ${to.x} ${to.y - 50}, ${to.x} ${to.y}`
+function Lead({ from, to, color, fromLeft = false }: { from: Point; to: Point; color: string; fromLeft?: boolean }) {
+  const c2 = fromLeft ? `${to.x - 70} ${to.y}` : `${to.x} ${to.y - 50}`
+  const d = `M${from.x} ${from.y} C${from.x} ${from.y + 40}, ${c2}, ${to.x} ${to.y}`
   return (
     <g>
       <path d={d} fill="none" stroke="#000" strokeOpacity="0.15" strokeWidth="4" transform="translate(1.5 2)" />
@@ -310,6 +311,93 @@ export function DcMotor({ a, b, body, speed = 0 }: { a: Point; b: Point; body: P
           <circle r="5" fill="#B6302F" />
         </g>
       </g>
+    </g>
+  )
+}
+
+/**
+ * GY-BME280 breakout (temperature, humidity, pressure) standing in four holes
+ * side by side: VIN, GND, SCL, SDA. Its purple board is drawn tilted up behind the pins.
+ */
+export function Bme280({ vin, gnd, scl, sda }: { vin: Point; gnd: Point; scl: Point; sda: Point }) {
+  const legs = [vin, gnd, scl, sda]
+  const names = ['VIN', 'GND', 'SCL', 'SDA']
+  const x0 = Math.min(vin.x, sda.x) - 10
+  const x1 = Math.max(vin.x, sda.x) + 10
+  const y = vin.y
+  const top = y - 40
+  return (
+    <g>
+      <title>BME280 sensor board: VIN, GND, SCL and SDA pins</title>
+      <rect x={x0} y={top} width={x1 - x0} height={y - top + 6} rx="3" fill="#000" opacity="0.18" transform="translate(2 3)" />
+      <rect x={x0} y={top} width={x1 - x0} height={y - top + 6} rx="3" fill="#6E3FA8" stroke="#4E2A7C" />
+      <rect x={x0 + 6} y={top + 5} width="12.5" height="12.5" rx="1.2" fill="#C9CCD1" stroke="#8E949B" />
+      <circle cx={x0 + 9.5} cy={top + 8.5} r="1.1" fill="#4A4F57" />
+      <text x={x0 + 22} y={top + 14} fontSize="6" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#EDE3FA">BME280</text>
+      <circle cx={x1 - 7} cy={top + 10} r="3.4" fill="#ECEAE3" stroke="#C9A64A" strokeWidth="1.2" />
+      {legs.map((p, i) => (
+        <g key={names[i]}>
+          <text x={p.x} y={y - 10} fontSize="4.6" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#F3ECFC" textAnchor="middle">{names[i]}</text>
+          <circle cx={p.x} cy={y - 1} r="3.4" fill="#D9B44A" />
+          <rect x={p.x - 1.6} y={y - 2.6} width="3.2" height="3.2" fill="#2B2B2B" />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+/**
+ * 16×2 character LCD with an I2C backpack, lying on the desk at `body`. Its four
+ * leads (GND, VCC, SDA, SCL) plug into the breadboard. `lines` is the text shown.
+ */
+export function Lcd1602({ gnd, vcc, sda, scl, body, lines, backlight = false }: { gnd: Point; vcc: Point; sda: Point; scl: Point; body: Point; lines?: string[]; backlight?: boolean }) {
+  const { x, y } = body
+  const W = 400
+  const H = 180
+  const left = x - W / 2
+  const pinY = (i: number) => y - 26 + i * PITCH
+  const leads: [Point, string, string][] = [[gnd, '#2B2D31', 'GND'], [vcc, '#E5484D', 'VCC'], [sda, '#2F6FD0', 'SDA'], [scl, '#F0B90B', 'SCL']]
+  const cellW = 14.75
+  const cellH = 27.75
+  const pitchX = 17.75
+  const pitchY = 29.75
+  const gx = x - (16 * pitchX) / 2 + 8
+  const gy = y - pitchY
+  const text = lines ?? ['', '']
+  return (
+    <g>
+      <title>16×2 LCD screen with I2C backpack{lines ? `, showing "${text.map((l) => l.trimEnd()).join(' / ')}"` : ''}</title>
+      <rect x={left} y={y - H / 2} width={W} height={H} rx="4" fill="#000" opacity="0.16" transform="translate(3 4)" />
+      <rect x={left} y={y - H / 2} width={W} height={H} rx="4" fill="#1F7A4A" stroke="#155A36" />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => (
+        <circle key={`${sx}${sy}`} cx={x + sx * (W / 2 - 12)} cy={y + sy * (H / 2 - 12)} r="7" fill="#ECEAE3" stroke="#C9A64A" strokeWidth="2" />
+      ))}
+      <rect x={x - 177} y={y - 60} width="362" height="120" rx="3" fill="#15171A" />
+      <rect x={x - 161} y={y - 38} width="330" height="76" rx="2" fill={backlight ? '#3B6BF0' : '#1C2C66'} />
+      {backlight && <rect x={x - 161} y={y - 38} width="330" height="76" rx="2" fill="#9DB8FF" opacity="0.18" />}
+      {[0, 1].map((r) =>
+        Array.from({ length: 16 }, (_, c) => {
+          const ch = (text[r] ?? '')[c] ?? ' '
+          const cx = gx + c * pitchX
+          const cy = gy + r * pitchY
+          return (
+            <g key={`${r}-${c}`}>
+              <rect x={cx} y={cy} width={cellW} height={cellH} fill={backlight ? '#4A78F5' : '#22346F'} opacity="0.75" />
+              {ch !== ' ' && (
+                <text x={cx + cellW / 2} y={cy + cellH - 6} fontSize="24" fontWeight="700" fontFamily="'Courier New', Courier, monospace" fill={backlight ? '#F2F6FF' : '#6F86C8'} textAnchor="middle">{ch}</text>
+              )}
+            </g>
+          )
+        }),
+      )}
+      <rect x={left - 8} y={pinY(0) - 6} width="10" height={PITCH * 3 + 12} rx="1" fill="#1E1E1E" />
+      {leads.map(([from, color, name], i) => (
+        <g key={name}>
+          <text x={left + 6} y={pinY(i) + 3} fontSize="7" fontWeight="700" fontFamily="Inter, Arial, sans-serif" fill="#E4F3EA">{name}</text>
+          <Lead from={from} to={{ x: left - 14, y: pinY(i) }} color={color} fromLeft />
+          <rect x={left - 16} y={pinY(i) - 1.2} width="12" height="2.4" fill="#D9B44A" />
+        </g>
+      ))}
     </g>
   )
 }

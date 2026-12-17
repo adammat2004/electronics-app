@@ -6,6 +6,10 @@ export interface Look {
   pot: number
   light: number
   temp: number
+  /** % relative humidity, for a BME280 */
+  humidity: number
+  /** air pressure in hPa, for a BME280 */
+  pressure: number
 }
 
 /** 5V and GND from the Uno's bottom header to the bottom power rails. */

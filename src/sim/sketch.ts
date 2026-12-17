@@ -4,7 +4,8 @@
 // if / else if / else, while and for, comparisons and && || !, + - * / %,
 // x = …, x += … (and -=, *=, /=), x++ and x--, and the calls pinMode,
 // digitalWrite, digitalRead, analogWrite, analogRead, delay, millis, map,
-// constrain, abs, min, max, random, and Serial.begin / print / println.
+// constrain, abs, min, max, random, tone, Serial.begin / print / println, and
+// three libraries: Servo, LiquidCrystal_I2C (a 16x2 LCD) and Adafruit_BME280.
 // Comments are ignored.
 
 export type PinModeValue = 'OUTPUT' | 'INPUT' | 'INPUT_PULLUP'
@@ -51,6 +52,11 @@ function tokenize(src: string): Tok[] {
       const stop = end === -1 ? src.length : end + 2
       for (let j = i; j < stop; j++) if (src[j] === '\n') line++
       i = stop
+    } else if (c === '0' && /[xX]/.test(src[i + 1] ?? '') && /[0-9a-fA-F]/.test(src[i + 2] ?? '')) {
+      let j = i + 2
+      while (j < src.length && /[0-9a-fA-F]/.test(src[j])) j++
+      toks.push({ kind: 'num', text: String(parseInt(src.slice(i + 2, j), 16)), line })
+      i = j
     } else if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
       let j = i
       while (j < src.length && /[0-9]/.test(src[j])) j++
@@ -111,10 +117,72 @@ export type Stmt =
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
   | { k: 'for'; init: Stmt | null; cond: Expr | null; update: Stmt | null; body: Stmt[]; line: number }
+  | { k: 'nop'; line: number }
+
+/** Library classes the simulator knows. */
+export type ClassName = 'Servo' | 'LiquidCrystal_I2C' | 'Adafruit_BME280'
+interface Method {
+  args: [number, number]
+  /** 'either' methods can be used as a statement or for their value. */
+  returns: 'none' | 'value' | 'either'
+  /** The first value may be text in quotes. */
+  text?: boolean
+  /** Gives a decimal number. */
+  float?: boolean
+}
+const CLASSES: Record<ClassName, { what: string; ctor: [number, number]; example: string; methods: Record<string, Method> }> = {
+  Servo: {
+    what: 'Servos',
+    ctor: [0, 0],
+    example: 'Servo myServo;',
+    methods: {
+      attach: { args: [1, 3], returns: 'none' },
+      write: { args: [1, 1], returns: 'none' },
+      writeMicroseconds: { args: [1, 1], returns: 'none' },
+      detach: { args: [0, 0], returns: 'none' },
+      read: { args: [0, 0], returns: 'value' },
+      attached: { args: [0, 0], returns: 'value' },
+    },
+  },
+  LiquidCrystal_I2C: {
+    what: 'LCD screens',
+    ctor: [3, 3],
+    example: 'LiquidCrystal_I2C lcd(0x27, 16, 2);',
+    methods: {
+      init: { args: [0, 0], returns: 'none' },
+      begin: { args: [0, 2], returns: 'none' },
+      backlight: { args: [0, 0], returns: 'none' },
+      noBacklight: { args: [0, 0], returns: 'none' },
+      clear: { args: [0, 0], returns: 'none' },
+      home: { args: [0, 0], returns: 'none' },
+      setCursor: { args: [2, 2], returns: 'none' },
+      print: { args: [1, 2], returns: 'none', text: true },
+    },
+  },
+  Adafruit_BME280: {
+    what: 'BME280 sensors',
+    ctor: [0, 0],
+    example: 'Adafruit_BME280 bme;',
+    methods: {
+      begin: { args: [0, 1], returns: 'either' },
+      readTemperature: { args: [0, 0], returns: 'value', float: true },
+      readHumidity: { args: [0, 0], returns: 'value', float: true },
+      readPressure: { args: [0, 0], returns: 'value', float: true },
+    },
+  },
+}
+const isClass = (s: string): s is ClassName => Object.hasOwn(CLASSES, s)
+
+export interface ObjectDecl {
+  name: string
+  cls: ClassName
+  args: Expr[]
+  line: number
+}
 
 export interface Program {
-  /** Servo objects declared with "Servo name;". */
-  servos: string[]
+  /** Library objects declared at the top, like "Servo myServo;". */
+  objects: ObjectDecl[]
   globals: Stmt[]
   setup: Stmt[]
   loop: Stmt[]
@@ -123,15 +191,14 @@ export interface Program {
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
 const TYPES = new Set(['int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Servo.attach', 'Servo.write', 'Servo.writeMicroseconds', 'Servo.detach', 'tone', 'noTone'])
-const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'Servo.read', 'Servo.attached'])
-const SERVO_METHODS = ['attach', 'write', 'writeMicroseconds', 'detach', 'read', 'attached']
+const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone'])
+const VALUE_CALLS = new Set(['digitalRead', 'millis', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random'])
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
 /** How many values each call takes: [fewest, most]. */
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
-  'Servo.attach': [1, 3], 'Servo.write': [1, 1], 'Servo.writeMicroseconds': [1, 1], 'Servo.detach': [0, 0], 'Servo.read': [0, 0], 'Servo.attached': [0, 0], tone: [2, 3], noTone: [1, 1],
+  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1],
 }
 const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
 export const CONSTANTS: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
@@ -139,9 +206,18 @@ const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
 const PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
 
+type CallExpr = Extract<Expr, { k: 'call' }>
+const methodOf = (c: CallExpr): Method | undefined => {
+  if (!c.obj) return undefined
+  const [cls, m] = c.name.split('.')
+  return CLASSES[cls as ClassName].methods[m]
+}
+const returnsOf = (c: CallExpr): Method['returns'] => methodOf(c)?.returns ?? (VALUE_CALLS.has(c.name) ? 'value' : 'none')
+const shownName = (c: CallExpr) => (c.obj ? `${c.obj}.${c.name.split('.')[1]}` : c.name)
+
 class Parser {
   i = 0
-  servos = new Set<string>()
+  objects = new Map<string, ClassName>()
   toks: Tok[]
   constructor(toks: Tok[]) {
     this.toks = toks
@@ -168,7 +244,7 @@ class Parser {
   }
 
   program(): Program {
-    const prog: Program = { servos: [], globals: [], setup: [], loop: [] }
+    const prog: Program = { objects: [], globals: [], setup: [], loop: [] }
     let sawSetup = false
     let sawLoop = false
     while (this.peek().kind !== 'eof') {
@@ -192,17 +268,31 @@ class Parser {
         }
       } else if (t.kind === 'id' && TYPES.has(t.text)) {
         prog.globals.push(this.decl())
-      } else if (t.text === 'Servo') {
+      } else if (isClass(t.text)) {
         this.next()
+        const cls = CLASSES[t.text]
         for (;;) {
           const n = this.next()
-          if (n.kind !== 'id') throw new ParseError(n.line, 'Expected a name for the servo, like: Servo myServo;')
-          this.servos.add(n.text)
-          prog.servos.push(n.text)
+          if (n.kind !== 'id') throw new ParseError(n.line, `Expected a name after ${t.text}, like: ${cls.example}`)
+          const args: Expr[] = []
+          if (this.is('(')) {
+            this.next()
+            while (!this.is(')')) {
+              args.push(this.expr())
+              if (this.is(',')) this.next()
+              else break
+            }
+            this.expect(')')
+          }
+          if (args.length < cls.ctor[0] || args.length > cls.ctor[1]) throw new ParseError(n.line, `Set it up like this: ${cls.example}`)
+          this.objects.set(n.text, t.text)
+          prog.objects.push({ name: n.text, cls: t.text, args, line: n.line })
           if (this.is(',')) this.next()
           else break
         }
         this.expect(';')
+      } else if (t.text === ';') {
+        this.next()
       } else {
         throw new ParseError(t.line, `Unexpected "${t.text}" outside setup() and loop().`)
       }
@@ -283,11 +373,15 @@ class Parser {
       this.expect(')', '")" to close the for loop')
       return { k: 'for', init, cond, update, body: this.body(), line: t.line }
     }
-    if (t.text === 'Servo' && t.kind === 'id') throw new ParseError(t.line, 'Declare servos at the top of the sketch, outside setup() and loop(): Servo myServo;')
-    if (t.kind === 'id' && (this.peek(1).text === '(' || ((t.text === 'Serial' || this.servos.has(t.text)) && this.peek(1).text === '.'))) {
+    if (t.text === ';') {
+      this.next()
+      return { k: 'nop', line: t.line }
+    }
+    if (t.kind === 'id' && isClass(t.text)) throw new ParseError(t.line, `Declare it at the top of the sketch, outside setup() and loop(): ${CLASSES[t.text].example}`)
+    if (t.kind === 'id' && this.callAhead()) {
       const call = this.call()
-      const shown = call.obj ? call.name.replace('Servo', call.obj) : call.name
-      if (VALUE_CALLS.has(call.name)) throw new ParseError(t.line, `${shown}() gives back a value. Store it, e.g. int x = ${shown}(...);`)
+      const shown = shownName(call)
+      if (returnsOf(call) === 'value') throw new ParseError(t.line, `${shown}() gives back a value. Store it, e.g. int x = ${shown}(...);`)
       this.expect(';')
       return { k: 'call', call, line: t.line }
     }
@@ -313,18 +407,34 @@ class Parser {
     return stmt
   }
 
+  /** Is the next thing a call, like foo(…), Serial.print(…) or lcd.print(…)? */
+  callAhead() {
+    const t = this.peek()
+    return this.peek(1).text === '(' || ((t.text === 'Serial' || t.text === 'Wire' || this.objects.has(t.text)) && this.peek(1).text === '.')
+  }
+
   call(): Extract<Expr, { k: 'call' }> {
     const name = { ...this.next() }
     let obj: string | undefined
-    if (this.servos.has(name.text)) {
+    let method: Method | undefined
+    const cls = this.objects.get(name.text)
+    if (cls) {
       obj = name.text
       this.expect('.')
       const m = this.next()
-      if (!SERVO_METHODS.includes(m.text)) {
-        const near = SERVO_METHODS.find((k) => k.toLowerCase() === m.text.toLowerCase())
-        throw new ParseError(name.line, near ? `"${obj}.${m.text}" should be "${obj}.${near}". Capital letters matter.` : `Servos understand attach, write, read and detach, not ${m.text}.`)
+      const names = Object.keys(CLASSES[cls].methods)
+      if (!names.includes(m.text)) {
+        const near = names.find((k) => k.toLowerCase() === m.text.toLowerCase())
+        const list = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')
+        throw new ParseError(name.line, near ? `"${obj}.${m.text}" should be "${obj}.${near}". Capital letters matter.` : `${CLASSES[cls].what} understand ${list}, not ${m.text}.`)
       }
-      name.text = `Servo.${m.text}`
+      method = CLASSES[cls].methods[m.text]
+      name.text = `${cls}.${m.text}`
+    } else if (name.text === 'Wire') {
+      this.expect('.')
+      const m = this.next()
+      if (m.text !== 'begin') throw new ParseError(name.line, `The simulator only needs Wire.begin(), not Wire.${m.text}. The LCD and sensor libraries do the rest.`)
+      name.text = 'Wire.begin'
     } else if (name.text === 'Serial') {
       if (!this.is('.')) throw new ParseError(name.line, 'Serial needs a dot and a command, like Serial.println(...).')
       this.next()
@@ -335,7 +445,7 @@ class Parser {
         throw new ParseError(name.line, near ? `"Serial.${m.text}" should be "Serial.${near}". Capital letters matter.` : `The simulator knows Serial.begin, Serial.print and Serial.println, but not Serial.${m.text}.`)
       }
     }
-    if (!KNOWN.has(name.text)) {
+    if (!method && !KNOWN.has(name.text)) {
       const near = [...KNOWN].find((k) => k.toLowerCase() === name.text.toLowerCase())
       throw new ParseError(name.line, near ? `"${name.text}" should be "${near}". Capital letters matter in Arduino code.` : `The simulator doesn't know "${name.text}()" yet. Check spelling and capital letters.`)
     }
@@ -347,13 +457,16 @@ class Parser {
       else break
     }
     this.expect(')', '")"')
-    const [lo, hi] = ARGS[name.text]
+    const [lo, hi] = method ? method.args : ARGS[name.text]
+    const shown = obj ? `${obj}.${name.text.split('.')[1]}` : name.text
     if (args.length < lo || args.length > hi) {
-      const want = lo === hi ? `${lo}` : `${lo} or ${hi}`
-      throw new ParseError(name.line, `${name.text}() needs ${want} value${want === '1' ? '' : 's'} in its brackets.`)
+      const want = lo === hi ? `${lo}` : hi - lo === 1 ? `${lo} or ${hi}` : `${lo} to ${hi}`
+      throw new ParseError(name.line, lo === 0 && hi === 0 ? `${shown}() takes nothing in its brackets.` : `${shown}() needs ${want} value${want === '1' ? '' : 's'} in its brackets.`)
     }
     if (obj) {
-      if (args.some((a) => a.k === 'str')) throw new ParseError(name.line, 'Servos take numbers, not text.')
+      args.forEach((a, i) => {
+        if (a.k === 'str' && !(method!.text && i === 0)) throw new ParseError(name.line, `${shown}() takes numbers, not text.`)
+      })
       return { k: 'call', name: name.text, args, line: name.line, obj }
     }
     const textOk = name.text === 'Serial.print' || name.text === 'Serial.println'
@@ -402,9 +515,9 @@ class Parser {
       return { k: 'str', v: t.text, line: t.line }
     }
     if (t.kind === 'id') {
-      if (this.peek(1).text === '(' || ((t.text === 'Serial' || this.servos.has(t.text)) && this.peek(1).text === '.')) {
+      if (this.callAhead()) {
         const c = this.call()
-        if (STATEMENT_CALLS.has(c.name)) throw new ParseError(t.line, `${c.obj ? c.name.replace('Servo', c.obj) : c.name}() doesn't give back a value.`)
+        if (returnsOf(c) === 'none') throw new ParseError(t.line, `${shownName(c)}() doesn't give back a value.`)
         return c
       }
       if (NOT_YET[t.text]) throw new ParseError(t.line, `The simulator doesn't support ${NOT_YET[t.text]} yet.`)
@@ -452,12 +565,15 @@ function checkNames(prog: Program) {
       }
     }
   }
+  prog.objects.forEach((o) => o.args.forEach((a) => visitE(a, globals)))
   visit(prog.globals, globals)
   visit(prog.setup, new Set(globals))
   visit(prog.loop, new Set(globals))
 }
 
-/** Handle #include (ignored: the simulator has Servo built in) and simple #define constants. Keeps line numbers. */
+const LIBRARIES = ['Arduino.h', 'Servo.h', 'Wire.h', 'SPI.h', 'LiquidCrystal_I2C.h', 'Adafruit_Sensor.h', 'Adafruit_BME280.h']
+
+/** Handle #include (ignored: the simulator has its libraries built in) and simple #define constants. Keeps line numbers. */
 function preprocess(source: string) {
   return source
     .split('\n')
@@ -466,7 +582,7 @@ function preprocess(source: string) {
       if (!t.startsWith('#')) return line
       const inc = /^#include\s*[<"]([^>"]+)[>"]/.exec(t)
       if (inc) {
-        if (!['Servo.h', 'Arduino.h'].includes(inc[1])) throw new ParseError(i + 1, `The simulator doesn't have the ${inc[1]} library. It has Servo.h built in.`)
+        if (!LIBRARIES.includes(inc[1])) throw new ParseError(i + 1, `The simulator doesn't have the ${inc[1]} library. It has Servo.h, Wire.h, LiquidCrystal_I2C.h and Adafruit_BME280.h built in.`)
         return ''
       }
       const def = /^#define\s+([A-Za-z_]\w*)\s+(.+?)\s*(\/\/.*)?$/.exec(t)
@@ -519,7 +635,33 @@ export interface RunnerCallbacks {
   readAnalog?: (pin: number) => number | null
   /** Text sent with Serial.print / println. */
   onSerial?: (text: string) => void
+  /** Is a device answering at this I2C address? Without this callback, every device is there. */
+  i2c?: (address: number) => boolean
+  /** What a BME280 sensor measures. */
+  readEnv?: () => EnvReading
+  /** The text on an LCD screen changed. */
+  onLcd?: (name: string, lcd: LcdView) => void
 }
+
+export interface EnvReading {
+  /** °C */
+  temperature: number
+  /** % relative humidity */
+  humidity: number
+  /** pascals */
+  pressure: number
+}
+
+export interface LcdView {
+  /** One string per row, padded to the screen width. */
+  lines: string[]
+  backlight: boolean
+  /** False when nothing answers at the LCD's address (the screen stays blank). */
+  connected: boolean
+}
+
+export const DEFAULT_ENV: EnvReading = { temperature: 21.4, humidity: 48.2, pressure: 101_325 }
+const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, '0')}`
 
 type Yield = { delay: number } | { line: number }
 
@@ -537,7 +679,15 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   const vars = new Map<string, number>()
   const floats = new Set<string>()
   let serialBegun = false
-  const servos = new Map(program.servos.map((n) => [n, { pin: null as number | null, angle: 90 }]))
+  const servos = new Map(program.objects.filter((o) => o.cls === 'Servo').map((o) => [o.name, { pin: null as number | null, angle: 90 }]))
+  interface Lcd { addr: number; cols: number; rows: number; ready: boolean; backlight: boolean; cx: number; cy: number; chars: string[][] }
+  const lcds = new Map<string, Lcd>()
+  const bmes = new Map<string, { addr: number | null }>()
+  const present = (addr: number) => cb.i2c?.(addr) ?? true
+  const showLcd = (name: string) => {
+    const d = lcds.get(name)!
+    cb.onLcd?.(name, { lines: d.chars.map((r) => r.join('')), backlight: d.backlight, connected: present(d.addr) })
+  }
   const servoSet = (name: string, angle: number) => {
     const sv = servos.get(name)!
     sv.angle = Math.max(0, Math.min(180, Math.round(angle)))
@@ -569,7 +719,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       case 'var': return floats.has(e.name)
       case 'un': return e.op === '-' && isF(e.e)
       case 'bin': return ['+', '-', '*', '/'].includes(e.op) && (isF(e.a) || isF(e.b))
-      case 'call': return (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
+      case 'call': return !!methodOf(e)?.float || (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
       default: return false
     }
   }
@@ -586,6 +736,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   const fmt = (e: Expr, digits?: number) => {
     if (e.k === 'str') return e.v
     const v = evalE(e)
+    if (Number.isNaN(v)) return 'nan'
     if (isF(e)) return v.toFixed(digits ?? 2)
     return String(Math.trunc(v))
   }
@@ -613,11 +764,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       case 'un':
         return e.op === '!' ? (evalE(e.e) ? 0 : 1) : -evalE(e.e)
       case 'call': {
+        if (e.obj) return objCall(e)
         const a = e.args.map(evalE)
         switch (e.name) {
           case 'millis': return Date.now() - start
-          case 'Servo.read': return servos.get(e.obj!)!.angle
-          case 'Servo.attached': return servos.get(e.obj!)!.pin !== null ? 1 : 0
           case 'analogRead': return analogIn(a[0], e.line)
           case 'map':
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
@@ -663,6 +813,98 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     return 0
   }
 
+  /** A call on a library object, like myServo.write(90) or lcd.print("Hi"). */
+  const objCall = (c: CallExpr): number => {
+    const obj = c.obj!
+    const [cls, m] = c.name.split('.')
+    const args = c.args
+    if (cls === 'Servo') {
+      const sv = servos.get(obj)!
+      if (m === 'read') return sv.angle
+      if (m === 'attached') return sv.pin !== null ? 1 : 0
+      if (m === 'attach') {
+        const pin = evalE(args[0])
+        checkPin(pin, c.line)
+        sv.pin = pin
+        pins[pin] = { ...pins[pin], mode: 'OUTPUT', high: false, servo: sv.angle }
+        cb.onPins({ ...pins })
+      } else if (m === 'detach') {
+        if (sv.pin !== null) {
+          pins[sv.pin] = { ...pins[sv.pin], servo: undefined }
+          cb.onPins({ ...pins })
+        }
+        sv.pin = null
+      } else if (m === 'write') {
+        const v = evalE(args[0])
+        // Like the real library, big numbers are treated as microseconds.
+        if (v >= 544) servoSet(obj, ((Math.min(2400, v) - 544) / (2400 - 544)) * 180)
+        else {
+          if (v < 0 || v > 180) warn(`svr${obj}`, `Servo angles go from 0 to 180, so ${obj}.write(${v}) is clamped.`)
+          servoSet(obj, v)
+        }
+      } else if (m === 'writeMicroseconds') {
+        const us = Math.max(544, Math.min(2400, evalE(args[0])))
+        servoSet(obj, ((us - 544) / (2400 - 544)) * 180)
+      }
+      return 0
+    }
+    if (cls === 'LiquidCrystal_I2C') {
+      const d = lcds.get(obj)!
+      if (m === 'init' || m === 'begin') {
+        d.ready = true
+        d.chars = d.chars.map((r) => r.map(() => ' '))
+        d.cx = 0
+        d.cy = 0
+        if (!present(d.addr)) warn(`lcd${obj}`, `Nothing answered at I2C address ${hex(d.addr)}, so the screen stays blank. Check SDA goes to A4 (or SDA), SCL to A5 (or SCL), and that VCC and GND are connected.`)
+      } else if (!d.ready) {
+        warn(`lcdinit${obj}`, `Call ${obj}.init(); in setup() before using the screen. Until then it ignores everything.`)
+        return 0
+      } else if (m === 'backlight' || m === 'noBacklight') d.backlight = m === 'backlight'
+      else if (m === 'clear') {
+        d.chars = d.chars.map((r) => r.map(() => ' '))
+        d.cx = 0
+        d.cy = 0
+      } else if (m === 'home') {
+        d.cx = 0
+        d.cy = 0
+      } else if (m === 'setCursor') {
+        const col = Math.trunc(evalE(args[0]))
+        const row = Math.trunc(evalE(args[1]))
+        if (row < 0 || row >= d.rows || col < 0 || col >= d.cols) warn(`lcdcur${obj}`, `${obj}.setCursor(${col}, ${row}) is off the screen. Columns go 0 to ${d.cols - 1} and rows 0 to ${d.rows - 1}. Column first, then row.`)
+        d.cx = col
+        d.cy = Math.max(0, Math.min(d.rows - 1, row))
+      } else if (m === 'print') {
+        const digits = args[1] ? evalE(args[1]) : undefined
+        const text = fmt(args[0], digits)
+        if (text.includes('°')) warn(`lcddeg${obj}`, 'The LCD has no ° character, so it shows a strange symbol. Print (char)223 on real hardware, or just write C.')
+        for (const ch of text) {
+          if (d.cx >= 0 && d.cx < d.cols) d.chars[d.cy][d.cx] = ch === '°' ? 'ß' : ch
+          d.cx++
+        }
+        if (d.cx > d.cols) warn(`lcdlong${obj}`, `Some text ran off the right edge of the ${d.cols}-character screen and can't be seen.`)
+      }
+      showLcd(obj)
+      return 0
+    }
+    // Adafruit_BME280
+    const b = bmes.get(obj)!
+    if (m === 'begin') {
+      const addr = args[0] ? evalE(args[0]) : 0x77
+      if (present(addr)) {
+        b.addr = addr
+        return 1
+      }
+      warn(`bme${obj}`, addr === 0x77 && present(0x76) ? `No BME280 at ${hex(addr)}, the library's default address. This board uses 0x76: try ${obj}.begin(0x76).` : `No BME280 answered at ${hex(addr)}. Check the wiring: SDA to A4, SCL to A5, VIN to 5V, GND to GND.`)
+      return 0
+    }
+    if (b.addr === null) {
+      warn(`bmeready${obj}`, `${obj} hasn't been found yet, so its readings are "nan" (not a number). Call ${obj}.begin(0x76) in setup() and check it worked.`)
+      return NaN
+    }
+    const env = cb.readEnv?.() ?? DEFAULT_ENV
+    return m === 'readTemperature' ? env.temperature : m === 'readHumidity' ? env.humidity : env.pressure
+  }
+
   function* exec(list: Stmt[]): Generator<Yield> {
     for (const s of list) {
       yield { line: s.line }
@@ -693,35 +935,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           if (s.update) yield* exec([s.update])
           yield { line: s.line }
         }
-      } else {
+      } else if (s.k === 'call') {
         const { name, args } = s.call
-        if (name.startsWith('Servo.')) {
-          const obj = s.call.obj!
-          const sv = servos.get(obj)!
-          if (name === 'Servo.attach') {
-            const pin = evalE(args[0])
-            checkPin(pin, s.line)
-            sv.pin = pin
-            pins[pin] = { ...pins[pin], mode: 'OUTPUT', high: false, servo: sv.angle }
-            cb.onPins({ ...pins })
-          } else if (name === 'Servo.detach') {
-            if (sv.pin !== null) {
-              pins[sv.pin] = { ...pins[sv.pin], servo: undefined }
-              cb.onPins({ ...pins })
-            }
-            sv.pin = null
-          } else if (name === 'Servo.write') {
-            const v = evalE(args[0])
-            // Like the real library, big numbers are treated as microseconds.
-            if (v >= 544) servoSet(obj, ((Math.min(2400, v) - 544) / (2400 - 544)) * 180)
-            else {
-              if (v < 0 || v > 180) warn(`svr${obj}`, `Servo angles go from 0 to 180, so ${obj}.write(${v}) is clamped.`)
-              servoSet(obj, v)
-            }
-          } else if (name === 'Servo.writeMicroseconds') {
-            const us = Math.max(544, Math.min(2400, evalE(args[0])))
-            servoSet(obj, ((us - 544) / (2400 - 544)) * 180)
-          }
+        if (s.call.obj) {
+          objCall(s.call)
         } else if (name === 'tone') {
           const pin = evalE(args[0])
           checkPin(pin, s.line)
@@ -790,6 +1007,13 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
 
   // Drive the generator in real time. A loop() pass with no delay is paced
   // at ~10 ms so the page stays responsive (a real Uno runs it far faster).
+  for (const o of program.objects) {
+    if (o.cls === 'LiquidCrystal_I2C') {
+      const [addr, cols, rows] = o.args.map((a) => Math.trunc(evalE(a)))
+      lcds.set(o.name, { addr, cols, rows, ready: false, backlight: false, cx: 0, cy: 0, chars: Array.from({ length: rows }, () => Array(cols).fill(' ')) })
+      showLcd(o.name)
+    } else if (o.cls === 'Adafruit_BME280') bmes.set(o.name, { addr: null })
+  }
   let gen: Generator<Yield> = exec(program.globals)
   let phase: 'globals' | 'setup' | 'loop' = 'globals'
   let passDelay = 0

@@ -2,7 +2,7 @@
 // the result matches a project's circuit. Pure logic: no drawing here.
 import { BB_COLS, BB_ROWS, PITCH, RAIL_HOLES, bbHole, bbRail, type BbRow, type Point, type RailId } from '../components/hardware/geometry'
 
-export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn' | 'pot' | 'ldr' | 'tmp36' | 'diode' | 'motor' | 'servo'
+export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn' | 'pot' | 'ldr' | 'tmp36' | 'diode' | 'motor' | 'servo' | 'bme280' | 'lcd'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 
 export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC21A', green: '#2BD46A', blue: '#2F7BFF' }
@@ -21,6 +21,8 @@ export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC
  *  - diode: [anode, cathode (striped end)]
  *  - motor: [lead, lead]
  *  - servo: [GND (brown), +5V (red), signal (orange)]
+ *  - bme280: [VIN, GND, SCL, SDA]
+ *  - lcd: [GND, VCC, SDA, SCL] (its leads; the screen sits on the desk)
  */
 export interface Placed {
   id: string
@@ -61,9 +63,12 @@ export function boardPos(id: string): Point | null {
   return p.type === 'hole' ? bbHole(p.row, p.col) : bbRail(p.rail, p.n)
 }
 
-/** Every Uno GND pin is the same connection. */
+/** Every Uno GND pin is the same connection, and SDA/SCL are wired to A4/A5 on the board. */
 function unoNet(pin: string) {
-  return pin === 'GND_TOP' || pin === 'GND2' ? 'GND' : pin
+  if (pin === 'GND_TOP' || pin === 'GND2') return 'GND'
+  if (pin === 'SDA') return 'A4'
+  if (pin === 'SCL') return 'A5'
+  return pin
 }
 
 /** The metal strip a point belongs to: five holes of a column, a whole rail, or an Arduino pin. */
@@ -77,10 +82,10 @@ export function stripOf(id: string): string {
 
 // ---------- placing ----------
 
-export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1, pot: 1, ldr: 2, tmp36: 1, diode: 2, motor: 2, servo: 1 }
+export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1, pot: 1, ldr: 2, tmp36: 1, diode: 2, motor: 2, servo: 1, bme280: 1, lcd: 1 }
 
-/** Parts that sit in three holes side by side. */
-const THREE_IN_A_ROW = new Set<PartKind>(['npn', 'pot', 'tmp36', 'servo'])
+/** Parts that sit in a few holes side by side in one row, and how many. */
+export const IN_A_ROW: Partial<Record<PartKind, number>> = { npn: 3, pot: 3, tmp36: 3, servo: 3, bme280: 4, lcd: 4 }
 
 /** Holes a one-click part fills when its first leg goes in `id`; null if it doesn't fit. */
 export function expandLegs(kind: PartKind, id: string): string[] | null {
@@ -90,9 +95,10 @@ export function expandLegs(kind: PartKind, id: string): string[] | null {
     if (!p || p.type !== 'hole' || p.col + 2 > BB_COLS) return null
     return [`e${p.col}`, `f${p.col}`, `e${p.col + 2}`, `f${p.col + 2}`]
   }
-  if (THREE_IN_A_ROW.has(kind)) {
-    if (!p || p.type !== 'hole' || p.col + 2 > BB_COLS) return null
-    return [0, 1, 2].map((i) => `${p.row}${p.col + i}`)
+  const n = IN_A_ROW[kind]
+  if (n) {
+    if (!p || p.type !== 'hole' || p.col + n - 1 > BB_COLS) return null
+    return Array.from({ length: n }, (_, i) => `${p.row}${p.col + i}`)
   }
   return [id]
 }
@@ -109,7 +115,7 @@ export function placementProblem(kind: PartKind, sofar: string[], id: string, pa
   const taken = new Set(parts.flatMap((x) => x.legs))
   const legs = sofar.length === 0 ? expandLegs(kind, id) : [id]
   if (!legs) {
-    return kind === 'button' ? 'A button has to straddle the middle gap, two columns wide. Pick a column further left.' : 'This part needs three holes side by side in one row of the breadboard. Pick a hole further left.'
+    return kind === 'button' ? 'A button has to straddle the middle gap, two columns wide. Pick a column further left.' : `This part needs ${IN_A_ROW[kind] === 4 ? 'four' : 'three'} holes side by side in one row of the breadboard. Pick a hole further left.`
   }
   const p = parsePoint(id)
   if (!p) return 'That isn’t a hole.'
@@ -174,6 +180,8 @@ const TERMINALS: Record<Exclude<PartKind, 'wire'>, string[]> = {
   diode: ['anode', 'cathode'],
   motor: ['a', 'b'],
   servo: ['gnd', 'vcc', 'sig'],
+  bme280: ['vin', 'gnd', 'scl', 'sda'],
+  lcd: ['gnd', 'vcc', 'sda', 'scl'],
 }
 
 /** The leg (point id) behind a terminal of a placed part. */
@@ -207,6 +215,8 @@ export interface Challenge {
   motorPin?: number
   /** Pin the servo's signal wire is on. */
   servoPin?: number
+  /** I2C devices answer the simulator once the circuit is right. */
+  i2c?: boolean
 }
 
 type Element = [string, string] // a two-terminal part: [in, out]
@@ -250,9 +260,10 @@ export interface CheckResult {
   mapping: Record<string, string>
 }
 
-const PIN_NAMES: Record<string, string> = { GND: 'GND', '5V': '5V', '3.3V': '3.3V', VIN: 'VIN', AREF: 'AREF', RESET: 'RESET', IOREF: 'IOREF', SDA: 'SDA', SCL: 'SCL' }
+const PIN_NAMES: Record<string, string> = { GND: 'GND', '5V': '5V', '3.3V': '3.3V', VIN: 'VIN', AREF: 'AREF', RESET: 'RESET', IOREF: 'IOREF', A4: 'A4 (SDA)', A5: 'A5 (SCL)' }
 
 export function pinLabel(pin: string) {
+  if (pin === 'SDA' || pin === 'SCL') return `${pin} (same as ${unoNet(pin)})`
   const p = unoNet(pin)
   if (PIN_NAMES[p]) return PIN_NAMES[p]
   if (/^D\d+$/.test(p)) return `pin ${p.slice(1)}`
@@ -275,6 +286,7 @@ function label(t: string, parts: Record<string, ExpectedPart>) {
   if (part?.kind === 'motor') return `one lead of ${l}`
   if (part?.kind === 'diode') return `${l}’s ${term === 'anode' ? 'plain end (anode)' : 'striped end (cathode)'}`
   if (part?.kind === 'servo') return `${l}’s ${term === 'gnd' ? 'brown wire (GND)' : term === 'vcc' ? 'red wire (+5V)' : 'orange wire (signal)'}`
+  if (part?.kind === 'bme280' || part?.kind === 'lcd') return `${l}’s ${term.toUpperCase()} pin`
   if (part?.kind === 'npn') return `${l}’s ${term === 'e' ? 'emitter (E, left leg)' : term === 'b' ? 'base (B, middle leg)' : 'collector (C, right leg)'}`
   switch (term) {
     case 'a': return `one end of ${l}`
@@ -300,6 +312,8 @@ const KIND_NAMES: Record<Exclude<PartKind, 'wire'>, [string, string]> = {
   diode: ['diode', 'diodes'],
   motor: ['motor', 'motors'],
   servo: ['servo', 'servos'],
+  bme280: ['BME280 sensor', 'BME280 sensors'],
+  lcd: ['LCD screen', 'LCD screens'],
 }
 
 interface Candidate {
@@ -473,7 +487,7 @@ export function shapeProblem(part: Placed, legs: (string | null)[], others: Plac
   if (ls.some((l) => taken.has(l))) return 'Something is already plugged in there.'
   if (part.kind !== 'wire' && ls.some((l) => l.startsWith('uno:'))) return 'Only wires plug into the Arduino’s headers.'
   if (part.kind === 'button' && !sameLegs(expandLegs('button', ls[0]), ls)) return 'A button has to straddle the middle gap.'
-  if (THREE_IN_A_ROW.has(part.kind) && !sameLegs(expandLegs(part.kind, ls[0]), ls) && !sameLegs(expandLegs(part.kind, ls[2]), [...ls].reverse())) return 'This part needs three holes side by side in one row.'
+  if (IN_A_ROW[part.kind] && !sameLegs(expandLegs(part.kind, ls[0]), ls) && !sameLegs(expandLegs(part.kind, ls[ls.length - 1]), [...ls].reverse())) return 'This part needs its holes side by side in one row.'
   if ((part.kind === 'led' || part.kind === 'ldr') && pitchDistance(ls[0], ls[1]) > 3.01) return 'Those legs would be too far apart.'
   if ((part.kind === 'resistor' || part.kind === 'diode') && pitchDistance(ls[0], ls[1]) > 8.01) return 'Those legs would be too far apart.'
   return null

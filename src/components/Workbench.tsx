@@ -2,19 +2,21 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArduinoUno from './hardware/ArduinoUno'
 import Breadboard, { type HoleId } from './hardware/Breadboard'
-import { DcMotor, Diode, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
-import { BB, DESK_H, DESK_Y, UNO } from './hardware/Scene'
+import { Bme280, DcMotor, Diode, Lcd1602, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
+import { BB, DESK_H, DESK_Y, LCD_DESK_H, LCD_Y, UNO } from './hardware/Scene'
+import type { LcdView } from '../sim/sketch'
 import {
   BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
   UNO_TOP_LEFT, UNO_TOP_LEFT_X, UNO_TOP_RIGHT, UNO_TOP_RIGHT_X, UNO_TOP_Y, add, type Point, type RailId,
 } from './hardware/geometry'
 import {
-  LED_HEX, LEGS_TO_CLICK, boardPos, checkBuild, expandLegs, netsOf, ohmsLabel, pinLabel, placementProblem, shapeProblem,
+  IN_A_ROW, LED_HEX, LEGS_TO_CLICK, boardPos, checkBuild, expandLegs, netsOf, ohmsLabel, pinLabel, placementProblem, shapeProblem,
   type Challenge, type CheckResult, type LedColor, type PartKind, type Placed,
 } from '../sim/build'
 
 const W = BB.x + BB_W + 16
 const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16 + DESK_H
+const H_LCD = H - DESK_H + LCD_DESK_H
 
 // ---------- Arduino header pins you can plug a wire into ----------
 
@@ -81,7 +83,6 @@ function deskSpot(x: number, halfWidth: number): Point {
   return { x: Math.max(halfWidth + 10, Math.min(W - halfWidth - 10, x)), y: DESK_Y }
 }
 
-const THREE_LEGS = new Set<PartKind>(['npn', 'pot', 'tmp36', 'servo'])
 
 /** Legs for a part dropped from the palette with its first leg in `at`. */
 function dropLegs(kind: PartKind, at: string): string[] | null {
@@ -110,7 +111,7 @@ function movedLegs(part: Placed, grab: number, to: Point): (string | null)[] {
  * other way, then half a turn). Three-legged parts turn round to face the other way.
  */
 function turnOptions(part: Placed): (string | null)[][] | null {
-  if (THREE_LEGS.has(part.kind)) return [[...part.legs].reverse()]
+  if (IN_A_ROW[part.kind]) return [[...part.legs].reverse()]
   if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr' || part.kind === 'diode') {
     const a = pos(part.legs[0])
     const b = pos(part.legs[1])
@@ -147,6 +148,8 @@ type Tool =
   | { kind: 'diode'; name: string }
   | { kind: 'motor'; name: string }
   | { kind: 'servo'; name: string }
+  | { kind: 'bme280'; name: string }
+  | { kind: 'lcd'; name: string }
 
 const WIRES: Tool[] = [
   { kind: 'wire', wireColor: '#E5484D', name: 'Red wire' },
@@ -162,12 +165,14 @@ const INPUTS: Tool[] = [
   { kind: 'pot', name: 'Potentiometer' },
   { kind: 'ldr', name: 'Light sensor' },
   { kind: 'tmp36', name: 'TMP36 temp sensor' },
+  { kind: 'bme280', name: 'BME280 weather sensor' },
 ]
 const OTHER: Tool[] = [
   { kind: 'npn', name: 'NPN transistor' },
   { kind: 'diode', name: 'Diode' },
   { kind: 'motor', name: 'DC motor' },
   { kind: 'servo', name: 'Servo' },
+  { kind: 'lcd', name: 'LCD screen (I2C)' },
 ]
 
 const PROMPTS: Record<PartKind, string[]> = {
@@ -182,6 +187,8 @@ const PROMPTS: Record<PartKind, string[]> = {
   diode: ['Click a hole for the diode’s plain end (anode).', 'Click a hole for its striped end (cathode).'],
   motor: ['Click a hole for one of the motor’s leads. The motor itself sits on the desk below.', 'Click a hole for its other lead.'],
   servo: ['Click a hole for the servo’s brown wire (GND). Red (+5V) and orange (signal) fill the next two holes.'],
+  bme280: ['Click a hole for the BME280’s VIN pin. GND, SCL and SDA fill the next three holes.'],
+  lcd: ['Click a hole for the LCD’s GND lead. VCC, SDA and SCL fill the next three holes. The screen sits on the desk below.'],
 }
 
 function ToolIcon({ tool }: { tool: Tool }) {
@@ -257,6 +264,23 @@ function ToolIcon({ tool }: { tool: Tool }) {
           <path d="M10 12 L11 2 L12 12 Z" fill="#F4F4F2" />
         </>,
       )
+    case 'bme280':
+      return box(
+        <>
+          {[10, 15, 20, 25].map((x) => <line key={x} x1={x} y1="16" x2={x} y2="22" stroke="#C9A64A" strokeWidth="2" />)}
+          <rect x="6" y="2" width="23" height="15" rx="2" fill="#6E3FA8" />
+          <rect x="14" y="5" width="6" height="6" fill="#C9CCD1" />
+        </>,
+      )
+    case 'lcd':
+      return box(
+        <>
+          <rect x="1" y="2" width="32" height="18" rx="2" fill="#1F7A4A" />
+          <rect x="4" y="6" width="26" height="10" fill="#3B6BF0" />
+          <rect x="6" y="8" width="12" height="2" fill="#F2F6FF" />
+          <rect x="6" y="12" width="8" height="2" fill="#F2F6FF" />
+        </>,
+      )
     case 'ldr':
       return box(
         <>
@@ -298,6 +322,8 @@ interface Props {
   doneNote?: string
   /** Angle of a servo on each Arduino pin, from the simulator. */
   servoAngles?: (pin: number) => number | undefined
+  /** What the simulator puts on an LCD screen. Shown once the circuit is right. */
+  lcd?: LcdView | null
   /** How placed inputs look: potentiometer knob (0–1) and light on the light sensor (0–1). */
   look?: { pot?: number; light?: number }
   /** Called with the latest check whenever the build changes. */
@@ -305,7 +331,7 @@ interface Props {
 }
 
 /** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
-export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look, servoAngles }: Props) {
+export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look, servoAngles, lcd }: Props) {
   const [parts, setParts] = useState<Placed[]>(() => load(storageKey))
   const [tool, setTool] = useState<Tool | null>(null)
   const [pending, setPending] = useState<string[]>([])
@@ -628,11 +654,18 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
         return <Diode anode={p[0]} cathode={p[1]} />
       case 'motor':
         return <DcMotor a={p[0]} b={p[1]} body={deskSpot((p[0].x + p[1].x) / 2, 70)} speed={x.id === 'ghost' ? 0 : motorSpeed(x)} />
+      case 'bme280':
+        return <Bme280 vin={p[0]} gnd={p[1]} scl={p[2]} sda={p[3]} />
+      case 'lcd': {
+        const live = x.id !== 'ghost' && result?.ok && lcd?.connected
+        return <Lcd1602 gnd={p[0]} vcc={p[1]} sda={p[2]} scl={p[3]} body={{ x: Math.max(230, Math.min(W - 215, (p[0].x + p[3].x) / 2)), y: LCD_Y }} lines={live ? lcd.lines : undefined} backlight={!!(live && lcd.backlight)} />
+      }
       case 'servo':
         return <Servo gnd={p[0]} vcc={p[1]} sig={p[2]} body={deskSpot(p[1].x, 95)} angle={x.id === 'ghost' ? 90 : servoAngle(x)} />
     }
   }
 
+  const hasLcd = parts.some((x) => x.kind === 'lcd') || (drag?.kind === 'palette' && drag.tool.kind === 'lcd')
   const ordered = [...parts.filter((x) => x.kind !== 'wire'), ...parts.filter((x) => x.kind === 'wire')]
   const prompt = tool ? PROMPTS[tool.kind][pending.length] : null
   const selectedPart = parts.find((x) => x.id === selected)
@@ -650,6 +683,8 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
       case 'tmp36': return `TMP36: +V in ${where[0]}, Vout in ${where[1]}, GND in ${where[2]}`
       case 'diode': return `Diode: plain end in ${where[0]}, striped end in ${where[1]}`
       case 'motor': return `DC motor with leads in ${where[0]} and ${where[1]}`
+      case 'bme280': return `BME280 sensor: VIN in ${where[0]}, GND in ${where[1]}, SCL in ${where[2]}, SDA in ${where[3]}`
+      case 'lcd': return `LCD screen leads: GND in ${where[0]}, VCC in ${where[1]}, SDA in ${where[2]}, SCL in ${where[3]}`
       case 'servo': return `Servo: brown (GND) in ${where[0]}, red (+5V) in ${where[1]}, orange (signal) in ${where[2]}`
     }
   }
@@ -700,14 +735,14 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
 
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${W} ${H}`}
+          viewBox={`0 0 ${W} ${hasLcd ? H_LCD : H}`}
           role="group"
           aria-label="Workbench: an Arduino Uno and a breadboard you can plug parts into"
           onPointerMove={onPointerMove}
           onPointerLeave={() => setCursor(null)}
           style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10, display: 'block', touchAction: 'manipulation' }}
         >
-          <rect width={W} height={H} fill="#ECEAE3" onClick={() => { setSelected(null); setProbe(null) }} />
+          <rect width={W} height={hasLcd ? H_LCD : H} fill="#ECEAE3" onClick={() => { setSelected(null); setProbe(null) }} />
           <ArduinoUno x={UNO.x} y={UNO.y} ledL={(brightness?.(13) ?? 0) > 0.02} />
           <Breadboard x={BB.x} y={BB.y} highlight={highlight} highlightColor={probed ? '#0FA3A3' : '#F5A524'} onHole={(h: HoleId) => onPoint(h)} holeLabel={holeLabel} />
           {UNO_PINS.map((pin) => {
@@ -748,7 +783,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
               <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => remove(selectedPart.id)}>Remove</button>
               {selectedPart.kind !== 'wire' && selectedPart.kind !== 'button' && (
                 <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => turn(selectedPart.id)} title="Shortcut: R">
-                  {THREE_LEGS.has(selectedPart.kind) ? 'Turn round' : 'Turn'}
+                  {IN_A_ROW[selectedPart.kind] ? 'Turn round' : 'Turn'}
                 </button>
               )}
             </>

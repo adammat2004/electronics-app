@@ -138,4 +138,19 @@ export const FAN_BUILD: Challenge = {
   motorPin: 9,
 }
 
-export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD, SERVO_BUILD, FAN_BUILD]
+export const WEATHER_BUILD: Challenge = {
+  id: 'build-weather',
+  title: 'Weather station',
+  brief: 'An LCD screen and a BME280 sharing the I2C bus. LCD: GND to GND, VCC to 5V, SDA to A4, SCL to A5. BME280: VIN to 5V (or 3.3V), GND to GND, SDA to A4, SCL to A5.',
+  parts: {
+    L1: { kind: 'lcd', label: 'the LCD' },
+    B1: { kind: 'bme280', label: 'the BME280' },
+  },
+  alternatives: [
+    [['L1.sda', 'B1.sda', 'uno:A4'], ['L1.scl', 'B1.scl', 'uno:A5'], ['L1.vcc', 'B1.vin', 'uno:5V'], ['L1.gnd', 'B1.gnd', 'uno:GND']],
+    [['L1.sda', 'B1.sda', 'uno:A4'], ['L1.scl', 'B1.scl', 'uno:A5'], ['L1.vcc', 'uno:5V'], ['B1.vin', 'uno:3.3V'], ['L1.gnd', 'B1.gnd', 'uno:GND']],
+  ],
+  i2c: true,
+}
+
+export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD, SERVO_BUILD, FAN_BUILD, WEATHER_BUILD]

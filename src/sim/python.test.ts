@@ -13,7 +13,7 @@ const errorOf = (src: string) => {
   return r.error
 }
 
-function run(src: string, opts: { input?: (p: number) => 0 | 1 | null; serial?: string[] } = {}) {
+function run(src: string, opts: { input?: (p: number) => 0 | 1 | null; serial?: string[]; i2c?: (a: number) => boolean } = {}) {
   let pins: Record<number, PinState> = {}
   let out = ''
   const warnings: string[] = []
@@ -27,8 +27,10 @@ function run(src: string, opts: { input?: (p: number) => 0 | 1 | null; serial?: 
     onDone: () => (done = true),
     readInput: opts.input,
     readSerialLine: () => opts.serial?.shift() ?? null,
+    i2c: opts.i2c,
+    readEnv: () => ({ temperature: 22.46, humidity: 41.2, pressure: 100_950 }),
   })
-  return { get pins() { return pins }, get out() { return out }, warnings, get error() { return error }, get done() { return done }, stop: r.stop }
+  return { get pins() { return pins }, get out() { return out }, warnings, get error() { return error }, get done() { return done }, stop: r.stop, request: r.request }
 }
 
 describe('parsePython', () => {
@@ -124,5 +126,64 @@ describe('runPython', () => {
     vi.advanceTimersByTime(100)
     expect(r.out).toBe('ok 21.5\nskip hello\nhot 30.0\n')
     r.stop()
+  })
+})
+
+const DASH = `import board
+from adafruit_bme280 import basic as adafruit_bme280
+from flask import Flask
+
+i2c = board.I2C()
+bme = adafruit_bme280.Adafruit_BME280_I2C(i2c, address=0x76)
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    t = bme.temperature
+    return f"<h1>{t:.1f} °C</h1><p>{bme.relative_humidity:.0f}% · {bme.pressure:,.1f} hPa</p>"
+
+app.run(host="0.0.0.0", port=5000)
+`
+
+describe('f-strings, decorators, BME280 and Flask', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('formats f-strings and str.format', () => {
+    const r = run('x = 3.14159\nn = 42\nprint(f"{x:.2f} {n:>5} {n:05d} {{ok}} {x * 2:.1f} {\'hi\'}")\nprint("{} and {:.1f}".format(n, x))\nprint(f"{1234567:,}")\n')
+    expect(r.error).toBeNull()
+    expect(r.out).toBe('3.14    42 00042 {ok} 6.3 hi\n42 and 3.1\n1,234,567\n')
+  })
+
+  it('reads hex numbers and explains a bad f-string', () => {
+    expect(run('print(0x76)\n').out).toBe('118\n')
+    expect(errorOf('print(f"{x")\n').message).toMatch(/no }/)
+  })
+
+  it('serves a dashboard page from a BME280', async () => {
+    const r = run(DASH)
+    vi.advanceTimersByTime(30)
+    expect(r.error).toBeNull()
+    expect(r.out).toContain('Running on http://raspberrypi.local:5000')
+    const page = r.request('/')!
+    vi.advanceTimersByTime(30)
+    const res = await page
+    expect(res).toEqual({ status: 200, body: '<h1>22.5 °C</h1><p>41% · 1,009.5 hPa</p>' })
+    const missing = r.request('/nope')!
+    expect((await missing).status).toBe(404)
+    expect(r.out).toMatch(/"GET \/ HTTP\/1.1" 200/)
+    r.stop()
+  })
+
+  it('explains the BME280 address gotcha', () => {
+    const r = run(DASH.replace(', address=0x76', ''), { i2c: (a) => a === 0x76 })
+    vi.advanceTimersByTime(30)
+    expect(r.error).toMatch(/address=0x76/)
+  })
+
+  it('supports from-import aliases', () => {
+    const r = run('from time import sleep as nap\nnap(0)\nprint("ok")\n')
+    vi.advanceTimersByTime(30)
+    expect(r.out).toBe('ok\n')
   })
 })

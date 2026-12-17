@@ -119,3 +119,20 @@ describe('sensor builds', () => {
     expect(wrong.messages.join(' ')).toMatch(/TMP36/)
   })
 })
+
+describe('I2C builds', () => {
+  it('checks the weather station, with SDA/SCL pins counting as A4/A5', async () => {
+    const { WEATHER_BUILD } = await import('../content/builds')
+    const lcd: Placed = { id: 'lcd', kind: 'lcd', legs: expandLegs('lcd', 'j10')! }
+    const bme: Placed = { id: 'bme', kind: 'bme280', legs: expandLegs('bme280', 'f20')! }
+    const power = [wire('uno:5V', 'bottom+:1'), wire('uno:GND', 'bottom-:2'), wire('i10', 'bottom-:8'), wire('i11', 'bottom+:9'), wire('j20', 'bottom+:16'), wire('j21', 'bottom-:17')]
+    const bus = [wire('uno:A4', 'g12'), wire('uno:A5', 'g13'), wire('h12', 'h23'), wire('i13', 'i22')]
+    expect(checkBuild([lcd, bme, ...power, ...bus], WEATHER_BUILD).messages).toEqual([])
+    const viaHeader = [wire('uno:SDA', 'g12'), wire('uno:SCL', 'g13'), wire('h12', 'h23'), wire('i13', 'i22')]
+    expect(checkBuild([lcd, bme, ...power, ...viaHeader], WEATHER_BUILD).ok).toBe(true)
+    const swapped = [wire('uno:A4', 'g13'), wire('uno:A5', 'g12'), wire('h12', 'h23'), wire('i13', 'i22')]
+    const r = checkBuild([lcd, bme, ...power, ...swapped], WEATHER_BUILD)
+    expect(r.ok).toBe(false)
+    expect(r.messages.join(' ')).toMatch(/SDA/)
+  })
+})

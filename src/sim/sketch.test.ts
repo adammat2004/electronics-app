@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { parseSketch, runProgram, type PinState } from './sketch'
+import { parseSketch, runProgram, type LcdView, type PinState } from './sketch'
 
 const BLINK = `
 // Blink
@@ -226,7 +226,7 @@ void loop() {
   it('explains servo mistakes', () => {
     expect(errorOf('Servo s; void setup(){ s.Write(5); } void loop(){}').message).toContain('s.write')
     expect(errorOf('void setup(){ Servo s; } void loop(){}').message).toContain('top of the sketch')
-    expect(errorOf('#include <Wire.h>\nvoid setup(){} void loop(){}').message).toContain('Wire.h')
+    expect(errorOf('#include <FastLED.h>\nvoid setup(){} void loop(){}').message).toContain('FastLED.h')
   })
 
   it('plays a tone', () => {
@@ -238,5 +238,83 @@ void loop() {
     vi.advanceTimersByTime(150)
     expect(pins[8].tone).toBeUndefined()
     run.stop()
+  })
+})
+
+const WEATHER = `#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Adafruit_BME280.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+Adafruit_BME280 bme;
+
+void setup() {
+  Serial.begin(9600);
+  lcd.init();
+  lcd.backlight();
+  if (!bme.begin(0x76)) {
+    lcd.print("No sensor!");
+    while (1);
+  }
+}
+
+void loop() {
+  float t = bme.readTemperature();
+  float hPa = bme.readPressure() / 100.0;
+  lcd.setCursor(0, 0);
+  lcd.print("Temp ");
+  lcd.print(t, 1);
+  lcd.print(" C");
+  lcd.setCursor(0, 1);
+  lcd.print(hPa, 0);
+  lcd.print(" hPa");
+  delay(1000);
+}`
+
+describe('I2C libraries: LCD and BME280', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('shows BME280 readings on the LCD', () => {
+    const r = parseSketch(WEATHER)
+    if (!r.ok) throw new Error(r.error.message)
+    let lcd: LcdView | null = null
+    const run = runProgram(r.program, { onPins: () => {}, onLcd: (_n, v) => (lcd = v), readEnv: () => ({ temperature: 19.26, humidity: 50, pressure: 100_870 }) })
+    vi.advanceTimersByTime(20)
+    expect(lcd!.lines).toEqual(['Temp 19.3 C     ', '1009 hPa        '])
+    expect(lcd!.backlight).toBe(true)
+    expect(lcd!.connected).toBe(true)
+    run.stop()
+  })
+
+  it('reports a missing sensor and a wrong address', () => {
+    const r = parseSketch(WEATHER.replace('bme.begin(0x76)', 'bme.begin()'))
+    if (!r.ok) throw new Error(r.error.message)
+    let lcd: LcdView | null = null
+    const warnings: string[] = []
+    const run = runProgram(r.program, { onPins: () => {}, onLcd: (_n, v) => (lcd = v), onWarning: (w) => warnings.push(w), i2c: (a) => a === 0x27 || a === 0x76 })
+    vi.advanceTimersByTime(50)
+    expect(lcd!.lines[0]).toBe('No sensor!      ')
+    expect(warnings.join(' ')).toContain('bme.begin(0x76)')
+    run.stop()
+  })
+
+  it('leaves the screen blank when the LCD is not wired', () => {
+    const r = parseSketch(WEATHER)
+    if (!r.ok) throw new Error(r.error.message)
+    let lcd: LcdView | null = null
+    const warnings: string[] = []
+    const run = runProgram(r.program, { onPins: () => {}, onLcd: (_n, v) => (lcd = v), onWarning: (w) => warnings.push(w), i2c: (a) => a === 0x76 })
+    vi.advanceTimersByTime(20)
+    expect(lcd!.connected).toBe(false)
+    expect(warnings.join(' ')).toContain('0x27')
+    run.stop()
+  })
+
+  it('explains library mistakes', () => {
+    expect(errorOf('LiquidCrystal_I2C lcd; void setup(){} void loop(){}').message).toContain('lcd(0x27, 16, 2)')
+    expect(errorOf('LiquidCrystal_I2C lcd(0x27,16,2); void setup(){ lcd.SetCursor(0,0); } void loop(){}').message).toContain('lcd.setCursor')
+    expect(errorOf('Adafruit_BME280 bme; void setup(){ int x = bme.readTemp(); } void loop(){}').message).toContain('readTemperature')
+    expect(errorOf('LiquidCrystal_I2C lcd(0x27,16,2); void setup(){ int x = lcd.clear(); } void loop(){}').message).toContain("doesn't give back")
   })
 })

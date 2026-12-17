@@ -4,12 +4,14 @@
 // lists, if / elif / else, while, for … in range(…) or a list, def and return,
 // try / except / finally, import and from … import, and print. On top of that
 // it models gpiozero (LED, PWMLED, Button, Buzzer), RPi.GPIO, time.sleep,
-// signal.pause and serial.Serial (reading lines from an Arduino).
+// signal.pause, serial.Serial (reading lines from an Arduino), a BME280 on
+// I2C (board + adafruit_bme280) and a tiny Flask web server. f-strings and
+// @decorators work too.
 //
 // Code runs as generators so sleep() and waiting for a button pause the
 // script without freezing the page, and button callbacks run alongside it.
 
-import type { PinState } from './sketch'
+import { DEFAULT_ENV, type EnvReading, type PinState } from './sketch'
 
 export interface PyError {
   line: number
@@ -23,6 +25,8 @@ interface Tok {
   k: TK
   t: string
   line: number
+  /** An f-string. */
+  f?: boolean
 }
 
 class PyParseError extends Error {
@@ -33,7 +37,7 @@ class PyParseError extends Error {
   }
 }
 
-const OPS = ['**=', '//=', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '->', '+', '-', '*', '/', '%', '(', ')', '[', ']', '{', '}', ',', ':', '.', '=', '<', '>']
+const OPS = ['**=', '//=', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '->', '+', '-', '*', '/', '%', '(', ')', '[', ']', '{', '}', ',', ':', '.', '=', '<', '>', '@']
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = []
@@ -68,8 +72,16 @@ function tokenize(src: string): Tok[] {
         if (col !== indents[indents.length - 1]) throw new PyParseError(line, 'The spaces at the start of this line don’t line up with the lines above. Use the same indent (usually 4 spaces).')
       }
     }
+    let fNext = false
     while (i < raw.length) {
       const c = raw[i]
+      if (c === '0' && /[xX]/.test(raw[i + 1] ?? '') && /[0-9a-fA-F]/.test(raw[i + 2] ?? '')) {
+        let j = i + 2
+        while (j < raw.length && /[0-9a-fA-F_]/.test(raw[j])) j++
+        out.push({ k: 'num', t: String(parseInt(raw.slice(i + 2, j).replace(/_/g, ''), 16)), line })
+        i = j
+        continue
+      }
       if (c === ' ' || c === '\t') {
         i++
         continue
@@ -95,7 +107,7 @@ function tokenize(src: string): Tok[] {
         while (j < raw.length && /[A-Za-z0-9_]/.test(raw[j])) j++
         const word = raw.slice(i, j)
         if ((raw[j] === '"' || raw[j] === "'") && /^[bBrRfFuU]{1,2}$/.test(word)) {
-          if (/f/i.test(word)) throw new PyParseError(line, 'f-strings aren’t supported in the simulator yet. Use print("Temp:", temp) instead.')
+          fNext = /f/i.test(word)
           i = j // b'…' and r'…' are read as plain text
           continue
         }
@@ -115,7 +127,8 @@ function tokenize(src: string): Tok[] {
           } else s += raw[j++]
         }
         if (raw[j] !== c) throw new PyParseError(line, `This text is missing its closing ${c} mark.`)
-        out.push({ k: 'str', t: s, line })
+        out.push({ k: 'str', t: s, line, f: fNext || undefined })
+        fNext = false
         i = j + 1
         continue
       }
@@ -153,6 +166,7 @@ export type Expr =
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
   | { k: 'cmp'; ops: string[]; items: Expr[]; line: number }
   | { k: 'bool'; op: 'and' | 'or'; a: Expr; b: Expr }
+  | { k: 'fstr'; parts: (string | { e: Expr; spec: string })[]; line: number }
 
 type Target = { k: 'name'; id: string; line: number } | { k: 'attr'; obj: Expr; name: string; line: number } | { k: 'index'; obj: Expr; idx: Expr; line: number }
 
@@ -163,11 +177,11 @@ export type Stmt =
   | { k: 'if'; tests: { cond: Expr; body: Stmt[] }[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
   | { k: 'for'; v: string; iter: Expr; body: Stmt[]; line: number }
-  | { k: 'def'; name: string; params: string[]; body: Stmt[]; line: number }
+  | { k: 'def'; name: string; params: string[]; body: Stmt[]; line: number; decorators?: Expr[] }
   | { k: 'return'; e: Expr | null; line: number }
   | { k: 'try'; body: Stmt[]; handlers: { type: string | null; body: Stmt[] }[]; fin: Stmt[] | null; line: number }
   | { k: 'import'; names: { mod: string; as: string }[]; line: number }
-  | { k: 'from'; mod: string; names: string[]; line: number }
+  | { k: 'from'; mod: string; names: string[]; as?: Record<string, string>; line: number }
   | { k: 'pass' | 'break' | 'continue'; line: number }
   | { k: 'global'; line: number }
 
@@ -238,6 +252,16 @@ class Parser {
   stmt(): Stmt {
     const t = this.peek()
     const line = t.line
+    if (t.k === 'op' && t.t === '@') {
+      this.next()
+      const dec = this.expr()
+      if (this.peek().k !== 'nl') throw new PyParseError(line, 'A decorator like @app.route("/") goes on its own line, just above a def.')
+      this.next()
+      if (!this.is('def') && !this.is('@')) throw new PyParseError(line, 'A decorator must be followed by a function: put def on the next line.')
+      const d = this.stmt()
+      if (d.k !== 'def') throw new PyParseError(line, 'A decorator must be followed by a function.')
+      return { ...d, decorators: [dec, ...(d.decorators ?? [])] }
+    }
     if (t.k === 'name') {
       switch (t.t) {
         case 'if': {
@@ -364,6 +388,7 @@ class Parser {
           const mod = this.dotted()
           this.expect('import', 'Expected "import", as in: from gpiozero import LED')
           const names: string[] = []
+          const aliases: Record<string, string> = {}
           const paren = this.is('(')
           if (paren) this.next()
           for (;;) {
@@ -374,12 +399,18 @@ class Parser {
               const n = this.next()
               if (n.k !== 'name') throw new PyParseError(line, 'Expected a name to import.')
               names.push(n.t)
+              if (this.is('as')) {
+                this.next()
+                const a = this.next()
+                if (a.k !== 'name') throw new PyParseError(line, 'Expected a name after "as".')
+                aliases[n.t] = a.t
+              }
             }
             if (this.is(',')) this.next()
             else break
           }
           if (paren) this.expect(')')
-          return { k: 'from', mod, names, line }
+          return { k: 'from', mod, names, as: aliases, line }
         }
       }
     }
@@ -536,9 +567,15 @@ class Parser {
       return { k: 'num', v: Number(t.t), f }
     }
     if (t.k === 'str') {
-      let v = t.t
-      while (this.peek().k === 'str') v += this.next().t
-      return { k: 'str', v }
+      const toks = [t]
+      while (this.peek().k === 'str') toks.push(this.next())
+      if (!toks.some((x) => x.f)) return { k: 'str', v: toks.map((x) => x.t).join('') }
+      const parts: (string | { e: Expr; spec: string })[] = []
+      for (const x of toks) {
+        if (x.f) parts.push(...fstringParts(x.t, x.line))
+        else parts.push(x.t)
+      }
+      return { k: 'fstr', parts, line: t.line }
     }
     if (t.k === 'name') {
       if (t.t === 'True' || t.t === 'False') return { k: 'const', v: t.t === 'True' }
@@ -564,6 +601,91 @@ class Parser {
     if (t.k === 'nl' || t.k === 'eof') throw new PyParseError(t.line, 'This line ends too early.')
     throw new PyParseError(t.line, `Unexpected "${t.t}".`)
   }
+}
+
+/** Split the text of an f-string into plain text and {expression:format} parts. */
+function fstringParts(s: string, line: number): (string | { e: Expr; spec: string })[] {
+  const out: (string | { e: Expr; spec: string })[] = []
+  let lit = ''
+  let i = 0
+  while (i < s.length) {
+    const c = s[i]
+    if ((c === '{' || c === '}') && s[i + 1] === c) {
+      lit += c
+      i += 2
+      continue
+    }
+    if (c === '}') throw new PyParseError(line, 'A } in an f-string has no { before it. Write }} for a plain }.')
+    if (c !== '{') {
+      lit += c
+      i++
+      continue
+    }
+    let depth = 0
+    let j = i + 1
+    let colon = -1
+    let quote = ''
+    for (; j < s.length; j++) {
+      const d = s[j]
+      if (quote) {
+        if (d === quote) quote = ''
+      } else if (d === '"' || d === "'") quote = d
+      else if (d === '(' || d === '[' || d === '{') depth++
+      else if (d === ')' || d === ']') depth--
+      else if (d === '}') {
+        if (depth === 0) break
+        depth--
+      } else if (d === ':' && depth === 0 && colon < 0) colon = j
+    }
+    if (j >= s.length) throw new PyParseError(line, 'An f-string has a { with no } to close it.')
+    let code = s.slice(i + 1, colon < 0 ? j : colon)
+    const spec = colon < 0 ? '' : s.slice(colon + 1, j)
+    code = code.replace(/![rsa]$/, '').replace(/=$/, '')
+    if (!code.trim()) throw new PyParseError(line, 'Empty {} in an f-string. Put a variable inside, like {temp}.')
+    if (lit) out.push(lit)
+    lit = ''
+    const toks = tokenize(code.trim()).map((tk) => ({ ...tk, line }))
+    const p = new Parser(toks)
+    const e = p.expr()
+    if (p.peek().k !== 'nl' && p.peek().k !== 'eof') throw new PyParseError(line, `Couldn’t read {${code}} in the f-string.`)
+    out.push({ e, spec })
+    i = j + 1
+  }
+  if (lit) out.push(lit)
+  return out
+}
+
+/** Python's format mini-language, the common parts: fill/align, width, comma, precision, f d % e. */
+export function formatSpec(v: number | string, spec: string, isFloatValue: boolean): string {
+  const m = /^(?:(.)?([<>^]))?(0)?(\d*)(,)?(?:\.(\d+))?([fdeg%s])?$/.exec(spec)
+  if (!m) return String(v)
+  const [, fillCh, align, zero, width, comma, prec, type] = m
+  let out: string
+  if (typeof v === 'string') out = prec !== undefined ? v.slice(0, Number(prec)) : v
+  else {
+    const p = prec !== undefined ? Number(prec) : undefined
+    if (type === 'f') out = v.toFixed(p ?? 6)
+    else if (type === '%') out = `${(v * 100).toFixed(p ?? 6)}%`
+    else if (type === 'e') out = v.toExponential(p ?? 6)
+    else if (type === 'd') out = String(Math.trunc(v))
+    else if (p !== undefined) out = String(Number(v.toPrecision(p)))
+    else out = isFloatValue ? fmtFloat(v) : String(v)
+    if (comma) {
+      const [a, b] = out.split('.')
+      out = a.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (b !== undefined ? `.${b}` : '')
+    }
+  }
+  const w = Number(width || 0)
+  if (out.length < w) {
+    const fill = zero && !align ? '0' : (fillCh ?? ' ')
+    const pad = fill.repeat(w - out.length)
+    const al = align ?? (typeof v === 'string' ? '<' : '>')
+    if (zero && !align && /^-/.test(out)) out = `-${pad}${out.slice(1)}`
+    else if (al === '<') out += pad
+    else if (al === '^') out = pad.slice(0, Math.floor(pad.length / 2)) + out + pad.slice(Math.floor(pad.length / 2))
+    else out = pad + out
+  }
+  return out
 }
 
 export type PyParseResult = { ok: true; program: Stmt[] } | { ok: false; error: PyError }
@@ -704,6 +826,24 @@ export interface PyCallbacks {
   readSerialLine?: () => string | null
   /** Called when the script finishes (not when it is stopped). */
   onDone?: () => void
+  /** Is a device answering at this I2C address? Without this callback, every device is there. */
+  i2c?: (address: number) => boolean
+  /** What a BME280 measures. */
+  readEnv?: () => EnvReading
+  /** A Flask app started (true) or the script ended (false). */
+  onServing?: (serving: boolean) => void
+}
+
+/** A page fetched from a Flask app running in the simulator. */
+export interface WebResponse {
+  status: number
+  body: string
+}
+
+export interface PyRunner {
+  stop: () => void
+  /** Ask the running Flask app for a page, like a browser would. Null if no app is running. */
+  request: (path: string) => Promise<WebResponse> | null
 }
 
 interface Thread {
@@ -715,7 +855,7 @@ interface Thread {
 
 // ---------- Running ----------
 
-export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void } {
+export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
   const pins: Record<number, PinState> = {}
   const warned = new Set<string>()
   const globals = new Map<string, Value>()
@@ -1038,6 +1178,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
       if (name === 'sleep') return BUILTINS.sleep
       if (name === 'time') return native('time', () => fl(now() / 1000))
       if (name === 'monotonic') return native('monotonic', () => fl(now() / 1000))
+      if (name === 'strftime')
+        return native('strftime', (a) => {
+          const d = new Date()
+          const p2 = (x: number) => String(x).padStart(2, '0')
+          const map: Record<string, string> = { H: p2(d.getHours()), M: p2(d.getMinutes()), S: p2(d.getSeconds()), d: p2(d.getDate()), m: p2(d.getMonth() + 1), Y: String(d.getFullYear()), y: p2(d.getFullYear() % 100), '%': '%' }
+          return pyStr(a[0] ?? '').replace(/%([HMSdmYy%])/g, (_, k: string) => map[k])
+        })
       return undefined
     },
   }
@@ -1061,7 +1208,96 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
       return undefined
     },
   }
-  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule }
+  // ----- I2C: board, busio and a BME280 -----
+  const i2cBus = (): PyObj => ({ t: 'obj', cls: 'I2C', get: (n) => (n === 'deinit' ? native('deinit', () => null) : undefined) })
+  const boardModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (n) => {
+      if (n === 'I2C') return native('I2C', () => i2cBus())
+      if (n === 'SCL' || n === 'SDA') return n
+      if (/^D\d+$/.test(n)) return n
+      return undefined
+    },
+  }
+  const busioModule: PyObj = { t: 'obj', cls: 'module', get: (n) => (n === 'I2C' ? native('I2C', () => i2cBus()) : undefined) }
+  const hex = (n: number) => `0x${n.toString(16)}`
+  const bmeClass = native('Adafruit_BME280_I2C', (args, kw, line) => {
+    const bus = args[0]
+    if (typeof bus !== 'object' || bus === null || bus.t !== 'obj' || bus.cls !== 'I2C') throw err(line, 'TypeError', 'Pass the I2C bus first: Adafruit_BME280_I2C(board.I2C(), address=0x76)')
+    const address = toInt(kw.address ?? args[1] ?? 0x77, line)
+    if (!(cb.i2c?.(address) ?? true)) {
+      const hint = address === 0x77 && (cb.i2c?.(0x76) ?? false) ? ' The library looks at 0x77 by default, but this board is at 0x76: add address=0x76.' : ' Check SDA is on GPIO2 (pin 3), SCL on GPIO3 (pin 5), and VIN and GND are connected. Is I2C turned on in raspi-config?'
+      throw err(line, 'ValueError', `No I2C device at address: ${hex(address)}.${hint}`)
+    }
+    let seaLevel = 1013.25
+    const env = () => cb.readEnv?.() ?? DEFAULT_ENV
+    return {
+      t: 'obj',
+      cls: 'Adafruit_BME280_I2C',
+      get: (n) => {
+        if (n === 'temperature') return fl(env().temperature)
+        if (n === 'relative_humidity' || n === 'humidity') return fl(env().humidity)
+        if (n === 'pressure') return fl(env().pressure / 100)
+        if (n === 'altitude') return fl(44330 * (1 - (env().pressure / 100 / seaLevel) ** 0.1903))
+        if (n === 'sea_level_pressure') return fl(seaLevel)
+        return undefined
+      },
+      set: (n, v, l) => {
+        if (n !== 'sea_level_pressure') return false
+        seaLevel = num(v, l)
+        return true
+      },
+    } satisfies PyObj
+  })
+  const bmeModule: PyObj = { t: 'obj', cls: 'module', get: (n) => (n === 'Adafruit_BME280_I2C' ? bmeClass : n === 'basic' ? bmeModule : undefined) }
+
+  // ----- Flask -----
+  let app: { routes: Map<string, Value> } | null = null
+  const flaskModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (n) => {
+      if (n === 'Flask') {
+        return native('Flask', () => {
+          const routes = new Map<string, Value>()
+          const self = { routes }
+          return {
+            t: 'obj',
+            cls: 'Flask',
+            get: (m) => {
+              if (m === 'route')
+                return native('route', (a, _k, line) => {
+                  const path = a[0]
+                  if (typeof path !== 'string' || !path.startsWith('/')) throw err(line, 'ValueError', 'A route is a path that starts with /, like @app.route("/").')
+                  return native('decorator', (f) => {
+                    routes.set(path, f[0])
+                    return f[0]
+                  })
+                })
+              if (m === 'run')
+                return native('run', function* (_a, kw, line) {
+                  if (!routes.size) warn('noroutes', 'The app has no pages yet. Add one with @app.route("/") above a function.')
+                  const port = kw.port !== undefined ? toInt(kw.port, line) : 5000
+                  const host = kw.host !== undefined ? pyStr(kw.host) : '127.0.0.1'
+                  cb.onOutput?.(` * Serving Flask app '__main__'\n * Running on http://${host === '0.0.0.0' ? 'raspberrypi.local' : host}:${port}\nPress CTRL+C to quit\n`)
+                  if (host !== '0.0.0.0') warn('host', 'With the default host, only the Pi itself can open the page. Use app.run(host="0.0.0.0") so other devices on your network can see it.')
+                  app = self
+                  cb.onServing?.(true)
+                  yield { until: () => false }
+                  return null
+                })
+              return undefined
+            },
+          } satisfies PyObj
+        })
+      }
+      if (n === 'jsonify') return native('jsonify', (a) => pyStr(a[0] ?? null))
+      return undefined
+    },
+  }
+
+  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule, board: boardModule, busio: busioModule, adafruit_bme280: bmeModule, 'adafruit_bme280.basic': bmeModule, flask: flaskModule }
 
   // ----- builtins -----
   const toInt = (v: Value, line: number): number => {
@@ -1123,6 +1359,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
     }),
     min: native('min', (args, _kw, line) => args.reduce((a, b) => (num(b, line) < num(a, line) ? b : a))),
     max: native('max', (args, _kw, line) => args.reduce((a, b) => (num(b, line) > num(a, line) ? b : a))),
+    __name__: '__main__',
     input: native('input', (_a, _k, line) => {
       throw err(line, 'RuntimeError', 'input() needs a keyboard on the Pi. The simulator can’t type for you, so set the value in the code instead.')
     }),
@@ -1142,6 +1379,16 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
     throw err(line, 'NameError', `name '${id}' is not defined. Create it first, e.g. ${id} = 0`)
   }
 
+  function formatValue(v: Value, spec: string, line: number): string {
+    if (!spec) return pyStr(v)
+    if (typeof v === 'string') return formatSpec(v, spec, false)
+    if (typeof v === 'number' || typeof v === 'boolean' || isFloat(v)) {
+      if (/d$/.test(spec) && isFloat(v)) throw err(line, 'ValueError', `Format code "d" is for whole numbers, but this is a float. Use :.0f, or int() first.`)
+      return formatSpec(num(v, line), spec, isFloat(v))
+    }
+    return formatSpec(pyStr(v), spec, false)
+  }
+
   function getAttr(obj: Value, name: string, line: number): Value {
     if (typeof obj === 'string') {
       const s = obj
@@ -1158,6 +1405,17 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
       if (name === 'startswith') return native(name, (a) => s.startsWith(pyStr(a[0])))
       if (name === 'endswith') return native(name, (a) => s.endsWith(pyStr(a[0])))
       if (name === 'replace') return native(name, (a) => s.split(pyStr(a[0])).join(pyStr(a[1])))
+      if (name === 'format')
+        return native('format', (a, _k, ln) => {
+          let n = 0
+          return s.replace(/\{\{|\}\}|\{(\d*)(?::([^}]*))?\}/g, (whole, idx: string | undefined, spec: string | undefined) => {
+            if (whole === '{{') return '{'
+            if (whole === '}}') return '}'
+            const v = a[idx ? Number(idx) : n++]
+            if (v === undefined) throw err(ln, 'IndexError', 'format() has more {} than values.')
+            return formatValue(v, spec ?? '', ln)
+          })
+        })
     }
     if (typeof obj === 'object' && obj !== null && obj.t === 'list') {
       const l = obj
@@ -1270,6 +1528,11 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
         }
         return true
       }
+      case 'fstr': {
+        let out = ''
+        for (const part of e.parts) out += typeof part === 'string' ? part : formatValue(yield* ev(part.e, scope), part.spec, e.line)
+        return out
+      }
       case 'bool': {
         const a = yield* ev(e.a, scope)
         if (e.op === 'and') return truthy(a) ? yield* ev(e.b, scope) : a
@@ -1376,7 +1639,8 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
           break
         }
         case 'def': {
-          const fn: PyFunc = { t: 'func', name: s.name, params: s.params, body: s.body }
+          let fn: Value = { t: 'func', name: s.name, params: s.params, body: s.body }
+          for (const d of [...(s.decorators ?? [])].reverse()) fn = yield* callValue(yield* ev(d, scope), [fn], {}, s.line)
           if (scope) scope.set(s.name, fn)
           else globals.set(s.name, fn)
           break
@@ -1410,13 +1674,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
               continue
             }
             const m = MODULES[n.mod]
-            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial and random.`)
+            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, board, busio, adafruit_bme280 and flask.`)
             globals.set(n.as, m)
           }
           break
         case 'from': {
           const m = MODULES[s.mod]
-          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial and random.`)
+          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, board, busio, adafruit_bme280 and flask.`)
           for (const n of s.names) {
             if (n === '*') {
               if (s.mod === 'gpiozero') for (const [k, v] of Object.entries(gpiozero)) globals.set(k, v)
@@ -1424,7 +1688,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
             }
             const v = m.get(n, s.line)
             if (v === undefined) throw err(s.line, 'ImportError', `"${s.mod}" has no "${n}". Check the spelling and capital letters.`)
-            globals.set(n, v)
+            globals.set(s.as?.[n] ?? n, v)
           }
           break
         }
@@ -1488,10 +1752,44 @@ export function runPython(program: Stmt[], cb: PyCallbacks): { stop: () => void 
   }
   tick()
 
+  const request = (path: string): Promise<WebResponse> | null => {
+    if (!app || stopped) return null
+    const routes = app.routes
+    return new Promise<WebResponse>((resolve) => {
+      const log = (status: number) => {
+        const d = new Date()
+        const p2 = (x: number) => String(x).padStart(2, '0')
+        cb.onOutput?.(`192.168.1.20 - - [${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}] "GET ${path} HTTP/1.1" ${status} -\n`)
+      }
+      const fn = routes.get(path)
+      if (!fn) {
+        log(404)
+        resolve({ status: 404, body: '<h1>Not Found</h1><p>The requested URL was not found on the server.</p>' })
+        return
+      }
+      spawn(
+        (function* () {
+          try {
+            const v = yield* callValue(fn, [], {}, 0)
+            log(200)
+            resolve({ status: 200, body: pyStr(v) })
+          } catch (e) {
+            if (!(e instanceof PyRuntimeError)) throw e
+            cb.onOutput?.(`Error on request: ${e.type}: ${e.message} (line ${e.line})\n`)
+            log(500)
+            resolve({ status: 500, body: `<h1>Internal Server Error</h1><p>${e.type}: ${e.message.replace(/</g, '&lt;')}</p>` })
+          }
+        })(),
+      )
+    })
+  }
+
   return {
     stop: () => {
       stopped = true
       if (timer) clearTimeout(timer)
+      if (app) cb.onServing?.(false)
     },
+    request,
   }
 }

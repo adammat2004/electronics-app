@@ -11,6 +11,10 @@ const H = Math.max(UNO.y + UNO_H, BB.y + BB_H) + 16
 /** Where parts that sit on the desk (servos, motors) go, below the breadboard. */
 export const DESK_Y = BB.y + BB_H + 70
 export const DESK_H = 140
+/** A 16×2 LCD is big (80 × 36 mm), so scenes with one get a deeper desk. */
+export const LCD_DESK_H = 250
+/** Centre of an LCD lying on the deep desk. */
+export const LCD_Y = H + LCD_DESK_H / 2 + 6
 
 export const scene = {
   pin: (id: string): Point => add(UNO, unoPin(id)),
@@ -28,8 +32,8 @@ export const scene = {
 }
 
 /** Arduino Uno next to a breadboard, with GND already wired to the top − rail. */
-export default function Scene({ label, ledL, children, desk = false }: { label: string; ledL: boolean; children: ReactNode; desk?: boolean }) {
-  const h = H + (desk ? DESK_H : 0)
+export default function Scene({ label, ledL, children, desk = false }: { label: string; ledL: boolean; children: ReactNode; desk?: boolean | 'lcd' }) {
+  const h = H + (desk === 'lcd' ? LCD_DESK_H : desk ? DESK_H : 0)
   return (
     <svg viewBox={`0 0 ${W} ${h}`} role="img" aria-label={label} style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10, display: 'block' }}>
       <defs>

@@ -4,15 +4,18 @@ import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
 import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
-import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, FAN_BUILD, NIGHT_BUILD, SERVO_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
+import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, FAN_BUILD, NIGHT_BUILD, WEATHER_BUILD, SERVO_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
 import { DimmerCircuit, NightLightCircuit, ThermometerCircuit, type Look } from '../components/AnalogCircuits'
 import { DIMMER_ID, DIMMER_SKETCH, DIMMER_STEPS } from './dimmer'
 import { NIGHT_ID, NIGHT_SKETCH, NIGHT_STEPS } from './nightlight'
-import { PiButtonCircuit } from '../components/PiCircuits'
+import { PiButtonCircuit, PiWeatherCircuit } from '../components/PiCircuits'
+import { PI_DASH_ID, PI_DASH_SKETCH, PI_DASH_STEPS } from './pidash'
 import { FanCircuit, ServoDialCircuit } from '../components/MotorCircuits'
 import { SERVO_ID, SERVO_SKETCH, SERVO_STEPS } from './servodial'
 import { FAN_ID, FAN_SKETCH, FAN_STEPS } from './fan'
-import type { PinState } from '../sim/sketch'
+import type { LcdView, PinState } from '../sim/sketch'
+import { WeatherCircuit } from '../components/WeatherCircuits'
+import { WEATHER_ID, WEATHER_SKETCH, WEATHER_STEPS } from './weather'
 import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
@@ -25,6 +28,10 @@ export interface CircuitProps {
   look: Look
   /** Pin states while the simulator runs (servo angles, tones). */
   pins?: Record<number, PinState>
+  /** The LCD screen while the simulator runs. */
+  lcd?: LcdView | null
+  /** A Pi web server is running. */
+  serving?: boolean
 }
 
 /** A sensor the learner controls with a slider in the simulator, wired to an analog pin. */
@@ -51,6 +58,10 @@ export interface Project {
   analog?: AnalogControl[]
   /** Arduino C++ (default) or Python on a Raspberry Pi. Pin numbers are BCM GPIO numbers for Python. */
   lang?: 'arduino' | 'python'
+  /** Has a BME280: show temperature, humidity and pressure sliders. */
+  env?: boolean
+  /** Runs a Flask web server: show a browser to open its pages. */
+  web?: boolean
 }
 
 export const PROJECTS: Project[] = [
@@ -180,5 +191,32 @@ export const PROJECTS: Project[] = [
     Circuit: FanCircuit,
     build: FAN_BUILD,
     analog: [{ pin: 14, kind: 'temp' }],
+  },
+  {
+    id: WEATHER_ID,
+    title: 'Weather station',
+    eyebrow: 'Level 6 · Project',
+    fileName: 'weather_station.ino',
+    sketch: WEATHER_SKETCH,
+    steps: WEATHER_STEPS,
+    parts: ['16×2 LCD with an I2C backpack (4 pins: GND, VCC, SDA, SCL)', 'BME280 sensor board (4-pin I2C version)', '4 female-to-male jumper wires for the LCD', '8 jumper wires'],
+    theory: { href: '/theory/i2c-spi', title: 'I2C and SPI' },
+    Circuit: WeatherCircuit,
+    build: WEATHER_BUILD,
+    env: true,
+  },
+  {
+    id: PI_DASH_ID,
+    title: 'Home dashboard on the Pi',
+    eyebrow: 'Level 6 · Raspberry Pi project',
+    fileName: 'dashboard.py',
+    sketch: PI_DASH_SKETCH,
+    steps: PI_DASH_STEPS,
+    parts: ['Raspberry Pi on your Wi-Fi, with power supply', 'BME280 sensor board (4-pin I2C version)', 'Breadboard', '4 female-to-male jumper wires', '1 short jumper wire', 'A laptop or phone on the same network'],
+    theory: { href: '/theory/i2c-spi', title: 'I2C and SPI' },
+    Circuit: PiWeatherCircuit,
+    lang: 'python',
+    env: true,
+    web: true,
   },
 ]
