@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -114,7 +115,7 @@ export default function Datasheets() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 6 · Connected devices</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Reading a datasheet</h1>
         <p className="lead">Every part has a datasheet: the maker’s manual, often 20 pages of tables. You rarely need all of it. Learn where the five useful things live and you can use parts nobody has written a tutorial for.</p>
       </div>

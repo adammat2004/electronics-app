@@ -106,3 +106,22 @@
   .lab-vision-tracker .lab-metrics dd { margin: 0; font-size: 17px; }
   .lab-vision-tracker .vision-code { padding: 10px 14px; gap: 6px; }
 }
+
+/* Logic gate lab */
+.binary-panel { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.binary-panel button { display: grid; gap: 4px; justify-items: center; min-width: 64px; padding: 10px 8px; border-radius: 12px; border: 1px solid var(--line-strong); background: white; cursor: pointer; font: inherit; }
+.binary-panel button[aria-pressed='true'] { background: #f1edff; border-color: var(--purple); }
+.binary-panel .bit { font: 650 26px/1 var(--mono); color: var(--ink); }
+.binary-panel button[aria-pressed='true'] .bit { color: var(--purple); }
+.binary-panel .place { font-size: 12px; color: var(--muted); }
+.binary-panel output { display: flex; align-items: center; gap: 10px; font: 650 30px/1 var(--mono); color: var(--ink); padding-left: 8px; }
+.binary-panel output span { color: var(--muted); font-size: 22px; }
+.truth-table { border-collapse: collapse; font-family: var(--mono); font-size: 14px; align-self: flex-start; }
+.truth-table caption { text-align: left; font: 600 13px 'Inter Variable', sans-serif; color: var(--body); padding-bottom: 8px; }
+.truth-table th, .truth-table td { border: 1px solid var(--line); padding: 6px 16px; text-align: center; }
+.truth-table th { background: var(--soft); font-weight: 650; }
+.truth-table tr.current td { background: #f1edff; font-weight: 700; }
+.truth-table td:last-child { color: var(--good); }
+.lab-logic-lab .lab-diagram { max-height: 320px; }
+
+@media (max-width: 480px) { .truth-table th, .truth-table td { padding: 6px 8px; } }

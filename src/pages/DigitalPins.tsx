@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { allCorrect } from '../content/quiz'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,7 +10,7 @@ const LESSON_ID = 'digital-pins'
 const QUIZ: Question[] = [
   { text: 'On an Arduino Uno, what voltage is a pin set to HIGH?', opts: ['About 0 V', 'About 3.3 V', 'About 5 V'], right: 2, why: 'The Uno runs at 5 V, so HIGH is about 5 V. (A Raspberry Pi uses 3.3 V.)' },
   { text: 'To read a button, the pin should be set as...', opts: ['OUTPUT', 'INPUT or INPUT_PULLUP'], right: 1, why: 'An input pin listens for a voltage instead of making one.' },
-  { text: 'digitalRead() gives back...', opts: ['A number from 0 to 1023', 'HIGH or LOW', 'A voltage like 2.7'], right: 1, why: 'Digital means two states only. Reading in-between voltages needs analogRead(), in Level 3.' },
+  { text: 'digitalRead() gives back...', opts: ['A number from 0 to 1023', 'HIGH or LOW', 'A voltage like 2.7'], right: 1, why: 'Digital means two states only. Reading in-between voltages needs analogRead(), in the Sensors and analog level.' },
 ]
 
 function Meter({ volts }: { volts: number }) {
@@ -45,7 +46,7 @@ export default function DigitalPins() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 2 · Inputs and outputs</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Digital pins: HIGH and LOW</h1>
         <p className="lead">Each numbered pin on an Arduino is a tiny switch your code controls. It is either on or off, nothing in between.</p>
       </div>

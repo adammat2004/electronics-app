@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -75,7 +76,7 @@ export default function Dividers() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 3 · Sensors and analog</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Voltage dividers</h1>
         <p className="lead">Two resistors in series split a voltage between them. The point in the middle gives you a new, smaller voltage, and that’s how almost every analog sensor talks to an Arduino.</p>
       </div>

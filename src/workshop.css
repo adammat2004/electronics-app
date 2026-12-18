@@ -287,3 +287,20 @@
   .meter-settings { margin-left: auto; border: 0; padding: 10px 16px; }
   .meter-settings details[open] { max-width: 42vw; }
 }
+
+/* Binary lesson */
+.byte-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.byte-row button { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: 12px; border: 1px solid var(--line-strong); background: white; cursor: pointer; font: inherit; }
+.byte-row button[aria-pressed='true'] { background: #f1edff; border-color: var(--purple); }
+.byte-row .bit-led { width: 16px; height: 16px; border-radius: 50%; background: #5d2b2b; }
+.byte-row button[aria-pressed='true'] .bit-led { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+.byte-row .bit { font: 650 24px/1 var(--mono); }
+.byte-row .place { font-size: 12px; color: var(--muted); }
+.truth-table { border-collapse: collapse; font-family: var(--mono); font-size: 14px; }
+.truth-table th, .truth-table td { border: 1px solid var(--line); padding: 7px 14px; text-align: center; }
+.truth-table th { background: var(--soft); font-weight: 650; }
+.truth-table tr.current td { background: #f1edff; font-weight: 700; }
+@media (max-width: 480px) {
+  .truth-table th, .truth-table td { padding: 6px 6px; font-size: 12.5px; }
+  .truth-table { font-size: 12.5px; }
+}

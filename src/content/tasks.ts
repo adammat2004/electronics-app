@@ -37,6 +37,11 @@ import { SERVO_SKETCH } from './servodial'
 import { WEATHER_SKETCH } from './weather'
 import { REACTION_SKETCH } from './reaction'
 import { PI_DASH_SKETCH } from './pidash'
+import { BUZZER_COUNTER_SKETCH } from './buzzercounter'
+import { CROSSING_SKETCH } from './crossing'
+import { SHIFT_SKETCH } from './shiftreg'
+import { PI_ALARM_SKETCH } from './pialarm'
+import { PI_REACTION_SKETCH } from './pireaction'
 
 const build = (what: string, hints: string[] = []): StepTask => ({
   instructions: [what, 'Use the placement guide if you need a starting layout, then check your circuit.'],
@@ -335,6 +340,127 @@ pause()
       },
       hints: ['Put it above app.run(...) so it is registered before the server starts.'],
       solution: PI_DASH_SKETCH.replace('app.run(', '@app.route("/hot")\ndef hot():\n    if bme.temperature > 25:\n        return "Yes"\n    return "No"\n\napp.run('),
+    },
+  ],
+
+  'buzzer-counter': [
+    quiz('Which segments light up to show the digit 1?', ['a and d', 'b and c', 'f and e'], 1, 'Segments go clockwise from the top: a is the top bar, b top right, c bottom right. A 1 is the two right-hand bars, b and c.'),
+    quiz('Why does an 8 look a little dimmer than a 1 with this wiring?', ['The display is faulty', 'All lit segments share the one resistor on COM, so each gets less current', '8 is a bigger number'], 1, 'Seven lit segments split the current through one resistor. A resistor per segment would keep them all equally bright.'),
+    quiz('In 0b0000110, which bits are 1? (Bit 0 is on the right.)', ['Bits 1 and 2', 'Bits 0 and 1', 'Bits 5 and 6'], 0, 'Reading from the right: bit 0 is 0, bit 1 is 1, bit 2 is 1. Bits 1 and 2 are segments b and c, which make a 1.'),
+    run('Press the button a few times. Watch the count go up and listen for the beep.', true),
+    {
+      instructions: ['Make the beep rise with the count: use count in the frequency, like tone(buzzerPin, 440 + count * 110, 100);', 'Press Run and press the button at least twice.'],
+      task: { kind: 'code', checks: [{ re: /tone\s*\(\s*(buzzerPin|12)\s*,[^,;]*count[^,;]*,/, hint: 'Put count into the second number of tone(), the frequency.' }] },
+      hints: ['Find the line tone(buzzerPin, 880, 100);', 'Change 880 to 440 + count * 110.'],
+      solution: BUZZER_COUNTER_SKETCH.replace('tone(buzzerPin, 880, 100);  // 880 Hz for 100 ms', 'tone(buzzerPin, 440 + count * 110, 100);  // higher for bigger numbers'),
+    },
+  ],
+  crossing: [
+    quiz('Why can’t the old traffic light sketch notice a button press?', ['digitalRead() is too slow', 'It is stuck inside delay() almost all the time', 'Pin 2 can’t be used with LEDs'], 1, 'During delay() the Arduino does nothing else, so a press during the wait is missed.'),
+    build('Build the traffic light (red 12, amber 11, green 10) and add a WAIT button between pin 2 and GND.', ['The button bridges the centre gap. One side goes to pin 2, the other to the − rail.']),
+    quiz('changedAt is 4000 and millis() is now 6500. Is now - changedAt > 3000 true?', ['Yes', 'No, only 2500 ms have passed'], 1, '6500 − 4000 = 2500, which isn’t more than 3000 yet. A few hundred milliseconds later it will be.'),
+    quiz('What does the state variable do?', ['Counts button presses', 'Remembers which light is showing, so loop() knows which rule to check', 'Stores the time'], 1, 'Each state has its own rule. That is what makes it a state machine.'),
+    run('Press WAIT while the light is green. Watch amber, then red, then green again.', true),
+    {
+      instructions: ['Add a fourth state: const int RED_AMBER = 3;', 'After red, go to RED_AMBER with lights(HIGH, HIGH, LOW). After 1500 ms, go to GREEN.', 'Press Run, then press WAIT.'],
+      task: {
+        kind: 'code',
+        checks: [
+          { re: /const\s+int\s+RED_AMBER\s*=\s*3\s*;/, hint: 'Add const int RED_AMBER = 3; next to the other states.' },
+          { re: /state\s*=\s*RED_AMBER/, hint: 'When red has been on for 4 seconds, set state = RED_AMBER instead of GREEN.' },
+          { re: /state\s*==\s*RED_AMBER/, hint: 'Add an else if (state == RED_AMBER && …) rule that goes to GREEN.' },
+          { re: /lights\s*\(\s*HIGH\s*,\s*HIGH\s*,\s*LOW\s*\)/, hint: 'Show red and amber together with lights(HIGH, HIGH, LOW);' },
+        ],
+      },
+      hints: ['The RED rule should now set state = RED_AMBER and call lights(HIGH, HIGH, LOW);', 'Then add: else if (state == RED_AMBER && now - changedAt > 1500) { state = GREEN; changedAt = now; lights(LOW, LOW, HIGH); }'],
+      solution: CROSSING_SKETCH.replace('const int RED = 2;\n', 'const int RED = 2;\nconst int RED_AMBER = 3;\n').replace(`  } else if (state == RED && now - changedAt > 4000) {
+    state = GREEN;
+    changedAt = now;
+    lights(LOW, LOW, HIGH);
+  }`, `  } else if (state == RED && now - changedAt > 4000) {
+    state = RED_AMBER;
+    changedAt = now;
+    lights(HIGH, HIGH, LOW);
+  } else if (state == RED_AMBER && now - changedAt > 1500) {
+    state = GREEN;
+    changedAt = now;
+    lights(LOW, LOW, HIGH);
+  }`),
+    },
+  ],
+  'shift-register': [
+    quiz('How many Arduino pins does the 74HC595 need to drive its 8 outputs?', ['3', '8', '1'], 0, 'Data, clock and latch. Chain more chips and it is still 3 pins.'),
+    quiz('Each LED uses a 1 kΩ resistor instead of 220 Ω. Why?', ['To keep the chip’s total current under its limit', 'Because the chip runs at 3.3 V', 'So the LEDs blink'], 0, 'Eight LEDs at about 15 mA would be 120 mA, more than the chip should supply. At 1 kΩ each LED takes about 3 mA.'),
+    quiz('What happens when the latch pin goes HIGH?', ['The chip resets', 'The 8 shifted bits are copied to the outputs all at once', 'The next bit is read'], 1, 'Until the latch, the LEDs keep showing the old pattern, so you never see the bits sliding in.'),
+    run('Watch the LEDs count up in binary.'),
+    {
+      instructions: ['Make one light run along the row: loop i from 0 to 7 and call show(1 << i);', 'Press Run.'],
+      task: {
+        kind: 'code',
+        checks: [
+          { re: /show\s*\(\s*1\s*<<\s*\w+\s*\)/, hint: 'Call show(1 << i); so only one bit is set.' },
+          { re: /<\s*8\s*;/, hint: 'Loop 8 times: for (int i = 0; i < 8; i++)' },
+        ],
+      },
+      hints: ['1 << 0 is 1, 1 << 1 is 2, 1 << 2 is 4…', 'for (int i = 0; i < 8; i++) { show(1 << i); delay(150); }'],
+      solution: SHIFT_SKETCH.replace(`  for (int n = 0; n < 256; n++) {
+    show(n);      // count from 0 to 255 in binary
+    delay(250);
+  }`, `  for (int i = 0; i < 8; i++) {
+    show(1 << i);  // just bit i
+    delay(150);
+  }`),
+    },
+  ],
+  'pi-reaction': [
+    quiz('Is the circuit different from Python button & LED?', ['Yes, it needs a buzzer', 'No, only the code changes'], 1, 'Same LED on GPIO17 and button on GPIO2. This project is about Python.'),
+    quiz('start = time() is 100.25. When you press, time() is 100.52. What is your reaction time?', ['27 ms', '270 ms', '0.52 s'], 1, '100.52 − 100.25 = 0.27 seconds, which is 270 milliseconds.'),
+    quiz('times is [312, 275]. What is it after times.append(290)?', ['[290]', '[312, 275, 290]', '[290, 312, 275]'], 1, 'append adds to the end of the list.'),
+    run('Play three rounds: wait for the LED, then press the button.', true),
+    {
+      instructions: ['At the end, print your average reaction time: round(sum(times) / len(times)).', 'Print it as Average: … ms, then press Run and play.'],
+      task: {
+        kind: 'code',
+        checks: [
+          { re: /sum\s*\(\s*times\s*\)\s*\/\s*len\s*\(\s*times\s*\)/, hint: 'Work out round(sum(times) / len(times)).' },
+          { re: /print\s*\(\s*f?["'][^"']*Average/, hint: 'Print it with a label, like print(f"Average: {…} ms").' },
+        ],
+      },
+      hints: ['sum(times) adds the list up. len(times) counts it.', 'Add: print(f"Average: {round(sum(times) / len(times))} ms")'],
+      solution: PI_REACTION_SKETCH + 'print(f"Average: {round(sum(times) / len(times))} ms")\n',
+    },
+  ],
+  'pi-alarm': [
+    quiz('Why can Buzzer use on() and off() just like LED?', ['An active buzzer makes its own tone when it gets power', 'The Pi plays music through the pin', 'It is really an LED'], 0, 'An active buzzer has an oscillator inside. A passive one needs a changing signal, like Arduino’s tone().'),
+    quiz('The buzzer’s + leg is on GPIO27. Which header pin is that?', ['Pin 27', 'Pin 13', 'Pin 11'], 1, 'GPIO27 is header pin 13, just below GPIO17 on pin 11.'),
+    quiz('The state is "armed". What makes it change?', ['3 seconds passing', 'The door opening (button pressed)', 'Nothing, it stays armed'], 1, 'In the armed state, only door.is_pressed can move it on, to "alarm".'),
+    run('Wait for “Armed”, hold the button to open the door, then let go and wait for it to re-arm.', true),
+    {
+      instructions: ['Add a "warning" state. When the door opens, set state = "warning" and print("Warning: disarm now!").', 'In the warning state, blink the LED. After 3 seconds, switch to "alarm".', 'Run it and keep the door open until the alarm sounds.'],
+      task: {
+        kind: 'code',
+        checks: [
+          { re: /state\s*=\s*["']warning["']/, hint: 'When the door opens, set state = "warning" instead of "alarm".' },
+          { re: /state\s*==\s*["']warning["']/, hint: 'Add an elif state == "warning": block.' },
+          { re: /print\s*\(\s*f?["'][^"']*[Ww]arning/, hint: 'Print a warning message, like print("Warning: disarm now!").' },
+          { re: /state\s*=\s*["']alarm["']/, hint: 'The warning state should move to "alarm" after 3 seconds.' },
+        ],
+      },
+      hints: ['In the armed block: state = "warning", since = now, print("Warning: disarm now!")', 'New block: elif state == "warning": status.toggle(), and if now - since > 3: state = "alarm" and since = now'],
+      solution: PI_ALARM_SKETCH.replace(`        if door.is_pressed:
+            state = "alarm"
+            since = now
+            print("Door opened!")`, `        if door.is_pressed:
+            state = "warning"
+            since = now
+            print("Warning: disarm now!")
+    elif state == "warning":
+        status.toggle()
+        if now - since > 3:
+            state = "alarm"
+            since = now
+            status.on()
+            print("Door opened!")`),
     },
   ],
 }

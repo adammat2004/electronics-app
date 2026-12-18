@@ -24,7 +24,7 @@ interface Tok {
   line: number
 }
 
-const OPS = ['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '<', '>', '=', '!', '+', '-', '*', '/', '%', '(', ')', '{', '}', ';', ',', '.']
+const OPS = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '<', '>', '=', '!', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '{', '}', '[', ']', ';', ',', '.']
 
 class ParseError extends Error {
   line: number
@@ -57,6 +57,11 @@ function tokenize(src: string): Tok[] {
       while (j < src.length && /[0-9a-fA-F]/.test(src[j])) j++
       toks.push({ kind: 'num', text: String(parseInt(src.slice(i + 2, j), 16)), line })
       i = j
+    } else if (c === '0' && /[bB]/.test(src[i + 1] ?? '') && /[01]/.test(src[i + 2] ?? '')) {
+      let j = i + 2
+      while (j < src.length && /[01]/.test(src[j])) j++
+      toks.push({ kind: 'num', text: String(parseInt(src.slice(i + 2, j), 2)), line })
+      i = j
     } else if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
       let j = i
       while (j < src.length && /[0-9]/.test(src[j])) j++
@@ -87,7 +92,10 @@ function tokenize(src: string): Tok[] {
     } else if (/[A-Za-z_]/.test(c)) {
       let j = i
       while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++
-      toks.push({ kind: 'id', text: src.slice(i, j), line })
+      const word = src.slice(i, j)
+      // Arduino's B10110 binary constants
+      if (/^B[01]{1,8}$/.test(word)) toks.push({ kind: 'num', text: String(parseInt(word.slice(1), 2)), line })
+      else toks.push({ kind: 'id', text: word, line })
       i = j
     } else {
       const op = OPS.find((o) => src.startsWith(o, i))
@@ -106,13 +114,17 @@ export type Expr =
   | { k: 'num'; v: number; f: boolean }
   | { k: 'str'; v: string; line: number }
   | { k: 'var'; name: string; line: number }
+  | { k: 'idx'; name: string; index: Expr; line: number }
   | { k: 'call'; name: string; args: Expr[]; line: number; obj?: string; user?: boolean }
-  | { k: 'un'; op: '!' | '-'; e: Expr }
+  | { k: 'un'; op: '!' | '-' | '~'; e: Expr }
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
 
+type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>=' | '++' | '--'
+const ASSIGN_OPS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>='])
+
 export type Stmt =
-  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number }
-  | { k: 'assign'; name: string; op: '=' | '+=' | '-=' | '*=' | '/=' | '++' | '--'; e: Expr | null; line: number }
+  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number; size?: Expr | null; items?: Expr[] }
+  | { k: 'assign'; name: string; op: AssignOp; e: Expr | null; line: number; index?: Expr }
   | { k: 'call'; call: Extract<Expr, { k: 'call' }>; line: number }
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
@@ -203,22 +215,22 @@ export interface Program {
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
 const TYPES = new Set(['volatile', 'int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
-const STATEMENT_CALLS = new Set(['pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
-const VALUE_CALLS = new Set(['digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
+const STATEMENT_CALLS = new Set(['shiftOut', 'pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
+const VALUE_CALLS = new Set(['bitRead', 'digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
 const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
 /** How many values each call takes: [fewest, most]. */
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
-  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0],
+  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0], shiftOut: [4, 4], bitRead: [2, 2],
   attachInterrupt: [3, 3], detachInterrupt: [1, 1], interrupts: [0, 0], noInterrupts: [0, 0], digitalPinToInterrupt: [1, 1],
 }
 const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
 const EDGES = new Set(['RISING', 'FALLING', 'CHANGE', 'LOW'])
-export const CONSTANTS: Record<string, number> = { RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
+export const CONSTANTS: Record<string, number> = { MSBFIRST: 1, LSBFIRST: 0, RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
-const PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
+const PREC: Record<string, number> = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
 
 type CallExpr = Extract<Expr, { k: 'call' }>
 const methodOf = (c: CallExpr): Method | undefined => {
@@ -411,6 +423,27 @@ class Parser {
     const nameTok = this.next()
     if (nameTok.kind !== 'id') throw new ParseError(nameTok.line, 'Expected a variable name.')
     if (NOT_YET[nameTok.text]) throw new ParseError(nameTok.line, `The simulator doesn't support ${NOT_YET[nameTok.text]} yet.`)
+    if (this.is('[')) {
+      // An array: int pins[3] = {9, 10, 11}; or byte digits[] = {...};
+      this.next()
+      const size = this.is(']') ? null : this.expr()
+      this.expect(']', '"]" to close the array size')
+      let items: Expr[] = []
+      if (this.is('=')) {
+        this.next()
+        this.expect('{', '"{" with the list of values')
+        while (!this.is('}')) {
+          items.push(this.expr())
+          if (this.is(',')) this.next()
+          else break
+        }
+        this.expect('}', '"}" to close the list')
+      }
+      if (!size && !items.length) throw new ParseError(line, `Give ${nameTok.text} a size, like ${nameTok.text}[8], or a list of values.`)
+      if (items.some((x) => x.k === 'str')) throw new ParseError(line, 'Arrays in the simulator hold numbers, not text.')
+      if (semi) this.expect(';')
+      return { k: 'decl', name: nameTok.text, init: null, float, line, size, items }
+    }
     let init: Expr | null = null
     if (this.is('=')) {
       this.next()
@@ -482,14 +515,20 @@ class Parser {
   assign(semi: boolean): Stmt {
     const t = this.next()
     if (t.kind !== 'id') throw new ParseError(t.line, `Unexpected "${t.text}".`)
+    let index: Expr | undefined
+    if (this.is('[')) {
+      this.next()
+      index = this.expr()
+      this.expect(']', '"]"')
+    }
     const op = this.next()
     let stmt: Stmt
     if (op.text === '++' || op.text === '--') {
-      stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line }
-    } else if (op.text === '=' || op.text === '+=' || op.text === '-=' || op.text === '*=' || op.text === '/=') {
+      stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line, index }
+    } else if (ASSIGN_OPS.has(op.text)) {
       const e = this.expr()
       if (e.k === 'str') throw new ParseError(t.line, 'Number variables can’t hold text in quotes.')
-      stmt = { k: 'assign', name: t.text, op: op.text, e, line: t.line }
+      stmt = { k: 'assign', name: t.text, op: op.text as AssignOp, e, line: t.line, index }
     } else {
       throw new ParseError(t.line, `The simulator doesn't understand "${t.text} ${op.text}". Check spelling and capital letters.`)
     }
@@ -606,7 +645,7 @@ class Parser {
 
   unary(): Expr {
     const t = this.peek()
-    if (t.text === '!' || t.text === '-') {
+    if (t.text === '!' || t.text === '-' || t.text === '~') {
       this.next()
       return { k: 'un', op: t.text, e: this.unary() }
     }
@@ -633,6 +672,12 @@ class Parser {
       }
       if (NOT_YET[t.text]) throw new ParseError(t.line, `The simulator doesn't support ${NOT_YET[t.text]} yet.`)
       this.next()
+      if (this.is('[')) {
+        this.next()
+        const index = this.expr()
+        this.expect(']', '"]"')
+        return { k: 'idx', name: t.text, index, line: t.line }
+      }
       return { k: 'var', name: t.text, line: t.line }
     }
     throw new ParseError(t.line, t.kind === 'eof' ? 'The code ends too early.' : `Unexpected "${t.text}".`)
@@ -649,6 +694,10 @@ function checkNames(prog: Program) {
       return
     }
     if (e.k === 'var' && !scope.has(e.name)) throw new ParseError(e.line, `"${e.name}" hasn't been declared. Add a line like: int ${e.name} = 0;`)
+    if (e.k === 'idx') {
+      if (!scope.has(e.name)) throw new ParseError(e.line, `"${e.name}" hasn't been declared. Add a line like: int ${e.name}[4] = {0, 0, 0, 0};`)
+      visitE(e.index, scope)
+    }
     if (e.k === 'call') e.args.forEach((x) => visitE(x, scope))
     if (e.k === 'un') visitE(e.e, scope)
     if (e.k === 'bin') {
@@ -660,9 +709,12 @@ function checkNames(prog: Program) {
     for (const s of list) {
       if (s.k === 'decl') {
         if (s.init) visitE(s.init, scope)
+        if (s.size) visitE(s.size, scope)
+        s.items?.forEach((x) => visitE(x, scope))
         scope.add(s.name)
       } else if (s.k === 'assign') {
         if (!scope.has(s.name)) throw new ParseError(s.line, `"${s.name}" hasn't been declared. Add a line like: int ${s.name} = 0;`)
+        if (s.index) visitE(s.index, scope)
         if (s.e) visitE(s.e, scope)
       } else if (s.k === 'call') visitE(s.call, scope)
       else if (s.k === 'return') {
@@ -743,6 +795,8 @@ export interface PinState {
   servo?: number
   /** Frequency in Hz while tone() plays on this pin. */
   tone?: number
+  /** On a shiftOut() data pin: the byte latched into a 74HC595, bit 0 = output Q0. */
+  shift?: number
 }
 
 export const PWM_PINS = new Set([3, 5, 6, 9, 10, 11])
@@ -818,6 +872,21 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     else vars.set(name, v)
   }
   const floats = new Set<string>()
+  const arrays = new Map<string, number[]>() // global arrays
+  let localArrays: Map<string, number[]> | null = null
+  const getArr = (name: string, line: number) => {
+    const a = localArrays?.get(name) ?? arrays.get(name)
+    if (!a) throw new RuntimeError(line, `${name} isn't a list. Declare it with square brackets, like int ${name}[4] = {1, 2, 3, 4};`)
+    return a
+  }
+  const slot = (name: string, index: Expr, line: number) => {
+    const a = getArr(name, line)
+    const i = Math.trunc(evalE(index))
+    if (i < 0 || i >= a.length) throw new RuntimeError(line, `${name}[${i}] is outside the list. ${name} has ${a.length} items, numbered 0 to ${a.length - 1}.`)
+    return { a, i }
+  }
+  /** A shiftOut() waiting for the latch pin to go HIGH. */
+  let pendingShift: { data: number; clock: number; value: number } | null = null
   let serialBegun = false
   const servos = new Map(program.objects.filter((o) => o.cls === 'Servo').map((o) => [o.name, { pin: null as number | null, angle: 90 }]))
   interface Lcd { addr: number; cols: number; rows: number; ready: boolean; backlight: boolean; cx: number; cy: number; chars: string[][] }
@@ -859,6 +928,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       case 'var': return floats.has(e.name)
       case 'un': return e.op === '-' && isF(e.e)
       case 'bin': return ['+', '-', '*', '/'].includes(e.op) && (isF(e.a) || isF(e.b))
+      case 'idx': return floats.has(e.name)
       case 'call': return (!!e.user && program.functions[e.name]?.returns === 'float') || !!methodOf(e)?.float || (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
       default: return false
     }
@@ -903,7 +973,11 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         if (e.name in CONSTANTS) return CONSTANTS[e.name]
         return 0
       case 'un':
-        return e.op === '!' ? (evalE(e.e) ? 0 : 1) : -evalE(e.e)
+        return e.op === '!' ? (evalE(e.e) ? 0 : 1) : e.op === '~' ? ~Math.trunc(evalE(e.e)) : -evalE(e.e)
+      case 'idx': {
+        const { a, i } = slot(e.name, e.index, e.line)
+        return a[i]
+      }
       case 'call': {
         if (e.obj) return objCall(e)
         if (e.user) return runSync(callUser(e), 'value')
@@ -912,6 +986,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           case 'millis': return Date.now() - start
           case 'micros': return (Date.now() - start) * 1000
           case 'digitalPinToInterrupt': return a[0] === 2 ? 0 : a[0] === 3 ? 1 : -1
+          case 'bitRead': return (Math.trunc(a[0]) >> Math.trunc(a[1])) & 1
           case 'analogRead': return analogIn(a[0], e.line)
           case 'map':
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
@@ -951,6 +1026,11 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           case '%':
             if (b === 0) throw new RuntimeError(e.line, 'Division by zero.')
             return a % b
+          case '&': return Math.trunc(a) & Math.trunc(b)
+          case '|': return Math.trunc(a) | Math.trunc(b)
+          case '^': return Math.trunc(a) ^ Math.trunc(b)
+          case '<<': return Math.trunc(a) << Math.trunc(b)
+          case '>>': return Math.trunc(a) >> Math.trunc(b)
         }
       }
     }
@@ -1054,6 +1134,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     const f = program.functions[c.name]
     const args = c.args.map(evalE)
     const saved = local
+    const savedArrays = localArrays
+    localArrays = new Map()
     const frame = new Map<string, number>()
     f.params.forEach((p, i) => {
       if (p.float) floats.add(p.name)
@@ -1071,6 +1153,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       throw x
     } finally {
       local = saved
+      localArrays = savedArrays
       depth--
     }
   }
@@ -1116,16 +1199,44 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       if (s.k === 'decl') {
         if (s.float) floats.add(s.name)
         else floats.delete(s.name)
+        if (s.size !== undefined || s.items) {
+          const items = (s.items ?? []).map((x) => (s.float ? evalE(x) : Math.trunc(evalE(x))))
+          const n = s.size ? Math.trunc(evalE(s.size)) : items.length
+          if (n < 1 || n > 1024) throw new RuntimeError(s.line, `A list needs between 1 and 1024 items, not ${n}.`)
+          if (items.length > n) throw new RuntimeError(s.line, `${s.name} has room for ${n} items but you gave ${items.length}.`)
+          const arr = Array.from({ length: n }, (_, i) => items[i] ?? 0)
+          ;(local ? (localArrays ??= new Map()) : arrays).set(s.name, arr)
+          continue
+        }
         const v = s.init ? evalE(s.init) : 0
         ;(local ?? vars).set(s.name, s.float ? v : Math.trunc(v))
       } else if (s.k === 'assign') {
-        const cur = getVar(s.name) ?? 0
+        const target = s.index ? slot(s.name, s.index, s.line) : null
+        const cur = target ? target.a[target.i] : (getVar(s.name) ?? 0)
         const v = s.e ? evalE(s.e) : 0
-        if (s.op === '/=' && v === 0) throw new RuntimeError(s.line, 'Division by zero.')
-        const intDiv = s.op === '/=' && !floats.has(s.name) && !(s.e && isF(s.e))
-        let next = s.op === '=' ? v : s.op === '+=' ? cur + v : s.op === '-=' ? cur - v : s.op === '*=' ? cur * v : s.op === '/=' ? (intDiv ? Math.trunc(cur / v) : cur / v) : s.op === '++' ? cur + 1 : cur - 1
-        if (!floats.has(s.name)) next = Math.trunc(next)
-        setVar(s.name, next)
+        if ((s.op === '/=' || s.op === '%=') && v === 0) throw new RuntimeError(s.line, 'Division by zero.')
+        const isFloat = floats.has(s.name)
+        const intDiv = s.op === '/=' && !isFloat && !(s.e && isF(s.e))
+        const I = Math.trunc
+        let next: number
+        switch (s.op) {
+          case '=': next = v; break
+          case '+=': next = cur + v; break
+          case '-=': next = cur - v; break
+          case '*=': next = cur * v; break
+          case '/=': next = intDiv ? I(cur / v) : cur / v; break
+          case '%=': next = cur % v; break
+          case '&=': next = I(cur) & I(v); break
+          case '|=': next = I(cur) | I(v); break
+          case '^=': next = I(cur) ^ I(v); break
+          case '<<=': next = I(cur) << I(v); break
+          case '>>=': next = I(cur) >> I(v); break
+          case '++': next = cur + 1; break
+          default: next = cur - 1
+        }
+        if (!isFloat) next = I(next)
+        if (target) target.a[target.i] = next
+        else setVar(s.name, next)
       } else if (s.k === 'if') {
         yield* exec(evalE(s.cond) ? s.then : (s.else ?? []))
       } else if (s.k === 'while') {
@@ -1205,7 +1316,29 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           if (pins[pin]?.mode !== 'OUTPUT') warn(`out${pin}`, `Pin ${pin} was never set with pinMode(${pin}, OUTPUT), so on a real board an LED on it would be very dim.`)
           ;(high ? passHigh : passLow).add(pin)
           pins[pin] = { ...pins[pin], high, pwm: undefined }
+          // A rising latch pin copies the shifted byte to the 74HC595's outputs.
+          if (high && pendingShift && pin !== pendingShift.data && pin !== pendingShift.clock) {
+            pins[pendingShift.data] = { ...pins[pendingShift.data], shift: pendingShift.value }
+            pendingShift = null
+          }
           cb.onPins({ ...pins })
+        } else if (name === 'shiftOut') {
+          const data = evalE(args[0])
+          const clock = evalE(args[1])
+          checkPin(data, s.line)
+          checkPin(clock, s.line)
+          const order = evalE(args[2])
+          const raw = Math.trunc(evalE(args[3]))
+          if (raw < 0 || raw > 255) warn('shiftrange', `shiftOut() sends one byte, 0 to 255. ${raw} is cut down to its lowest 8 bits.`)
+          const byte = raw & 255
+          if (pins[data]?.mode !== 'OUTPUT' || pins[clock]?.mode !== 'OUTPUT') warn('shiftmode', 'Set the data, clock and latch pins with pinMode(pin, OUTPUT) before calling shiftOut().')
+          // MSBFIRST sends bit 7 first, so it ends up on Q7: outputs match the bits as written.
+          let value = byte
+          if (order === 0) {
+            value = 0
+            for (let b = 0; b < 8; b++) if (byte & (1 << b)) value |= 1 << (7 - b)
+          }
+          pendingShift = { data, clock, value }
         } else if (name === 'analogWrite') {
           const pin = evalE(args[0])
           checkPin(pin, s.line)
@@ -1239,6 +1372,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   /** setup() or loop(): its own variables, and "return;" ends it early. */
   function* top(list: Stmt[]): Generator<Yield> {
     local = new Map()
+    localArrays = new Map()
     try {
       yield* exec(list)
     } catch (x) {

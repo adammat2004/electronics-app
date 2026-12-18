@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { allCorrect } from '../content/quiz'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -30,7 +31,7 @@ export default function OhmsLaw() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 1 · Foundations</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Ohm's law</h1>
         <p className="lead">One simple rule connects voltage, current and resistance. It is how you work out which resistor keeps an LED from burning out.</p>
       </div>

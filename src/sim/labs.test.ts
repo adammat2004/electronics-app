@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { flashlight } from './flashlight'
+import { gateOut, halfAdder, nibble } from './logic'
 import { response, sample } from './filter'
 import { cameraFrame, track, GOAL_RULE, DEFAULT_RULE, testRule, evaluateRule, trackingScript } from './vision'
 
@@ -44,4 +45,11 @@ test('the exported Python rule agrees with the centre-zone exercise', () => {
   expect(testRule(GOAL_RULE)).toBeNull()
   expect(evaluateRule('print(x)',160).error).toBeTruthy()
   expect(trackingScript(thresholds,GOAL_RULE)).toContain('led.value = bool(' + GOAL_RULE + ')')
+})
+
+test('logic gates and the half adder', () => {
+  expect([[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => +gateOut('XOR', !!a, !!b))).toEqual([0, 1, 1, 0])
+  expect([[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => +gateOut('NAND', !!a, !!b))).toEqual([1, 1, 1, 0])
+  expect(halfAdder(true, true)).toEqual({ sum: false, carry: true })
+  expect(nibble(11).map((b) => +b.on).join('')).toBe('1011')
 })

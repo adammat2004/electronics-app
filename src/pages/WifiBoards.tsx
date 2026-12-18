@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -86,7 +87,7 @@ export default function WifiBoards() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 6 · Connected devices</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Wi-Fi boards: ESP32 and Pico W</h1>
         <p className="lead">The Uno can’t talk to your network on its own. Boards like the ESP32 and the Raspberry Pi Pico W put Wi-Fi on a cheap microcontroller, so a sensor can send readings to your phone from anywhere in the house.</p>
       </div>

@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -80,7 +81,7 @@ export default function PythonGpio() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 4 · Raspberry Pi basics</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Python and GPIO</h1>
         <p className="lead">The Pi’s 40-pin header is its link to the outside world. Python, with the gpiozero library, makes those pins as easy to use as an Arduino’s.</p>
       </div>

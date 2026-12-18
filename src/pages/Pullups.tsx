@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { allCorrect } from '../content/quiz'
 import type React from 'react'
 import { useEffect, useState } from 'react'
@@ -90,7 +91,7 @@ export default function Pullups() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 2 · Inputs and outputs</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Buttons and pull-up resistors</h1>
         <p className="lead">A button seems simple: pressed or not. But an input pin needs help knowing what "not pressed" means.</p>
       </div>

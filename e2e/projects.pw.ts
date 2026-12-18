@@ -32,6 +32,31 @@ async function useInput(page: Page, id: string, coding: boolean) {
     case 'weather':
       await page.getByRole('slider', { name: 'Air pressure' }).press('Home')
       break
+    case 'buzzer-counter':
+      for (let n = 0; n < 2; n++) {
+        await button.press('Space', { delay: 120 })
+        await page.waitForTimeout(450)
+      }
+      break
+    case 'crossing':
+      await button.press('Space', { delay: 200 })
+      await page.waitForTimeout(coding ? 10500 : 5000)
+      break
+    case 'pi-reaction':
+      for (let n = 0; n < 3; n++) {
+        await expect(page.locator('.pin-reading')).toContainText('GPIO17 HIGH', { timeout: 8000 })
+        await button.press('Space', { delay: 120 })
+        await expect(page.locator('.pin-reading', { hasText: 'GPIO17 HIGH' })).toHaveCount(0)
+      }
+      break
+    case 'pi-alarm':
+      await expect(page.locator('.ide-serial')).toContainText('Armed', { timeout: 8000 })
+      await button.focus()
+      await page.keyboard.down('Space')
+      await page.waitForTimeout(coding ? 4500 : 800)
+      await page.keyboard.up('Space')
+      if (!coding) await expect(page.locator('.ide-serial')).toContainText('re-armed', { timeout: 8000 })
+      break
     case 'pi-dashboard': {
       const refresh = page.getByRole('button', { name: 'Refresh' })
       if (coding) await page.getByLabel('Page path').fill('/hot')
@@ -51,6 +76,7 @@ async function useInput(page: Page, id: string, coding: boolean) {
 for (const [id, tasks] of Object.entries(TASKS)) {
   if (id === 'blink-led') continue // covered from the fresh dashboard
   test(`complete every step of ${id} in the simulator`, async ({ page }) => {
+    test.setTimeout(90_000)
     const errors: string[] = []
     page.on('pageerror', e => errors.push(e.message))
     const button = (name: string) => page.getByRole('button', { name, exact: true })

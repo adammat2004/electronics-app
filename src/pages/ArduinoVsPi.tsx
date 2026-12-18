@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
 import type { Question } from '../components/Quiz'
@@ -26,7 +27,7 @@ export default function ArduinoVsPi() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 4 · Raspberry Pi basics</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Arduino vs Raspberry Pi</h1>
         <p className="lead">Both have pins you can wire LEDs and buttons to, but they’re very different machines. Knowing which to reach for saves a lot of frustration.</p>
       </div>

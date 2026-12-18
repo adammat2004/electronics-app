@@ -1,5 +1,5 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
 import type { Question } from '../components/Quiz'
 import SerialMonitor from '../components/SerialMonitor'
@@ -75,7 +75,7 @@ export default function AnalogRead() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 3 · Sensors and analog</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Analog read and the serial monitor</h1>
         <p className="lead">Digital pins only see HIGH or LOW. The six analog pins, A0 to A5, measure any voltage from 0 to 5 V and turn it into a number your code can use.</p>
       </div>

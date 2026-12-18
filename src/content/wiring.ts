@@ -41,6 +41,12 @@ export const WIRING: Record<string, Placement[]> = {
     wire('a16', 'top-:12', 'Pressing the switch will connect the input to ground.'),
   ],
   'build-traffic-light': [...led(12), ground, ...led(11, 9, 'yellow', 11), ...led(10, 16, 'green', 17)],
+  'build-crossing': [
+    ...led(12), ground, ...led(11, 9, 'yellow', 11), ...led(10, 16, 'green', 17),
+    plug('button', 'e24', 'Bridge the centre gap with the WAIT button.'),
+    wire('uno:D2', 'a24', 'Read the button with pin 2.'),
+    wire('a26', 'top-:20', 'Pressing the button connects pin 2 to ground.'),
+  ],
   'build-dimmer': [...led(9, 14, 'red', 15), ground, ...power, ...pot],
   'build-night-light': [
     ...led(9, 14, 'red', 15), ground, ...power,

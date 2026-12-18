@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Breadboard, { type HoleId } from '../components/hardware/Breadboard'
@@ -73,7 +74,7 @@ export default function BreadboardLesson() {
   return (
     <div className="page" style={{ gap: 28 }}>
       <div className="stack" style={{ gap: 10, maxWidth: 820 }}>
-        <Link to="/path" className="eyebrow">Level 1 · Foundations</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Reading a breadboard</h1>
         <p className="lead">A breadboard lets you build circuits by pushing parts into holes, with no soldering. The trick is knowing which holes are joined underneath.</p>
       </div>

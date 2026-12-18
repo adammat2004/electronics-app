@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -48,7 +49,7 @@ export default function Transistors() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 5 · Motors and power</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Transistors as switches</h1>
         <p className="lead">A transistor is an electrically controlled switch. A tiny current from a pin into its base lets a much bigger current flow through it, enough for motors, buzzers and strips of LEDs.</p>
       </div>

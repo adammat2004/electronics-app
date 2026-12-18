@@ -26,10 +26,16 @@ const Interrupts = lazy(() => import('./pages/Interrupts'))
 const Library = lazy(() => import('./pages/Library'))
 const WifiBoards = lazy(() => import('./pages/WifiBoards'))
 const MotorPower = lazy(() => import('./pages/MotorPower'))
+const Binary = lazy(() => import('./pages/Binary'))
+const LogicGates = lazy(() => import('./pages/LogicGates'))
+const Millis = lazy(() => import('./pages/Millis'))
+const Power = lazy(() => import('./pages/Power'))
+const Capacitors = lazy(() => import('./pages/Capacitors'))
 
 const Flashlight = lazy(() => import('./labs/Flashlight'))
 const FilterLab = lazy(() => import('./labs/FilterLab'))
 const Vision = lazy(() => import('./labs/Vision'))
+const LogicLab = lazy(() => import('./labs/LogicLab'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -72,12 +78,18 @@ export default function App() {
           <Route path="theory/interrupts" element={<Interrupts />} />
           <Route path="theory/wifi-boards" element={<WifiBoards />} />
           <Route path="theory/motor-power" element={<MotorPower />} />
+          <Route path="theory/binary" element={<Binary />} />
+          <Route path="theory/logic-gates" element={<LogicGates />} />
+          <Route path="theory/millis" element={<Millis />} />
+          <Route path="theory/power" element={<Power />} />
+          <Route path="theory/capacitors" element={<Capacitors />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
           <Route path="pi/serial" element={<PiSerial />} />
           <Route path="projects/flashlight" element={<Flashlight />} />
           <Route path="projects/active-filter" element={<FilterLab />} />
           <Route path="projects/vision-tracker" element={<Vision />} />
+          <Route path="projects/logic-lab" element={<LogicLab />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

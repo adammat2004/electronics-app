@@ -7,6 +7,7 @@ import { TASKS, failedCheck } from '../content/tasks'
 import { useProjectProgress } from '../state/progress'
 import { useSimulation } from '../sim/useSimulation'
 import { remainingTask } from '../sim/observe'
+import { useBuzzer } from '../sim/useBuzzer'
 import { describeLightLevel, lightReading, potReading, tmp36Reading } from '../sim/analog'
 import type { CheckResult } from '../sim/build'
 import type { Look } from '../components/AnalogCircuits'
@@ -62,11 +63,12 @@ function ProjectPage({ project }: { project: Project }) {
   const board = useRef<HTMLElement>(null)
   const editor = useRef<HTMLElement>(null)
   const {
-    pressed, setPressed, running, pins, line, warning, runError, look, setLook, lcd,
+    pressed, setPressed, running, finished, pins, line, warning, runError, look, setLook, lcd,
     serial, setSerial, python, parsed, serving, run, stop, requestPage, brightness, pinSummary, measurements,
   } = useSimulation(project, code, sim)
   const motor = id === 'servo-dial' || id === 'fan'
   const usesSerial = /Serial\s*\./.test(code) || python
+  const { soundOn, toggleSound } = useBuzzer(project.sound, pins, sim && running)
   const chooseCircuit = (own: boolean, edit = own) => {
     stop()
     setEditBoard(edit)
@@ -126,7 +128,7 @@ function ProjectPage({ project }: { project: Project }) {
   }
   const badCode = task.kind === 'code' ? failedCheck(task, code) : null
   const pending = remainingTask(id, task.kind === 'code', measurements)
-  const autoPass = sim && running && !runError && !isPassed && !blocked && !pending && !badCode &&
+  const autoPass = sim && (running || finished) && !runError && !isPassed && !blocked && !pending && !badCode &&
     (task.kind === 'run' || task.kind === 'code')
   const success = task.kind === 'code' ? 'Your change worked in the simulator.' : 'The circuit responded as expected.'
   useEffect(() => {
@@ -149,7 +151,7 @@ function ProjectPage({ project }: { project: Project }) {
     if (badCode) return fail(badCode.hint)
     if (!parsed.ok) return fail(`Check line ${parsed.error.line}. ${parsed.error.message}`)
     if (!sim) return pass(task.kind === 'run' ? 'Hardware test recorded.' : 'Code checked. Test your changes on your board.')
-    if (!running) return tryRun()
+    if (!running && !finished) return tryRun()
     if (pending) return fail(pending)
     pass(success)
   }
@@ -249,8 +251,13 @@ function ProjectPage({ project }: { project: Project }) {
             {sim && running && pinSummary && <span className="pin-reading">{pinSummary}</span>}
             {!editing && id === 'blink-led' && <BlinkTutor step={step} />}
           </div>
-          {sim && !editing && (project.analog || project.env || project.web || project.buttonPin !== undefined) && (
+          {sim && !editing && (project.analog || project.env || project.web || project.buttonPin !== undefined || project.sound !== undefined) && (
             <div className="ide-controls">
+              {project.sound !== undefined && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
+                  <input type="checkbox" checked={soundOn} onChange={toggleSound} /> Play the buzzer through my speakers
+                </label>
+              )}
               {project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
               {project.env && <EnvSliders look={look} setLook={setLook} />}
               {project.web && <PiBrowser serving={serving} request={requestPage} />}

@@ -1316,6 +1316,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     }
     return num(v, line)
   }
+  /** min(a, b) or min(a_list): the values to compare. */
+  const items = (args: Value[], fn: string, line: number, emptyOk = false): Value[] => {
+    const one = args.length === 1 ? args[0] : null
+    const xs = typeof one === 'object' && one !== null && one.t === 'list' ? one.items : args
+    if (!xs.length && !emptyOk) throw err(line, 'ValueError', `${fn}() got an empty list.`)
+    return xs
+  }
   const BUILTINS: Record<string, Value> = {
     print: native('print', (args, kw) => {
       const sep = kw.sep !== undefined ? pyStr(kw.sep) : ' '
@@ -1357,8 +1364,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       const d = toInt(args[1], line)
       return fl(Math.round(v * 10 ** d) / 10 ** d)
     }),
-    min: native('min', (args, _kw, line) => args.reduce((a, b) => (num(b, line) < num(a, line) ? b : a))),
-    max: native('max', (args, _kw, line) => args.reduce((a, b) => (num(b, line) > num(a, line) ? b : a))),
+    min: native('min', (args, _kw, line) => items(args, 'min', line).reduce((a, b) => (num(b, line) < num(a, line) ? b : a))),
+    max: native('max', (args, _kw, line) => items(args, 'max', line).reduce((a, b) => (num(b, line) > num(a, line) ? b : a))),
+    sum: native('sum', (args, _kw, line) => {
+      const xs = items(args, 'sum', line, true)
+      const total = xs.reduce<number>((t, x) => t + num(x, line), 0)
+      return xs.some(isFloat) ? fl(total) : total
+    }),
     __name__: '__main__',
     input: native('input', (_a, _k, line) => {
       throw err(line, 'RuntimeError', 'input() needs a keyboard on the Pi. The simulator can’t type for you, so set the value in the code instead.')

@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { allCorrect } from '../content/quiz'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -39,7 +40,7 @@ export default function SeriesParallel() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 1 · Foundations</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Series and parallel circuits</h1>
         <p className="lead">There are two ways to connect parts: one after another, or side by side. Which one you pick changes how current and voltage are shared.</p>
       </div>

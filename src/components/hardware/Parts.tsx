@@ -391,3 +391,94 @@ export function Lcd1602({ gnd, vcc, sda, scl, body, lines, backlight = false }: 
     </g>
   )
 }
+
+/** 12 mm piezo buzzer seen from above: + leg first. Rings pulse while it sounds. */
+export function Piezo({ plus, minus, sounding = false }: { plus: Point; minus: Point; sounding?: boolean }) {
+  const cx = (plus.x + minus.x) / 2
+  const cy = (plus.y + minus.y) / 2
+  return (
+    <g>
+      <title>Piezo buzzer (+ leg to the pin, − leg to GND){sounding ? ': beeping' : ''}</title>
+      {[plus, minus].map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2" fill="#8A9099" />)}
+      {sounding && [0, 1].map((i) => (
+        <circle key={i} cx={cx} cy={cy} r="34" fill="none" stroke="#7C5CFC" strokeWidth="2" opacity="0.6">
+          <animate attributeName="r" from="32" to="54" dur="0.8s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
+          <animate attributeName="opacity" from="0.6" to="0" dur="0.8s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
+        </circle>
+      ))}
+      <circle cx={cx + 2} cy={cy + 3} r="30" fill="#000" opacity="0.2" />
+      <circle cx={cx} cy={cy} r="30" fill="#232427" />
+      <circle cx={cx} cy={cy} r="29" fill="none" stroke="#45474C" strokeWidth="1.5" />
+      <circle cx={cx} cy={cy} r="6" fill="#0E0F10" />
+      <circle cx={cx} cy={cy} r="12" fill="none" stroke="#323438" strokeWidth="1" />
+      <text x={cx - 18} y={cy - 12} fontSize="11" fontWeight="700" fill="#C9CDD3" fontFamily="Inter, sans-serif">+</text>
+      <ellipse cx={cx - 10} cy={cy - 14} rx="10" ry="5" fill="#fff" opacity="0.08" />
+    </g>
+  )
+}
+
+const SEGMENTS: Record<string, string> = {
+  a: 'M-11 -33 L11 -33 L14 -30 L11 -27 L-11 -27 L-14 -30 Z',
+  b: 'M15 -29 L18 -26 L17 -3 L14 0 L11 -3 L12 -26 Z',
+  c: 'M14 2 L17 5 L16 27 L13 30 L10 27 L11 5 Z',
+  d: 'M-13 30 L9 30 L12 33 L9 36 L-13 36 L-16 33 Z',
+  e: 'M-15 2 L-12 5 L-13 27 L-16 30 L-19 27 L-18 5 Z',
+  f: 'M-14 -29 L-11 -26 L-12 -3 L-15 0 L-18 -3 L-17 -26 Z',
+  g: 'M-12 -2 L10 -2 L13 1 L10 4 L-12 4 L-15 1 Z',
+}
+
+/**
+ * A 0.56" common-cathode 7-segment display straddling the channel. Five pins on
+ * top (g, f, COM, a, b) and five underneath (e, d, COM, c, dp), as on a 5161AS.
+ * `lit` lists the segments a–g that are on.
+ */
+export function SevenSegment({ top, bottom, lit, color = '#FF3B30' }: { top: Point[]; bottom: Point[]; lit: boolean[]; color?: string }) {
+  const cx = (top[0].x + top[4].x) / 2
+  const cy = (top[0].y + bottom[0].y) / 2
+  const w = top[4].x - top[0].x + 22
+  const h = bottom[0].y - top[0].y + 10
+  const on = lit.map(Boolean)
+  return (
+    <g>
+      <title>{`7-segment display. Lit segments: ${'abcdefg'.split('').filter((_, i) => on[i]).join(', ') || 'none'}`}</title>
+      {[...top, ...bottom].map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2" fill="#8A9099" />)}
+      <rect x={cx - w / 2 + 2} y={cy - h / 2 + 3} width={w} height={h} rx="3" fill="#000" opacity="0.2" />
+      <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx="3" fill="#1D1E21" stroke="#3A3C41" />
+      <g transform={`translate(${cx} ${cy}) skewX(-8) scale(${Math.min(1.25, (h - 10) / 76)})`}>
+        {'abcdefg'.split('').map((s, i) => (
+          <path key={s} d={SEGMENTS[s]} fill={on[i] ? color : '#3B2A2A'} style={on[i] ? { filter: `drop-shadow(0 0 4px ${color})` } : undefined} />
+        ))}
+        <circle cx="22" cy="34" r="3" fill="#3B2A2A" />
+      </g>
+    </g>
+  )
+}
+
+/**
+ * A 74HC595 shift register in a 16-pin DIP straddling the channel, notch on the
+ * left. `top` holds pins 16 → 9 left to right, `bottom` pins 1 → 8.
+ */
+export function ShiftRegister({ top, bottom }: { top: Point[]; bottom: Point[] }) {
+  const x0 = top[0].x - 8
+  const x1 = top[7].x + 8
+  const y0 = top[0].y + 6
+  const y1 = bottom[0].y - 6
+  const cy = (y0 + y1) / 2
+  return (
+    <g>
+      <title>74HC595 shift register. Top, left to right: VCC, Q0, DS, OE, ST_CP (latch), SH_CP (clock), MR, Q7′. Bottom: Q1–Q7, GND.</title>
+      {[...top, ...bottom].map((p, i) => (
+        <g key={i}>
+          <rect x={p.x - 2.5} y={Math.min(p.y, i < 8 ? y0 : y1) - (i < 8 ? 0 : 0)} width="5" height={Math.abs((i < 8 ? y0 : y1) - p.y)} fill="#B8BCC2" />
+          <circle cx={p.x} cy={p.y} r="2" fill="#8A9099" />
+        </g>
+      ))}
+      <rect x={x0 + 2} y={y0 + 3} width={x1 - x0} height={y1 - y0} rx="2" fill="#000" opacity="0.22" />
+      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} rx="2" fill="#26272B" />
+      <rect x={x0} y={y0} width={x1 - x0} height="3" fill="#fff" opacity="0.06" />
+      <path d={`M${x0} ${cy - 6} A6 6 0 0 1 ${x0} ${cy + 6}`} fill="#121316" />
+      <circle cx={x0 + 9} cy={y1 - 7} r="2.4" fill="#121316" />
+      <text x={(x0 + x1) / 2} y={cy + 4} textAnchor="middle" fontSize="10" fontWeight="600" fill="#C9CDD3" fontFamily="'JetBrains Mono', monospace" letterSpacing="0.5">74HC595</text>
+    </g>
+  )
+}

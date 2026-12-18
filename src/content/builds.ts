@@ -52,6 +52,16 @@ export const TRAFFIC_BUILD: Challenge = {
   ),
 }
 
+export const CROSSING_BUILD: Challenge = {
+  ...TRAFFIC_BUILD,
+  id: 'build-crossing',
+  title: 'Pedestrian crossing',
+  brief: 'The traffic light (red on pin 12, yellow on 11, green on 10, each with its own 220 Ω resistor) plus a WAIT button across the middle gap, wired between pin 2 and GND.',
+  parts: { ...TRAFFIC_BUILD.parts, SW1: { kind: 'button', label: 'the WAIT button' } },
+  alternatives: combine(TRAFFIC_BUILD.alternatives, chain('uno:D2', [BTN('SW1')], 'uno:GND')),
+  buttonPin: 2,
+}
+
 /**
  * A transistor switch: pin 9 drives the base through 1 kΩ, and the
  * transistor connects the LED's circuit (powered from 5V) to GND.
@@ -153,4 +163,4 @@ export const WEATHER_BUILD: Challenge = {
   i2c: true,
 }
 
-export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD, SERVO_BUILD, FAN_BUILD, WEATHER_BUILD]
+export const BUILD_CHALLENGES = [BLINK_BUILD, BUTTON_BUILD, FADER_BUILD, TRAFFIC_BUILD, CROSSING_BUILD, DIMMER_BUILD, NIGHT_BUILD, THERMO_BUILD, TRANSISTOR_BUILD, SERVO_BUILD, FAN_BUILD, WEATHER_BUILD]

@@ -17,6 +17,8 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     setPressedState(v)
   }
   const [running, setRunning] = useState(false)
+  /** The last run reached the end of the script by itself (Python only). */
+  const [finished, setFinished] = useState(false)
   const [pins, setPins] = useState<Record<number, PinState>>({})
   const [line, setLine] = useState<number | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
@@ -43,6 +45,7 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     runner.current?.stop()
     runner.current = null
     setRunning(false)
+    setFinished(false)
     setLine(null)
     setPins({})
     setLcd(null)
@@ -85,7 +88,7 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     const output = (t: string) => setSerial(s => appendSerial(s, t))
     const common = { readInput, i2c, readEnv, onPins, onLine: setLine, onWarning: setWarning, onError }
     runner.current = python
-      ? runPython(parsed.program as Stmt[], { ...common, onServing: setServing, onOutput: output, onDone: () => { setRunning(false); setLine(null) } })
+      ? runPython(parsed.program as Stmt[], { ...common, onServing: setServing, onOutput: output, onDone: () => { setRunning(false); setFinished(true); setLine(null) } })
       : runProgram(parsed.program as Program, { ...common, readAnalog, onLcd: (_name, v) => setLcd(v), onSerial: output })
   }
 
@@ -129,7 +132,7 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     .map(([n, s]) => `${pinNames(Number(n))} ${s.servo !== undefined ? s.servo + '°' : s.pwm !== undefined ? 'PWM ' + s.pwm : s.high ? 'HIGH' : 'LOW'}`)
     .join(' · ')
   return {
-    pressed, setPressed, running, pins, line, warning, runError, look, setLook, lcd,
+    pressed, setPressed, running, finished, pins, line, warning, runError, look, setLook, lcd,
     serial, setSerial, python, parsed, serving, run, stop, requestPage, brightness, pinSummary,
     measurements: { evidence, inputChanged, serial, lcdText: lcd?.connected ? lcd.lines.join(' ') : '' },
   }

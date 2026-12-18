@@ -28,6 +28,11 @@ export const CONCEPTS = [
   concept('datasheets', 'Reading a datasheet', 'Find the pinout, limits and settings for a new part.', 10),
   concept('interrupts', 'Interrupts', 'Catch a button press while the program is waiting.', 10),
   concept('wifi-boards', 'Wi-Fi boards', 'Compare the ESP32 and Pico W for a networked sensor.', 8),
+  concept('binary', 'Binary and bits', 'Count with switches and see why 255 is a magic number.', 8),
+  concept('logic-gates', 'Logic gates', 'Combine on and off with AND, OR, NOT and XOR.', 10),
+  concept('millis', 'Doing two things at once', 'Replace delay() with millis(), debounce a button and use states.', 12),
+  concept('power', 'Power and watts', 'Work out how much power a part uses, and how hot it gets.', 8),
+  concept('capacitors', 'Capacitors', 'Watch a capacitor charge through a resistor, and time it.', 10),
 ]
 
 export type Concept = typeof CONCEPTS[number]
@@ -45,32 +50,40 @@ function level(n: number, name: string, difficulty: Difficulty, summary: string,
 export const LEVELS = [
   level(1, 'Foundations', 'Beginner', 'Follow the current through a circuit, then switch it with code.', [
     project('blink-led', 'Blink an LED', 'Wire your first circuit and write an Arduino program to make an LED blink.', 'Arduino', 20, 6, 'sky', ['ohms-law', 'breadboard', 'digital-pins'], 'LED polarity, resistance, C++ loops'),
-    project('flashlight', 'Pocket flashlight', 'Build a battery-powered LED circuit and find the right resistance for a pocket light.', 'Circuits', 15, 5, 'lemon', ['series-parallel', 'ohms-law'], 'Battery, switch, current, series wiring'),
+    project('flashlight', 'Pocket flashlight', 'Build a battery-powered LED circuit and find the right resistance for a pocket light.', 'Circuits', 15, 5, 'lemon', ['series-parallel', 'ohms-law', 'power'], 'Battery, switch, current, series wiring, power'),
   ]),
   level(2, 'Inputs and outputs', 'Beginner', 'Read a button, control brightness and time a sequence.', [
     project('button-led', 'Button-controlled LED', 'Light an LED when you press a button, then reverse the logic.', 'Arduino', 20, 6, 'pink', ['pullups', 'digital-pins', 'breadboard'], 'Digital input, conditional logic'),
     project('fader', 'LED fader', 'Use a loop to make an LED brighten and dim in a steady rhythm.', 'Arduino', 20, 5, 'lilac', ['pwm', 'digital-pins'], 'PWM, for loops, timing'),
     project('traffic-light', 'Traffic light', 'Program a traffic light sequence with three LEDs and timed delays.', 'Arduino', 25, 5, 'mint', ['series-parallel', 'digital-pins'], 'Series circuits, digital outputs, sequencing'),
   ]),
-  level(3, 'Sensors and analog', 'Intermediate', 'Turn changes in light, heat and position into useful readings.', [
+  level(3, 'Logic, timing and displays', 'Intermediate', 'Think in bits, juggle tasks without delay() and drive more outputs than you have pins.', [
+    project('logic-lab', 'Logic gate lab', 'Count in binary with switches, then build AND, OR, XOR and a circuit that adds.', 'Circuits', 20, 5, 'lilac', ['binary', 'logic-gates'], 'Binary, truth tables, logic gates, half adder'),
+    project('buzzer-counter', 'Buzzer and 7-segment counter', 'Count button presses on a 7-segment display and beep with tone().', 'Arduino', 30, 5, 'peach', ['binary', 'pullups', 'digital-pins'], 'tone(), arrays, 7-segment display, piezo buzzer'),
+    project('crossing', 'Pedestrian crossing', 'Add a WAIT button to the traffic light that answers instantly, using millis() instead of delay().', 'Arduino', 35, 6, 'mint', ['millis', 'pullups', 'capacitors'], 'millis(), debouncing, state machines'),
+    project('shift-register', 'Eight LEDs, three pins', 'Use a 74HC595 shift register to drive eight LEDs and count in binary.', 'Arduino', 35, 5, 'sky', ['binary', 'logic-gates'], '74HC595, shiftOut(), bytes, bit maths'),
+  ]),
+  level(4, 'Sensors and analog', 'Intermediate', 'Turn changes in light, heat and position into useful readings.', [
     project('dimmer', 'Potentiometer dimmer', 'Use a dial to control the brightness of an LED.', 'Arduino', 25, 5, 'peach', ['dividers', 'analog-read', 'pwm'], 'Analog input, mapping values'),
     project('night-light', 'Automatic night light', 'Make a light that switches on as the room gets dark.', 'Arduino', 30, 6, 'lemon', ['dividers', 'analog-read', 'pwm'], 'Light sensor, voltage dividers, thresholds'),
     project('thermometer', 'Digital thermometer', 'Convert a sensor voltage into degrees and trigger a warning light.', 'Arduino', 30, 5, 'pink', ['analog-read', 'datasheets'], 'TMP36, temperature, serial data'),
   ]),
-  level(4, 'Raspberry Pi basics', 'Intermediate', 'Control real pins with Python and respond to events.', [
+  level(5, 'Raspberry Pi basics', 'Intermediate', 'Control real pins with Python and respond to events.', [
     project('pi-blink', 'Python button & LED', 'Control an LED with Python and a push button on the Raspberry Pi.', 'Raspberry Pi', 30, 5, 'sky', ['python-gpio', 'arduino-vs-pi', 'pullups'], 'GPIO, Python, event handlers'),
+    project('pi-reaction', 'Python reaction game', 'Write a two-round reflex game in Python with random waits, timing and a high score.', 'Raspberry Pi', 30, 5, 'lemon', ['python-gpio', 'arduino-vs-pi'], 'Python functions, lists, random, time.time()'),
+    project('pi-alarm', 'Door alarm', 'Arm and disarm a buzzer alarm with a button, using a state machine in Python.', 'Raspberry Pi', 35, 5, 'pink', ['python-gpio', 'millis', 'pullups'], 'gpiozero Buzzer, states, callbacks'),
   ]),
-  level(5, 'Motors and power', 'Intermediate', 'Move a servo and switch a motor with a transistor.', [
+  level(6, 'Motors and power', 'Intermediate', 'Move a servo and switch a motor with a transistor.', [
     project('servo-dial', 'Servo motor control', 'Turn a dial to control a servo motor’s position in real time.', 'Arduino', 35, 5, 'peach', ['motor-power', 'analog-read', 'dividers'], 'Servo pulses, angles, mapping values'),
-    project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 40, 5, 'mint', ['transistors', 'motor-power', 'pwm'], 'Transistors, flyback diodes, motor control'),
+    project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 40, 5, 'mint', ['transistors', 'motor-power', 'pwm', 'power'], 'Transistors, flyback diodes, motor control'),
   ]),
-  level(6, 'Connected devices', 'Advanced', 'Capture precise timings, connect displays and serve live data.', [
+  level(7, 'Connected devices', 'Advanced', 'Capture precise timings, connect displays and serve live data.', [
     project('reaction-timer', 'Reaction timer', 'Time your reflexes and save your best score with an interrupt.', 'Arduino', 35, 5, 'lemon', ['interrupts', 'pullups'], 'Interrupts, millis, functions'),
     project('weather', 'Weather station', 'Display temperature, humidity and pressure on an LCD.', 'Arduino', 45, 6, 'lilac', ['i2c-spi', 'datasheets'], 'BME280, LCD, I2C bus'),
     project('pi-dashboard', 'Home weather dashboard', 'Build a Python web server to share live readings over Wi-Fi.', 'Raspberry Pi', 50, 6, 'mint', ['wifi-boards', 'i2c-spi', 'pi-serial'], 'Python, Flask, sensor data'),
   ]),
-  level(7, 'Signals and computer vision', 'Advanced', 'Separate signal from noise in a circuit and in a camera frame.', [
-    project('active-filter', 'Active low-pass filter', 'Design an op-amp circuit to remove noise from a sensor signal.', 'Circuits', 45, 5, 'sky', ['dividers', 'datasheets', 'analog-read'], 'RC filter, capacitor, op-amp, oscilloscope'),
+  level(8, 'Signals and computer vision', 'Advanced', 'Separate signal from noise in a circuit and in a camera frame.', [
+    project('active-filter', 'Active low-pass filter', 'Design an op-amp circuit to remove noise from a sensor signal.', 'Circuits', 45, 5, 'sky', ['capacitors', 'dividers', 'datasheets', 'analog-read'], 'RC filter, capacitor, op-amp, oscilloscope'),
     project('vision-tracker', 'Object tracking', 'Use computer vision to track a moving ball with a Pi camera.', 'Raspberry Pi', 60, 5, 'lilac', ['python-gpio', 'arduino-vs-pi'], 'Computer vision, OpenCV, Python, HSV, image processing, camera'),
   ]),
 ]

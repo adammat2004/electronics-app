@@ -392,3 +392,70 @@ void loop() {
     expect(errorOf('void setup(){ attachInterrupt(0, nothing, FALLING); } void loop(){}').message).toContain('name of your function')
   })
 })
+
+describe('arrays, bit maths and shiftOut', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const runIt = (src: string, ms = 50) => {
+    const r = parseSketch(src)
+    if (!r.ok) throw new Error(r.error.message)
+    let pins: Record<number, PinState> = {}
+    let out = ''
+    let error: string | null = null
+    const run = runProgram(r.program, { onPins: (p) => (pins = p), onSerial: (t) => (out += t), onError: (e) => (error = e.message) })
+    vi.advanceTimersByTime(ms)
+    run.stop()
+    return { pins, out, error }
+  }
+
+  it('reads and writes arrays and does bit maths', () => {
+    const { out, error } = runIt(`int seg[4] = {0b0011, B0101, 7, 8};
+int sum = 0;
+void setup() {
+  Serial.begin(9600);
+  seg[2] += 10;
+  for (int i = 0; i < 4; i++) sum += seg[i];
+  Serial.println(sum);
+  Serial.println(seg[0] & seg[1]);
+  Serial.println(seg[0] | seg[1]);
+  Serial.println(seg[0] ^ seg[1]);
+  Serial.println(1 << 3);
+  Serial.println(bitRead(5, 2));
+  int x = 0xFF;
+  x >>= 4;
+  x &= ~1;
+  Serial.println(x);
+  int buf[3];
+  buf[1]++;
+  Serial.println(buf[1] + buf[0]);
+}
+void loop() { delay(100); }`)
+    expect(error).toBeNull()
+    expect(out.trim().split('\n')).toEqual(['33', '1', '7', '6', '8', '1', '14', '1'])
+  })
+
+  it('stops with a clear error past the end of a list', () => {
+    const { error } = runIt(`int a[3] = {1, 2, 3};
+void setup() { Serial.begin(9600); Serial.println(a[3]); }
+void loop() {}`)
+    expect(error).toContain('a[3] is outside the list')
+  })
+
+  it('latches a shifted byte into the 74HC595 when the latch pin rises', () => {
+    const src = (order: string) => `const int dataPin = 11;
+const int clockPin = 12;
+const int latchPin = 8;
+void setup() {
+  pinMode(dataPin, OUTPUT);
+  pinMode(clockPin, OUTPUT);
+  pinMode(latchPin, OUTPUT);
+  digitalWrite(latchPin, LOW);
+  shiftOut(dataPin, clockPin, ${order}, 0b00000110);
+  digitalWrite(latchPin, HIGH);
+}
+void loop() { delay(100); }`
+    expect(runIt(src('MSBFIRST')).pins[11].shift).toBe(6)
+    expect(runIt(src('LSBFIRST')).pins[11].shift).toBe(0b01100000)
+  })
+})

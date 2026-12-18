@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { allCorrect } from '../content/quiz'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -65,7 +66,7 @@ export default function Pwm() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 2 · Inputs and outputs</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>PWM: fake analog</h1>
         <p className="lead">A digital pin can only be fully on or fully off. So how does an Arduino make an LED glow at half brightness? It cheats, very quickly.</p>
       </div>
@@ -111,7 +112,7 @@ export default function Pwm() {
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Using it</h2>
         <p>Only pins with a <strong>~</strong> next to the number can do PWM: 3, 5, 6, 9, 10 and 11 on an Uno. Give <code>analogWrite</code> a value from 0 (always off) to 255 (always on).</p>
-        <div className="tip">PWM also controls motor speed and servo position, which you’ll meet in Level 5.</div>
+        <div className="tip">PWM also controls motor speed and servo position, which you’ll meet in the Motors and power level.</div>
       </section>
 
       <Quiz lessonId={LESSON_ID} questions={QUIZ} />

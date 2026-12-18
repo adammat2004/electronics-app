@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LessonEnd from '../components/LessonEnd'
@@ -41,7 +42,7 @@ export default function MotorPower() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 5 · Motors and power</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1>Powering motors safely</h1>
         <p className="lead">Explore the switch, flyback protection and power supply in a small brushed DC motor circuit.</p>
       </div>

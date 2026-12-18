@@ -1,3 +1,4 @@
+import LevelEyebrow from '../components/LevelEyebrow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import CodeEditor from '../components/CodeEditor'
@@ -121,7 +122,7 @@ export default function PiSerial() {
   return (
     <div className="page wide">
       <div className="stack" style={{ gap: 10, maxWidth: 860 }}>
-        <Link to="/path" className="eyebrow">Level 4 · Raspberry Pi basics</Link>
+        <LevelEyebrow concept={LESSON_ID} />
         <h1 style={{ fontSize: 34 }}>Pi talks to Arduino over serial</h1>
         <p className="lead">Plug an Arduino into a Pi’s USB port and the two can send each other lines of text. The Arduino reads the sensor; the Pi decides what to do with it.</p>
       </div>

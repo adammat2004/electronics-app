@@ -4,7 +4,7 @@ import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
 import { BUTTON_ID, BUTTON_SKETCH, BUTTON_STEPS } from './button'
 import { FADER_ID, FADER_SKETCH, FADER_STEPS } from './fader'
-import { BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, FAN_BUILD, NIGHT_BUILD, WEATHER_BUILD, SERVO_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
+import { CROSSING_BUILD, BLINK_BUILD, BUTTON_BUILD, DIMMER_BUILD, FADER_BUILD, FAN_BUILD, NIGHT_BUILD, WEATHER_BUILD, SERVO_BUILD, THERMO_BUILD, TRAFFIC_BUILD } from './builds'
 import { DimmerCircuit, NightLightCircuit, ThermometerCircuit, type Look } from '../components/AnalogCircuits'
 import { DIMMER_ID, DIMMER_SKETCH, DIMMER_STEPS } from './dimmer'
 import { NIGHT_ID, NIGHT_SKETCH, NIGHT_STEPS } from './nightlight'
@@ -21,6 +21,13 @@ import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
 import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
+import { BuzzerCounterCircuit, CrossingCircuit, ShiftRegisterCircuit } from '../components/LogicCircuits'
+import { PiAlarmCircuit } from '../components/PiCircuits'
+import { BUZZER_COUNTER_ID, BUZZER_COUNTER_SKETCH, BUZZER_COUNTER_STEPS } from './buzzercounter'
+import { CROSSING_ID, CROSSING_SKETCH, CROSSING_STEPS } from './crossing'
+import { SHIFT_ID, SHIFT_SKETCH, SHIFT_STEPS } from './shiftreg'
+import { PI_ALARM_ID, PI_ALARM_SKETCH, PI_ALARM_STEPS } from './pialarm'
+import { PI_REACTION_ID, PI_REACTION_SKETCH, PI_REACTION_STEPS } from './pireaction'
 
 export interface CircuitProps {
   brightness: Brightness
@@ -59,6 +66,8 @@ export interface Project {
   env?: boolean
   /** Runs a Flask web server: show a browser to open its pages. */
   web?: boolean
+  /** A buzzer on this pin: play its tone() (or a beep while it is HIGH) through the speakers. */
+  sound?: number
 }
 
 export const PROJECTS: Project[] = [
@@ -100,6 +109,34 @@ export const PROJECTS: Project[] = [
     build: TRAFFIC_BUILD,
   },
   {
+    id: BUZZER_COUNTER_ID,
+    fileName: 'buzzer_counter.ino',
+    sketch: BUZZER_COUNTER_SKETCH,
+    steps: BUZZER_COUNTER_STEPS,
+    parts: ['Arduino Uno, USB cable and breadboard', 'Common-cathode 7-segment display (e.g. 5161AS)', '220 Ω resistor', 'Push button', 'Piezo buzzer (passive)', '12 jumper wires'],
+    buttonPin: 2,
+    Circuit: BuzzerCounterCircuit,
+    sound: 12,
+  },
+  {
+    id: CROSSING_ID,
+    fileName: 'crossing.ino',
+    sketch: CROSSING_SKETCH,
+    steps: CROSSING_STEPS,
+    parts: ['Your traffic light build: Arduino, breadboard, red, yellow and green LEDs, 3 × 220 Ω resistors', 'Push button', '2 more jumper wires'],
+    buttonPin: 2,
+    Circuit: CrossingCircuit,
+    build: CROSSING_BUILD,
+  },
+  {
+    id: SHIFT_ID,
+    fileName: 'shift_register.ino',
+    sketch: SHIFT_SKETCH,
+    steps: SHIFT_STEPS,
+    parts: ['Arduino Uno, USB cable and breadboard', '74HC595 shift register', '8 LEDs', '8 × 1 kΩ resistors (brown, black, red)', 'About 20 jumper wires'],
+    Circuit: ShiftRegisterCircuit,
+  },
+  {
     id: DIMMER_ID,
     fileName: 'dimmer.ino',
     sketch: DIMMER_SKETCH,
@@ -138,6 +175,27 @@ export const PROJECTS: Project[] = [
     buttonPin: 2,
     Circuit: PiButtonCircuit,
     lang: 'python',
+  },
+  {
+    id: PI_REACTION_ID,
+    fileName: 'reaction.py',
+    sketch: PI_REACTION_SKETCH,
+    steps: PI_REACTION_STEPS,
+    parts: ['Your Python button & LED circuit: Raspberry Pi, breadboard, LED, 330 Ω resistor, push button and jumper wires'],
+    buttonPin: 2,
+    Circuit: PiButtonCircuit,
+    lang: 'python',
+  },
+  {
+    id: PI_ALARM_ID,
+    fileName: 'alarm.py',
+    sketch: PI_ALARM_SKETCH,
+    steps: PI_ALARM_STEPS,
+    parts: ['Your Python button & LED circuit', 'Active buzzer (beeps by itself on 3.3–5 V)', '2 more female-to-male jumper wires'],
+    buttonPin: 2,
+    Circuit: PiAlarmCircuit,
+    lang: 'python',
+    sound: 27,
   },
   {
     id: SERVO_ID,
