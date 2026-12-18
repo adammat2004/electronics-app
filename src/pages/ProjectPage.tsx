@@ -237,6 +237,15 @@ function ProjectPage({ projectId }: { projectId: string }) {
             })}
           </ol>
           {stepCard}
+          {project.build && (
+            <button type="button" className={`diy-callout${diy ? ' on' : ''}`} onClick={() => setDiy(!diy)} aria-pressed={diy}>
+              <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#FEF3C7" /><rect x="7" y="16" width="22" height="5" rx="2.5" fill="#D9B98B" /><rect x="12" y="16" width="2" height="5" fill="#B91C1C" /><rect x="16" y="16" width="2" height="5" fill="#B91C1C" /><rect x="20" y="16" width="2" height="5" fill="#7C3F12" /><path d="M4 18.5h3M29 18.5h3" stroke="#64748B" strokeWidth="1.6" /></svg>
+              <span className="stack" style={{ gap: 2 }}>
+                <strong>{diy ? 'Back to the ready-made circuit' : 'Build it yourself'}</strong>
+                <span>{diy ? 'Your own build is saved.' : 'Drag resistors, LEDs and wires from the parts tray onto the breadboard.'}</span>
+              </span>
+            </button>
+          )}
           {done && step === BLINK_STEPS.length - 1 && <NextUp after={BLINK_ID} />}
         </aside>
 

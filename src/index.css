@@ -276,3 +276,12 @@ input[type='range'] { width: 100%; accent-color: var(--teal); height: 28px; }
 .ide-controls.row { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
 .ide-stage.diy { align-items: flex-start; padding-top: 40px; }
 .ide-stage.diy .workbench { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.diy-callout { margin-top: 10px; display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 14px; border-radius: 12px; border: 1px dashed var(--amber); background: #fffbeb; color: var(--ink); cursor: pointer; font: inherit; }
+.diy-callout:hover { background: var(--amber-soft); }
+.diy-callout.on { border-style: solid; border-color: var(--line-strong); background: var(--surface); }
+.diy-callout strong { font-size: 14.5px; }
+.diy-callout span span, .diy-callout .stack > span { font-size: 13px; color: var(--body); line-height: 1.45; }
+.diy-home { padding: 20px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); border-color: var(--amber-line); background: #fffbeb; }
+.diy-home:hover { border-color: var(--amber); color: var(--ink); }
+.diy-home strong { font-size: 16px; }
+.diy-home .muted { font-size: 13.5px; line-height: 1.5; }

@@ -70,6 +70,11 @@ export default function Home() {
               {p.mode === 'sim' ? 'Everything runs in your browser. Switch when your kit is on the desk.' : 'Projects show wiring, a parts checklist and upload steps for your board.'}
             </p>
           </div>
+          <Link to="/workbench" className="card diy-home">
+            <span className="label">Workbench</span>
+            <strong>Build circuits with real parts</strong>
+            <span className="muted">Pick resistors, LEDs, sensors and wires from the parts tray and plug them into the breadboard. Every project also has a “Build it yourself” switch.</span>
+          </Link>
           {theory.length > 0 && (
             <div className="card stack" style={{ padding: 20, gap: 4 }}>
               <span className="label" style={{ marginBottom: 6 }}>Quick theory · level {level.n}</span>
