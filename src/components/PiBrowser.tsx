@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WebResponse } from '../sim/python'
 
-const FRAME_STYLE = '<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:16px;color:#14181F}</style>'
+const FRAME_STYLE = '<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:16px;color:#0F172A}</style>'
 
 /** A pretend web browser on your laptop, opening the page the Pi's Flask app serves. */
 export default function PiBrowser({ serving, request }: { serving: boolean; request: (path: string) => Promise<WebResponse> | null }) {

@@ -26,7 +26,7 @@ function Journey() {
   const on = (k: string) => step.active.includes(k)
   const box = (k: string, x: number, label: string, sub: string, color: string) => (
     <g>
-      <rect x={x - 70} y="50" width="140" height="80" rx="12" fill={on(k) ? color : '#E4E7EB'} stroke={on(k) ? '#14181F' : 'none'} strokeWidth="2" />
+      <rect x={x - 70} y="50" width="140" height="80" rx="12" fill={on(k) ? color : '#E4E7EB'} stroke={on(k) ? '#0F172A' : 'none'} strokeWidth="2" />
       <text x={x} y="86" textAnchor="middle" fontSize="15" fontWeight="700" fill={on(k) ? '#fff' : '#7A8592'}>{label}</text>
       <text x={x} y="108" textAnchor="middle" fontSize="12" fill={on(k) ? '#F0F4F8' : '#9AA3AD'}>{sub}</text>
     </g>

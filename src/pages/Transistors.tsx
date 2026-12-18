@@ -20,13 +20,13 @@ const LOADS = {
 
 function NpnSymbol({ x, y, on }: { x: number; y: number; on: boolean }) {
   return (
-    <g stroke="#14181F" strokeWidth="2" fill="none">
+    <g stroke="#0F172A" strokeWidth="2" fill="none">
       <circle cx={x} cy={y} r="26" fill={on ? '#E6F2F3' : '#fff'} />
       <line x1={x - 8} y1={y - 14} x2={x - 8} y2={y + 14} strokeWidth="3" />
       <line x1={x - 40} y1={y} x2={x - 8} y2={y} />
       <line x1={x - 8} y1={y - 6} x2={x + 12} y2={y - 22} />
       <line x1={x - 8} y1={y + 6} x2={x + 12} y2={y + 22} />
-      <path d={`M${x + 3} ${y + 20} L${x + 12} ${y + 22} L${x + 9} ${y + 13}`} fill="#14181F" />
+      <path d={`M${x + 3} ${y + 20} L${x + 12} ${y + 22} L${x + 9} ${y + 13}`} fill="#0F172A" />
     </g>
   )
 }
@@ -61,30 +61,30 @@ export default function Transistors() {
         <h2 style={{ fontSize: 22 }}>Try it</h2>
         <div className="row" style={{ gap: 20, alignItems: 'center' }}>
           <svg viewBox="0 0 400 330" role="img" aria-label={`NPN switch. Pin is ${pinHigh ? 'HIGH' : 'LOW'}, base current ${ib.toFixed(2)} milliamps, load current ${ic.toFixed(1)} milliamps.`} style={{ flex: '1 1 300px', maxWidth: 420, height: 'auto' }}>
-            <g fontFamily="Inter, Arial, sans-serif" fontSize="13" fill="#14181F">
+            <g fontFamily="Inter, Arial, sans-serif" fontSize="13" fill="#0F172A">
               <text x={x + 12} y="22" fontWeight="700" fill="#D93A30">5 V</text>
-              <line x1={x + 12} y1="30" x2={x + 12} y2="60" stroke="#14181F" strokeWidth="2" />
-              <rect x={x - 28} y="60" width="80" height="44" rx="6" fill={load === 'motor' ? '#EEF1F4' : '#FEF3DF'} stroke="#14181F" strokeWidth="2" />
+              <line x1={x + 12} y1="30" x2={x + 12} y2="60" stroke="#0F172A" strokeWidth="2" />
+              <rect x={x - 28} y="60" width="80" height="44" rx="6" fill={load === 'motor' ? '#EEF1F4' : '#FEF3DF'} stroke="#0F172A" strokeWidth="2" />
               <text x={x + 12} y="87" textAnchor="middle" fontWeight="600">{load === 'motor' ? 'M' : 'LED'}</text>
-              <line x1={x + 12} y1="104" x2={x + 12} y2={y - 22} stroke="#14181F" strokeWidth="2" />
+              <line x1={x + 12} y1="104" x2={x + 12} y2={y - 22} stroke="#0F172A" strokeWidth="2" />
               <NpnSymbol x={x} y={y} on={ic > 0.5} />
-              <line x1={x + 12} y1={y + 22} x2={x + 12} y2="290" stroke="#14181F" strokeWidth="2" />
-              <line x1={x - 4} y1="290" x2={x + 28} y2="290" stroke="#14181F" strokeWidth="2.4" />
-              <line x1={x + 2} y1="297" x2={x + 22} y2="297" stroke="#14181F" strokeWidth="2.4" />
+              <line x1={x + 12} y1={y + 22} x2={x + 12} y2="290" stroke="#0F172A" strokeWidth="2" />
+              <line x1={x - 4} y1="290" x2={x + 28} y2="290" stroke="#0F172A" strokeWidth="2.4" />
+              <line x1={x + 2} y1="297" x2={x + 22} y2="297" stroke="#0F172A" strokeWidth="2.4" />
               <text x={x + 40} y="296" fill="#2F6FD0" fontWeight="700">GND</text>
               {/* base side */}
-              <line x1="40" y1={y} x2="80" y2={y} stroke="#14181F" strokeWidth="2" />
-              <rect x="80" y={y - 10} width="60" height="20" rx="3" fill="#fff" stroke="#14181F" strokeWidth="2" />
+              <line x1="40" y1={y} x2="80" y2={y} stroke="#0F172A" strokeWidth="2" />
+              <rect x="80" y={y - 10} width="60" height="20" rx="3" fill="#fff" stroke="#0F172A" strokeWidth="2" />
               <text x="110" y={y - 16} textAnchor="middle" fontSize="12">{rb >= 1000 ? `${rb / 1000} kΩ` : `${rb} Ω`}</text>
-              <line x1="140" y1={y} x2={x - 40} y2={y} stroke="#14181F" strokeWidth="2" />
-              <rect x="0" y={y - 16} width="40" height="32" rx="6" fill={pinHigh ? '#F5A524' : '#EEF1F4'} stroke="#14181F" strokeWidth="1.5" />
+              <line x1="140" y1={y} x2={x - 40} y2={y} stroke="#0F172A" strokeWidth="2" />
+              <rect x="0" y={y - 16} width="40" height="32" rx="6" fill={pinHigh ? '#F5A524' : '#EEF1F4'} stroke="#0F172A" strokeWidth="1.5" />
               <text x="20" y={y + 5} textAnchor="middle" fontWeight="700" fontSize="12">{pinHigh ? 'HIGH' : 'LOW'}</text>
               <text x="20" y={y + 32} textAnchor="middle" fontSize="11" fill="#4A5361">pin 9</text>
               <text x={x - 36} y={y + 44} fontSize="11" fill="#4A5361">base</text>
               <text x={x + 30} y={y - 30} fontSize="11" fill="#4A5361">collector</text>
               <text x={x + 30} y={y + 40} fontSize="11" fill="#4A5361">emitter</text>
               {/* current flow */}
-              {ib > 0 && <path className="flow" d={`M40 ${y} H${x - 8}`} stroke="#0B6B74" strokeWidth="4" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ib)}s` }} />}
+              {ib > 0 && <path className="flow" d={`M40 ${y} H${x - 8}`} stroke="#0D9488" strokeWidth="4" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ib)}s` }} />}
               {ic > 0.05 && <path className="flow" d={`M${x + 12} 30 V60 M${x + 12} 104 V${y - 22} L${x + 12} ${y + 22} V290`} stroke="#F5A524" strokeWidth="5" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ic)}s` }} />}
             </g>
           </svg>

@@ -21,7 +21,7 @@ function reading(setup: Setup, pressed: boolean): 0 | 1 {
 }
 
 function Diagram({ setup, pressed, value }: { setup: Setup; pressed: boolean; value: 0 | 1 }) {
-  const ink = '#14181F'
+  const ink = '#0F172A'
   const pull = setup !== 'none'
   return (
     <svg viewBox="0 0 420 260" role="img" aria-label={`Pin 2 ${pull ? 'with a pull-up resistor to 5 volts' : 'with no resistor'}, and a button to ground that is ${pressed ? 'pressed' : 'not pressed'}. The pin reads ${value ? 'HIGH' : 'LOW'}.`} style={{ width: '100%', maxWidth: 460, height: 'auto' }}>
@@ -31,14 +31,14 @@ function Diagram({ setup, pressed, value }: { setup: Setup; pressed: boolean; va
         <>
           <path d="M200 30 V54 L191 60 L209 70 L191 80 L209 90 L191 100 L209 110 L200 116 V130" fill="none" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
           <text x="218" y="88" fontFamily="Inter, sans-serif" fontSize="12" fill="#4A5361">{setup === 'internal' ? 'built-in pull-up (inside the chip)' : '10 kΩ pull-up'}</text>
-          {setup === 'internal' && <rect x="160" y="40" width="250" height="84" rx="8" fill="none" stroke="#0B6B74" strokeDasharray="5 4" />}
+          {setup === 'internal' && <rect x="160" y="40" width="250" height="84" rx="8" fill="none" stroke="#0D9488" strokeDasharray="5 4" />}
         </>
       ) : (
         <text x="200" y="88" fontFamily="Inter, sans-serif" fontSize="12" fill="#B42318" textAnchor="middle">no connection to 5 V</text>
       )}
       <line x1="60" y1="130" x2="200" y2="130" stroke={ink} strokeWidth="3" />
       {pull && <circle cx="200" cy="130" r="4" fill={ink} />}
-      <rect x="10" y="114" width="50" height="32" rx="6" fill={value ? '#0B6B74' : '#4A5361'} />
+      <rect x="10" y="114" width="50" height="32" rx="6" fill={value ? '#0D9488' : '#4A5361'} />
       <text x="35" y="134" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="700" fill="#fff" textAnchor="middle">pin 2</text>
       <line x1="200" y1="130" x2="200" y2="164" stroke={ink} strokeWidth="3" />
       {/* push button symbol */}
@@ -122,7 +122,7 @@ export default function Pullups() {
             <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>digitalRead(2), sampled over time:</span>
             <div aria-hidden="true" style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
               {log.map((v, i) => (
-                <span key={i} style={{ width: 16, height: 24, borderRadius: 3, background: v ? '#0B6B74' : '#D9DEE4', color: v ? '#fff' : '#14181F', fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{v ? 'H' : 'L'}</span>
+                <span key={i} style={{ width: 16, height: 24, borderRadius: 3, background: v ? '#0D9488' : '#D9DEE4', color: v ? '#fff' : '#0F172A', fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{v ? 'H' : 'L'}</span>
               ))}
             </div>
             <p aria-live="polite" style={{ fontWeight: 600, color: setup === 'none' && !pressed ? 'var(--bad)' : 'var(--ink)' }}>
@@ -135,7 +135,7 @@ export default function Pullups() {
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>The easy way: INPUT_PULLUP</h2>
         <p>Every Uno pin has a pull-up resistor built in. Switch it on in setup() and you need no extra part:</p>
-        <pre style={{ margin: 0, fontFamily: 'var(--mono)', background: 'var(--dark)', color: '#E8EBEF', padding: '14px 16px', borderRadius: 10, fontSize: 15, overflowX: 'auto' }}>{`pinMode(2, INPUT_PULLUP);
+        <pre style={{ margin: 0, fontFamily: 'var(--mono)', background: '#F8FAFC', color: '#334155', border: '1px solid var(--line)', padding: '14px 16px', borderRadius: 10, fontSize: 15, overflowX: 'auto' }}>{`pinMode(2, INPUT_PULLUP);
 // later, in loop():
 if (digitalRead(2) == LOW) {
   // the button is pressed

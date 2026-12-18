@@ -58,7 +58,7 @@ export default function CodeEditor({ value, onChange, activeLine, error, warning
         </div>
         <div className="code-area">
           {hl !== null && (
-            <div className="code-hl" style={{ top: (hl - 1) * LINE, borderLeftColor: error ? '#ff6b5e' : undefined, background: error ? 'rgb(255 107 94 / 0.18)' : undefined }} />
+            <div className="code-hl" style={{ top: (hl - 1) * LINE, boxShadow: error ? 'inset 3px 0 0 #dc2626' : undefined, background: error ? 'rgb(220 38 38 / 0.1)' : undefined }} />
           )}
           <textarea
             id={id}

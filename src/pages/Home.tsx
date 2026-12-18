@@ -1,113 +1,132 @@
 import { Link } from 'react-router-dom'
-import { LEVELS, levelProgress } from '../content/path'
+import { ALL_ITEMS, LEVELS, isProject, levelProgress } from '../content/path'
 import { PROJECTS } from '../content/projects'
 import { useProgress } from '../state/progress'
 import ModeToggle from '../components/ModeToggle'
-import { BookIcon, ChipIcon } from '../components/Icons'
+
+const LOOK = { pot: 0.5, light: 0.7, temp: 21, humidity: 48, pressure: 1013 }
 
 export default function Home() {
   const [p] = useProgress()
   const started = Object.keys(p.done).length > 0 || Object.keys(p.projectStep).length > 0
 
   // The next thing to do is the first available item on the path that isn't done.
-  const items = LEVELS.flatMap((lv) => lv.items.map((it) => ({ ...it, level: lv })))
-  const item = items.find((it) => it.href && !p.done[it.id])
-  const project = item?.kind !== 'theory' ? PROJECTS.find((x) => x.id === item?.id) : undefined
+  const available = ALL_ITEMS.filter((it) => it.href)
+  const idx = available.findIndex((it) => !p.done[it.id])
+  const item = idx >= 0 ? available[idx] : undefined
+  const project = item && isProject(item) ? PROJECTS.find((x) => x.id === item.id) : undefined
   const step = project ? Math.min(p.projectStep[project.id] ?? 0, project.steps.length - 1) : 0
   const inProject = !!project && step > 0
   const next = !item
-    ? { eyebrow: 'All caught up', title: 'More lessons are on the way', body: 'You have finished everything available so far. Look ahead at what comes next.', href: '/path', cta: 'See the learning path' }
+    ? { eyebrow: 'All caught up', title: 'You have finished every lesson', body: 'Try remixing a project, or build your own circuit on the workbench.', href: '/workbench', cta: 'Open the workbench' }
     : {
-        eyebrow: inProject ? 'Continue your project' : started ? `Up next · Level ${item.level.n}` : 'Start here',
+        eyebrow: inProject ? 'Resume · project' : started ? `Up next · level ${item.level.n}` : 'Start here',
         title: item.title,
-        body: inProject ? `Step ${step + 1} of ${project!.steps.length}: ${project!.steps[step].title.toLowerCase()}.` : item.blurb ?? '',
+        body: inProject ? `Step ${step + 1} of ${project!.steps.length} · ${project!.steps[step].title}. Your code is saved exactly as you left it.` : item.blurb ?? item.level.summary,
         href: item.href!,
-        cta: project ? (inProject ? 'Continue project' : 'Start project') : 'Start the lesson',
+        cta: project ? (inProject ? 'Resume build' : 'Start project') : 'Start the lesson',
       }
   const pct = project ? Math.round((step / project.steps.length) * 100) : 0
+  const preview = project ?? PROJECTS.find((x) => x.lang !== 'python' && x.id === available.find((it) => isProject(it) && !p.done[it.id])?.id) ?? PROJECTS[0]
+  const Circuit = preview.Circuit
+  // Light the first LED pin the sketch uses so the preview looks alive.
+  const lit = Number(/pinMode\(\s*(\d+)/.exec(preview.sketch)?.[1] ?? 13)
+
+  const level = item?.level ?? LEVELS[LEVELS.length - 1]
+  const theory = level.items.filter((it) => it.kind === 'theory' && it.href).slice(0, 4)
+  const upNext = idx >= 0 ? available.slice(idx + 1, idx + 4) : []
 
   return (
-    <div className="page">
-      <div className="stack" style={{ gap: 8 }}>
-        <h1>{started ? 'Welcome back. Let’s make something light up.' : 'Learn electronics by building things.'}</h1>
-        <p className="lead">Short theory lessons and step-by-step projects for Arduino and Raspberry Pi. No kit needed: every project runs in the simulator.</p>
-      </div>
-
-      <div className="row">
-        <section className="card-dark" style={{ flex: '2 1 520px', minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'center' }}>
-          <div className="stack" style={{ flex: '1 1 300px' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#F5C46A' }}>{next.eyebrow}</span>
-            <h2 style={{ fontSize: 30 }}>{next.title}</h2>
-            <p style={{ color: '#C9CFD8', lineHeight: 1.5 }}>{next.body}</p>
+    <div className="page home">
+      <div className="row" style={{ alignItems: 'stretch' }}>
+        <section className="card resume">
+          <div className="resume-text">
+            <span className="eyebrow">// {next.eyebrow}</span>
+            <h1>{next.title}</h1>
+            <p className="lead" style={{ fontSize: 16 }}>{next.body}</p>
             {inProject && (
-              <div className="bar" style={{ background: '#2B313B' }} aria-label={`${pct}% complete`}>
-                <span style={{ width: `${pct}%`, background: 'var(--amber)' }} />
+              <div className="bar" style={{ height: 6 }} aria-label={`${pct}% complete`}>
+                <span style={{ width: `${pct}%` }} />
               </div>
             )}
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
-              <Link to={next.href} className="btn btn-amber">{next.cta}</Link>
-              <Link to="/path" className="btn btn-ghost-dark">See the learning path</Link>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+              <Link to={next.href} className="btn btn-primary">{next.cta}</Link>
+              <Link to="/workbench" className="btn btn-ghost">Open the workbench</Link>
             </div>
           </div>
-          <svg width="200" height="170" viewBox="0 0 200 170" aria-hidden="true">
-            <circle cx="100" cy="62" r="56" fill="#F5A524" opacity="0.18" />
-            <circle cx="100" cy="62" r="36" fill="#F5A524" opacity="0.3" />
-            <path d="M78 96 V60 a22 22 0 0 1 44 0 V96 z" fill="#FF5A4E" />
-            <rect x="72" y="96" width="56" height="8" rx="2" fill="#E04237" />
-            <line x1="88" y1="104" x2="88" y2="160" stroke="#C9CFD8" strokeWidth="4" />
-            <line x1="112" y1="104" x2="112" y2="150" stroke="#C9CFD8" strokeWidth="4" />
-          </svg>
+          <Link to={project ? next.href : `/projects/${preview.id}`} className="resume-stage" aria-label={`Open ${preview.title}`}>
+            <div className="resume-stage-art" aria-hidden="true">
+              <Circuit brightness={(pin) => (pin === lit ? 1 : 0)} pressed={false} look={LOOK} />
+            </div>
+            <span className="stage-chip">● {preview.lang === 'python' ? 'GPIO' : 'PIN'} {lit} HIGH</span>
+          </Link>
         </section>
 
-        <section className="card stack" style={{ flex: '1 1 280px', minWidth: 0, gap: 16 }}>
-          <h2 style={{ fontSize: 20 }}>How do you want to learn?</h2>
-          <p className="muted" style={{ fontSize: 15, lineHeight: 1.5 }}>Every project works in the simulator. Have the parts? Switch to build mode for real wiring steps.</p>
-          <ModeToggle />
-          <p className="muted" style={{ fontSize: 14 }}>
-            {p.mode === 'sim' ? 'Projects open in the in-browser simulator. No parts needed.' : 'Projects show wiring diagrams, parts checklists and upload steps for your board.'}
-          </p>
-        </section>
+        <aside className="stack" style={{ flex: '1 1 280px', gap: 16 }}>
+          <div className="card stack" style={{ padding: 20, gap: 12 }}>
+            <span className="label">Mode</span>
+            <ModeToggle />
+            <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+              {p.mode === 'sim' ? 'Everything runs in your browser. Switch when your kit is on the desk.' : 'Projects show wiring, a parts checklist and upload steps for your board.'}
+            </p>
+          </div>
+          {theory.length > 0 && (
+            <div className="card stack" style={{ padding: 20, gap: 4 }}>
+              <span className="label" style={{ marginBottom: 6 }}>Quick theory · level {level.n}</span>
+              {theory.map((t) => (
+                <Link key={t.id} to={t.href!} className="quick-link">
+                  {t.title}
+                  <span>{p.done[t.id] ? 'Done' : 'Read'}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </aside>
       </div>
 
-      <section className="stack" style={{ gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <h2 style={{ fontSize: 24 }}>Your learning path</h2>
-          <Link to="/path" style={{ fontWeight: 600, fontSize: 15 }}>See the full path</Link>
+      <section className="stack" style={{ gap: 14 }}>
+        <div className="section-head">
+          <h2>Learning path</h2>
+          <Link to="/path">Full map</Link>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
+        <div className="level-grid">
           {LEVELS.map((lv) => {
             const prog = levelProgress(lv, p.done)
-            const available = lv.items.some((i) => i.href)
+            const current = lv.n === level.n && !!item
             return (
-              <Link key={lv.n} to="/path" className="card stack" style={{ padding: 18, gap: 10, textDecoration: 'none', color: 'var(--ink)' }}>
-                <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Level {lv.n}</span>
-                <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 17 }}>{lv.name}</span>
-                <div className="bar" style={{ height: 6 }}><span style={{ width: `${prog.pct}%` }} /></div>
-                <span className="muted" style={{ fontSize: 13 }}>{available ? `${prog.finished} of ${prog.total} done` : 'Coming soon'}</span>
+              <Link key={lv.n} to="/path" className={`card level-tile${current ? ' current' : ''}`}>
+                <span className="level-n">{prog.finished === prog.total ? `LVL ${lv.n} · DONE` : current ? `LVL ${lv.n} · NOW` : `LVL ${lv.n}`}</span>
+                <strong>{lv.name}</strong>
+                <div className="bar" style={{ height: 4 }}><span style={{ width: `${prog.pct}%` }} /></div>
+                <span className="muted" style={{ fontSize: 12.5 }}>{prog.finished} of {prog.total} done</span>
               </Link>
             )
           })}
         </div>
       </section>
 
-      <section className="row">
-        <Link to="/workbench" className="card" style={{ flex: '1 1 320px', textDecoration: 'none', color: 'var(--ink)', display: 'flex', gap: 16 }}>
-          <span style={{ flex: '0 0 44px', height: 44, borderRadius: 10, background: 'var(--teal-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookIcon /></span>
-          <span className="stack" style={{ gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--teal)' }}>Workbench</span>
-            <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 19 }}>Build any circuit yourself</span>
-            <span className="muted" style={{ fontSize: 15 }}>Drag parts and wires onto a breadboard, then check your build against any project.</span>
-          </span>
-        </Link>
-        <Link to="/glossary" className="card" style={{ flex: '1 1 320px', textDecoration: 'none', color: 'var(--ink)', display: 'flex', gap: 16 }}>
-          <span style={{ flex: '0 0 44px', height: 44, borderRadius: 10, background: 'var(--amber-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ChipIcon /></span>
-          <span className="stack" style={{ gap: 6 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--amber-ink)' }}>Reference</span>
-            <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 19 }}>Parts and glossary</span>
-            <span className="muted" style={{ fontSize: 15 }}>What each component in a starter kit does, in plain words.</span>
-          </span>
-        </Link>
-      </section>
+      {upNext.length > 0 && (
+        <section className="stack" style={{ gap: 14 }}>
+          <div className="section-head">
+            <h2>Up next</h2>
+            <Link to="/projects">All projects</Link>
+          </div>
+          <div className="upnext-grid">
+            {upNext.map((it) => {
+              const proj = isProject(it)
+              return (
+                <Link key={it.id} to={it.href!} className="card upnext">
+                  <span className={`badge${proj ? ' amber' : ''}`}>{it.kind === 'pi' ? 'PI' : proj ? 'PRJ' : 'THY'}</span>
+                  <span className="stack" style={{ gap: 6 }}>
+                    <strong>{it.title}</strong>
+                    <span className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>{it.blurb ?? `Level ${it.level.n} · ${it.level.name}`}</span>
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

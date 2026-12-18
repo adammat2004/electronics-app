@@ -9,8 +9,8 @@ export default function SerialMonitor({ text, onClear, running, title }: { text:
   return (
     <section className="serial" aria-label={title ?? 'Serial monitor'}>
       <div className="serial-head">
-        <span>{title ?? 'Serial monitor'} {!title && <span style={{ opacity: 0.6, fontWeight: 400 }}>· 9600 baud</span>}</span>
-        <button type="button" className="btn btn-ghost-dark" style={{ minHeight: 28, padding: '2px 10px', fontSize: 12.5 }} onClick={onClear} disabled={!text}>Clear</button>
+        <span>{title ?? 'Serial'} {!title && <span style={{ color: 'var(--muted)' }}>· 9600 baud</span>}</span>
+        <button type="button" className="btn btn-ghost btn-tiny" onClick={onClear} disabled={!text}>Clear</button>
       </div>
       <pre ref={box} aria-live="off" tabIndex={0}>{text || (running ? (title ? 'Waiting for print()…' : 'Waiting for Serial.print…') : `Press Run to see what the ${title ? 'script' : 'sketch'} prints here.`)}</pre>
     </section>

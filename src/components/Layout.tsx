@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Link } from 'react-router-dom'
 import { BoltIcon } from './Icons'
+import Search from './Search'
 import { LEVELS, levelProgress } from '../content/path'
 import { useProgress } from '../state/progress'
 
@@ -20,15 +21,15 @@ export default function Layout() {
         </Link>
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end>Home</NavLink>
-          <NavLink to="/path">Learning path</NavLink>
+          <NavLink to="/path">Path</NavLink>
           <NavLink to="/theory">Theory</NavLink>
           <NavLink to="/projects">Projects</NavLink>
           <NavLink to="/workbench">Workbench</NavLink>
-          <NavLink to="/glossary">Parts &amp; glossary</NavLink>
+          <NavLink to="/glossary">Parts</NavLink>
         </nav>
-        <div className="level-chip">
-          <span className="dot" />
-          Level {level.n} · {level.name}
+        <div className="header-tools">
+          <Search />
+          <Link to="/path" className="level-chip" title="Your current level">Lvl {level.n} · {level.name}</Link>
         </div>
       </header>
       <main id="main">

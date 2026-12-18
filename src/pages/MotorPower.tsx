@@ -82,7 +82,7 @@ export default function MotorPower() {
             <text x={W - 4} y={H - (40 / vmax) * H - 6} textAnchor="end" fill="#B42318">PN2222 limit: 40 V</text>
             <line x1={0.4 * W} x2={0.4 * W} y1="0" y2={H} stroke="#8E949B" strokeDasharray="3 3" />
             <text x={0.4 * W + 6} y="10">switch off</text>
-            <path d={switched ? spikePath(diode, W, H, vmax) : spikePath(diode, 0.4 * W / 0.4, H, vmax).split(' L').slice(0, 81).join(' L')} fill="none" stroke={switched && !diode ? '#B42318' : '#0B6B74'} strokeWidth="2.5" strokeLinejoin="round" />
+            <path d={switched ? spikePath(diode, W, H, vmax) : spikePath(diode, 0.4 * W / 0.4, H, vmax).split(' L').slice(0, 81).join(' L')} fill="none" stroke={switched && !diode ? '#B42318' : '#0D9488'} strokeWidth="2.5" strokeLinejoin="round" />
             <text x={W / 2} y={H + 26} textAnchor="middle">time →</text>
           </g>
         </svg>

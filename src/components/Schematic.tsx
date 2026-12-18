@@ -30,7 +30,7 @@ function Flow({ d, mA }: { d: string; mA: number }) {
 
 function Label({ x, y, title, lines, anchor = 'middle' }: { x: number; y: number; title: string; lines: string[]; anchor?: 'start' | 'middle' | 'end' }) {
   return (
-    <text x={x} y={y} textAnchor={anchor} fontFamily="Inter, sans-serif" fontSize="13" fill="#14181F">
+    <text x={x} y={y} textAnchor={anchor} fontFamily="Inter, sans-serif" fontSize="13" fill="#0F172A">
       <tspan fontWeight="700">{title}</tspan>
       {lines.map((l, i) => (
         <tspan key={i} x={x} dy="16" fill="#4A5361">{l}</tspan>
@@ -42,8 +42,8 @@ function Label({ x, y, title, lines, anchor = 'middle' }: { x: number; y: number
 function Battery({ volts }: { volts: number }) {
   return (
     <g>
-      <line x1="38" y1="144" x2="82" y2="144" stroke="#14181F" strokeWidth="3" />
-      <line x1="49" y1="160" x2="71" y2="160" stroke="#14181F" strokeWidth="6" />
+      <line x1="38" y1="144" x2="82" y2="144" stroke="#0F172A" strokeWidth="3" />
+      <line x1="49" y1="160" x2="71" y2="160" stroke="#0F172A" strokeWidth="6" />
       <text x="88" y="142" fontFamily="Inter, sans-serif" fontSize="12" fill="#D93A30" fontWeight="700">+</text>
       <Label x={30} y={150} title={`${volts.toFixed(1)} V`} lines={['battery']} anchor="end" />
     </g>
@@ -53,7 +53,7 @@ function Battery({ volts }: { volts: number }) {
 const fmt = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '–')
 
 export default function Schematic({ mode, volts, r1, r2, result }: { mode: 'series' | 'parallel'; volts: number; r1: number; r2: number; result: TwoResistorResult }) {
-  const wire = { stroke: '#14181F', strokeWidth: 3, fill: 'none', strokeLinejoin: 'round' as const }
+  const wire = { stroke: '#0F172A', strokeWidth: 3, fill: 'none', strokeLinejoin: 'round' as const }
   if (mode === 'series') {
     const loop = 'M60 144 V60 H180 M300 60 H420 V110 M420 190 V250 H60 V160'
     return (
@@ -75,8 +75,8 @@ export default function Schematic({ mode, volts, r1, r2, result }: { mode: 'seri
       <path d="M60 144 V60 H380 M220 60 V110 M220 190 V250 M380 60 V110 M380 190 V250 M380 250 H60 V160" {...wire} />
       <path d={zigzag(220, 110, 220, 190)} {...wire} />
       <path d={zigzag(380, 110, 380, 190)} {...wire} />
-      <circle cx="220" cy="60" r="4" fill="#14181F" />
-      <circle cx="220" cy="250" r="4" fill="#14181F" />
+      <circle cx="220" cy="60" r="4" fill="#0F172A" />
+      <circle cx="220" cy="250" r="4" fill="#0F172A" />
       <Flow d="M60 144 V60 H220" mA={result.totalMilliamps} />
       <Flow d={`M220 60 V110 ${zigzag(220, 110, 220, 190).replace('M', 'L')} V250`} mA={result.r1.mA} />
       <Flow d={`M220 60 H380 V110 ${zigzag(380, 110, 380, 190).replace('M', 'L')} V250 H220`} mA={result.r2.mA} />

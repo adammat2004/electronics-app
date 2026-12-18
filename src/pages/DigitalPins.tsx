@@ -18,18 +18,18 @@ function Meter({ volts }: { volts: number }) {
       <rect x="4" y="4" width="192" height="122" rx="14" fill="#F5C518" stroke="#C99E00" strokeWidth="2" />
       <rect x="18" y="16" width="164" height="70" rx="6" fill="#DDE5D1" stroke="#9AA58C" />
       <path d="M51.5 52 A56 56 0 0 1 148.5 52" fill="none" stroke="#4A5361" strokeWidth="2" />
-      <circle cx="100" cy="80" r="4" fill="#14181F" />
+      <circle cx="100" cy="80" r="4" fill="#0F172A" />
       {[0, 1, 2, 3, 4, 5].map((v) => {
         const a = ((-60 + v * 24) * Math.PI) / 180
         return (
           <g key={v}>
             <line x1={100 + Math.sin(a) * 50} y1={80 - Math.cos(a) * 50} x2={100 + Math.sin(a) * 58} y2={80 - Math.cos(a) * 58} stroke="#4A5361" strokeWidth="2" />
-            <text x={100 + Math.sin(a) * 40} y={83 - Math.cos(a) * 40} fontSize="9" textAnchor="middle" fill="#14181F" fontFamily="Inter, sans-serif">{v}</text>
+            <text x={100 + Math.sin(a) * 40} y={83 - Math.cos(a) * 40} fontSize="9" textAnchor="middle" fill="#0F172A" fontFamily="Inter, sans-serif">{v}</text>
           </g>
         )
       })}
       <line x1="100" y1="80" x2={100 + Math.sin((angle * Math.PI) / 180) * 54} y2={80 - Math.cos((angle * Math.PI) / 180) * 54} stroke="#D93A30" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'all 0.3s' }} />
-      <text x="100" y="112" fontSize="16" fontWeight="700" textAnchor="middle" fill="#14181F" fontFamily="JetBrains Mono, monospace">{volts.toFixed(1)} V</text>
+      <text x="100" y="112" fontSize="16" fontWeight="700" textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace">{volts.toFixed(1)} V</text>
     </svg>
   )
 }
@@ -65,7 +65,7 @@ export default function DigitalPins() {
               <button type="button" aria-pressed={!high} onClick={() => setHigh(false)}>LOW</button>
               <button type="button" aria-pressed={high} onClick={() => setHigh(true)}>HIGH</button>
             </div>
-            <code style={{ fontFamily: 'var(--mono)', background: 'var(--dark)', color: '#E8EBEF', padding: '12px 14px', borderRadius: 10, fontSize: 15 }}>{code}</code>
+            <code style={{ fontFamily: 'var(--mono)', background: '#F8FAFC', color: '#334155', border: '1px solid var(--line)', padding: '12px 14px', borderRadius: 10, fontSize: 15 }}>{code}</code>
             <p className="muted" style={{ fontSize: 15 }} aria-live="polite">{high ? 'Pin 13 is at 5 V. Current flows through the LED to ground, so it lights.' : 'Pin 13 is at 0 V, the same as ground. No voltage difference, so no current and no light.'}</p>
           </div>
           <Meter volts={high ? 5 : 0} />

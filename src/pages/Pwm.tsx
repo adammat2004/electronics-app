@@ -30,7 +30,7 @@ function Wave({ duty }: { duty: number }) {
       <text x="-6" y={high + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Inter, sans-serif">5 V</text>
       <text x="-6" y={low + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Inter, sans-serif">0 V</text>
       <line x1="0" x2={w} y1={low} y2={low} stroke="#D9DEE4" />
-      <path d={d} fill="none" stroke="#0B6B74" strokeWidth="3" strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="#0D9488" strokeWidth="3" strokeLinejoin="round" />
       <line x1="0" x2={w} y1={avgY} y2={avgY} stroke="#F5A524" strokeWidth="2" strokeDasharray="6 4" />
       <text x={w} y={avgY - 6} fontSize="11" textAnchor="end" fill="#9A5B00" fontWeight="700" fontFamily="Inter, sans-serif">average {((5 * duty) / 255).toFixed(2)} V</text>
     </svg>
@@ -88,7 +88,7 @@ export default function Pwm() {
               </label>
               <input id="duty" type="range" min={0} max={255} step={1} value={duty} onChange={(e) => setDuty(parseInt(e.target.value, 10))} />
             </div>
-            <code style={{ fontFamily: 'var(--mono)', background: 'var(--dark)', color: '#E8EBEF', padding: '12px 14px', borderRadius: 10, fontSize: 15 }}>analogWrite(9, {duty});</code>
+            <code style={{ fontFamily: 'var(--mono)', background: '#F8FAFC', color: '#334155', border: '1px solid var(--line)', padding: '12px 14px', borderRadius: 10, fontSize: 15 }}>analogWrite(9, {duty});</code>
           </div>
           <div className="stack" style={{ flex: '1 1 160px', alignItems: 'center', gap: 12 }}>
             <svg viewBox="0 0 100 120" aria-label={`LED at ${Math.round(glow * 100)} percent brightness`} role="img" style={{ width: 110 }}>

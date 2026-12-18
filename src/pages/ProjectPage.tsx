@@ -165,139 +165,143 @@ function ProjectPage({ projectId }: { projectId: string }) {
     }
   }
 
+  const pinNames = (n: number) => (python ? `GPIO${n}` : n >= 14 ? `A${n - 14}` : `D${n}`)
+  const pinSummary = Object.entries(pins)
+    .filter(([, s]) => s.mode === 'OUTPUT')
+    .slice(0, 4)
+    .map(([n, s]) => `${pinNames(Number(n))} ${s.pwm !== undefined ? `PWM ${s.pwm}` : s.high ? 'HIGH' : 'LOW'}`)
+    .join(' · ')
+  const stepCard = (
+    <article className="card stack step-card">
+      <span className="label">Step {step + 1} of {BLINK_STEPS.length}</span>
+      <h2>{cur.title}</h2>
+      <p>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
+      {(sim ? cur.tip : cur.buildTip ?? cur.tip) && <div className="tip">{sim ? cur.tip : cur.buildTip ?? cur.tip}</div>}
+      {cur.theoryLink && <Link to={project.theory.href} style={{ fontWeight: 600, fontSize: 14 }}>Refresh: {project.theory.title}</Link>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>Back</button>
+        {step < BLINK_STEPS.length - 1 ? (
+          <button type="button" className="btn btn-dark" style={{ flex: 2 }} onClick={() => goTo(step + 1)}>Next step</button>
+        ) : done ? (
+          <Link to="/path" className="btn btn-dark" style={{ flex: 2 }}>Back to the path</Link>
+        ) : (
+          <button type="button" className="btn btn-dark" style={{ flex: 2 }} onClick={finish}>Finish project</button>
+        )}
+      </div>
+      {done && step === BLINK_STEPS.length - 1 && <p style={{ color: 'var(--good)', fontWeight: 600, fontSize: 14 }}>Project complete. Nice work.</p>}
+    </article>
+  )
+
   return (
-    <div className="page wide">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
-        <div className="stack" style={{ gap: 6 }}>
-          <Link to="/path" className="eyebrow">{project.eyebrow}</Link>
-          <h1 style={{ fontSize: 34 }}>{project.title}</h1>
+    <div className="ide">
+      <div className="ide-bar">
+        <div className="ide-title">
+          <Link to="/projects" className="muted" style={{ textDecoration: 'none' }}>Projects /</Link>
+          <h1>{project.title}</h1>
+          <span className="file-chip">{project.fileName}</span>
         </div>
-        <ModeToggle label="Project mode" />
+        <div className="ide-actions">
+          {project.build && (
+            <div role="group" aria-label="Circuit" className="segmented small">
+              <button type="button" aria-pressed={!diy} onClick={() => setDiy(false)}>Ready-made</button>
+              <button type="button" aria-pressed={diy} onClick={() => setDiy(true)}>Build it yourself</button>
+            </div>
+          )}
+          <ModeToggle label="Project mode" small />
+          {sim && (running ? (
+            <button type="button" className="btn btn-ghost run-btn" onClick={stop}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="currentColor" /></svg>Stop
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary run-btn" onClick={run} disabled={!parsed.ok}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor" /></svg>Run
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="row">
-        <section className="stack" style={{ flex: '1 1 340px', minWidth: 0, gap: 16 }}>
-          <ol className="card" style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'hidden' }}>
+      <div className="ide-body">
+        <aside className="ide-steps">
+          <span className="label" style={{ marginBottom: 6 }}>Steps · {step + 1} / {BLINK_STEPS.length}</span>
+          <ol className="step-list">
             {BLINK_STEPS.map((s, i) => {
               const past = i < step || done
               return (
                 <li key={s.title}>
-                  <button type="button" onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined}
-                    style={{ width: '100%', border: 0, borderBottom: '1px solid #F0F2F5', background: i === step ? 'var(--teal-soft)' : '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', fontWeight: 500, fontSize: 15, color: 'var(--ink)', minHeight: 48 }}>
-                    <span style={{ flex: '0 0 28px', height: 28, borderRadius: '50%', background: past ? 'var(--teal)' : i === step ? 'var(--amber)' : 'var(--soft)', color: past ? '#fff' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
-                      {past ? '✓' : i + 1}
-                    </span>
+                  <button type="button" onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined} className={past ? 'past' : undefined}>
+                    <span className="step-mark">{past ? '✓' : i + 1}</span>
                     {s.title}
                   </button>
                 </li>
               )
             })}
           </ol>
-
-          <article className="card stack">
-            <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Step {step + 1} of {BLINK_STEPS.length}</span>
-            <h2 style={{ fontSize: 24 }}>{cur.title}</h2>
-            <p style={{ fontSize: 16, lineHeight: 1.6 }}>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
-            {(sim ? cur.tip : cur.buildTip ?? cur.tip) && <div className="tip">{sim ? cur.tip : cur.buildTip ?? cur.tip}</div>}
-            {cur.theoryLink && <Link to={project.theory.href} style={{ fontWeight: 600, fontSize: 15 }}>Refresh: {project.theory.title}</Link>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
-              <button type="button" className="btn btn-ghost" onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>Back</button>
-              {step < BLINK_STEPS.length - 1 ? (
-                <button type="button" className="btn btn-primary" onClick={() => goTo(step + 1)}>Next step</button>
-              ) : done ? (
-                <Link to="/path" className="btn btn-primary">Back to the path</Link>
-              ) : (
-                <button type="button" className="btn btn-primary" onClick={finish}>Finish project</button>
-              )}
-            </div>
-            {done && step === BLINK_STEPS.length - 1 && <p style={{ color: 'var(--good)', fontWeight: 600 }}>Project complete. Nice work.</p>}
-          </article>
+          {stepCard}
           {done && step === BLINK_STEPS.length - 1 && <NextUp after={BLINK_ID} />}
-        </section>
+        </aside>
 
-        <section className="stack" style={{ flex: '999 1 560px', minWidth: 0, gap: 16 }}>
-          <div className="card stack" style={{ padding: 16, gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: 18 }}>{sim ? 'Simulator' : 'Wiring diagram'}</h2>
-                {project.build && (
-                  <div role="group" aria-label="Circuit" className="segmented small">
-                    <button type="button" aria-pressed={!diy} onClick={() => setDiy(false)}>Ready-made</button>
-                    <button type="button" aria-pressed={diy} onClick={() => setDiy(true)}>Build it yourself</button>
-                  </div>
-                )}
-              </div>
-              {sim && (
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <span className="muted" style={{ fontSize: 14 }} aria-live="polite">{running ? 'Running' : parsed.ok ? 'Stopped' : 'Fix the code to run'}</span>
-                  {running ? (
-                    <button type="button" className="btn btn-ghost" onClick={stop}>Stop</button>
-                  ) : (
-                    <button type="button" className="btn btn-amber" onClick={run} disabled={!parsed.ok}>Run</button>
-                  )}
-                </div>
+        <section className="ide-centre">
+          <div className={`ide-stage${diy && project.build ? ' diy' : ''}`}>
+            <div className="stage-chips" aria-live="polite">
+              {sim ? (
+                <>
+                  <span className={`chip${running ? ' on' : ''}`}>{running ? '● RUNNING' : parsed.ok ? '○ STOPPED' : '! FIX THE CODE TO RUN'}</span>
+                  {running && pinSummary && <span className="chip">{pinSummary}</span>}
+                </>
+              ) : (
+                <span className="chip">WIRING DIAGRAM</span>
               )}
             </div>
             {diy && project.build ? (
-              <>
+              <div className="stack" style={{ gap: 10, width: '100%' }}>
                 <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>{project.build.brief}</p>
                 <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} onCheck={onCheck} look={look} lcd={sim && running ? lcd : null} servoAngles={(pin) => (sim && running ? pins[pin]?.servo : undefined)} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
-              </>
+              </div>
             ) : (
-              <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} />
-            )}
-            {sim && project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
-            {sim && project.env && <EnvSliders look={look} setLook={setLook} />}
-            {sim && project.web && <PiBrowser serving={serving} request={requestPage} />}
-            {sim && project.buttonPin !== undefined && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  aria-pressed={pressed}
-                  onPointerDown={() => setPressed(true)}
-                  onPointerUp={() => setPressed(false)}
-                  onPointerLeave={() => setPressed(false)}
-                  onKeyDown={(e) => {
-                    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-                      e.preventDefault()
-                      setPressed(true)
-                    }
-                  }}
-                  onKeyUp={() => setPressed(false)}
-                  style={{ touchAction: 'none', userSelect: 'none' }}
-                >
-                  {pressed ? 'Holding the button…' : 'Hold to press the button'}
-                </button>
-                <span className="muted" style={{ fontSize: 14 }}>Or click and hold the button in the picture.</span>
+              <div className="stage-art">
+                <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} />
               </div>
             )}
           </div>
 
-          {sim && usesSerial && <SerialMonitor text={serial} onClear={() => setSerial('')} running={running} title={python ? 'Terminal' : undefined} />}
+          {sim && (project.analog || project.env || project.web || project.buttonPin !== undefined) && (
+            <div className="ide-controls">
+              {project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
+              {project.env && <EnvSliders look={look} setLook={setLook} />}
+              {project.web && <PiBrowser serving={serving} request={requestPage} />}
+              {project.buttonPin !== undefined && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    aria-pressed={pressed}
+                    onPointerDown={() => setPressed(true)}
+                    onPointerUp={() => setPressed(false)}
+                    onPointerLeave={() => setPressed(false)}
+                    onKeyDown={(e) => {
+                      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                        e.preventDefault()
+                        setPressed(true)
+                      }
+                    }}
+                    onKeyUp={() => setPressed(false)}
+                    style={{ touchAction: 'none', userSelect: 'none' }}
+                  >
+                    {pressed ? 'Holding the button…' : 'Hold to press the button'}
+                  </button>
+                  <span className="muted" style={{ fontSize: 14 }}>Or click and hold the button in the picture.</span>
+                </div>
+              )}
+            </div>
+          )}
 
-          <CodeEditor
-            fileName={project.fileName}
-            value={code}
-            onChange={setCode}
-            activeLine={sim && running ? line : null}
-            error={parsed.ok ? runError : parsed.error}
-            warning={sim ? warning : null}
-            actions={
-              <span style={{ display: 'flex', gap: 8 }}>
-                {code !== BLINK_SKETCH && (
-                  <button type="button" className="btn btn-ghost-dark" style={{ minHeight: 32, padding: '4px 10px', fontSize: 13 }} onClick={() => setCode(BLINK_SKETCH)}>Reset code</button>
-                )}
-                <button type="button" className="btn btn-ghost-dark" style={{ minHeight: 32, padding: '4px 10px', fontSize: 13 }} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-              </span>
-            }
-          />
+          {sim && usesSerial && <div className="ide-serial"><SerialMonitor text={serial} onClear={() => setSerial('')} running={running} title={python ? 'Terminal' : undefined} /></div>}
 
           {!sim && (
-            <div className="row" style={{ gap: 16 }}>
+            <div className="ide-controls row" style={{ gap: 16 }}>
               <fieldset className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8, margin: 0 }}>
                 <legend className="sr-only">Parts checklist</legend>
-                <h3 style={{ fontSize: 16 }} aria-hidden="true">Parts checklist</h3>
+                <span className="label" aria-hidden="true">Parts checklist</span>
                 {PARTS.map((part) => (
                   <label key={part} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 15, minHeight: 32 }}>
                     <input type="checkbox" checked={!!checked[part]} onChange={(e) => setChecked({ ...checked, [part]: e.target.checked })} /> {part}
@@ -305,7 +309,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
                 ))}
               </fieldset>
               <div className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8 }}>
-                <h3 style={{ fontSize: 16 }}>{python ? 'Run it on your Pi' : 'Upload to your board'}</h3>
+                <span className="label">{python ? 'Run it on your Pi' : 'Upload to your board'}</span>
                 <ol style={{ margin: 0, paddingLeft: 20, fontSize: 15, lineHeight: 1.7 }}>
                   {python ? (
                     <>
@@ -317,13 +321,32 @@ function ProjectPage({ projectId }: { projectId: string }) {
                     <>
                       <li>Plug the Arduino into your laptop by USB.</li>
                       <li>Open the Arduino IDE and pick Board: Arduino Uno.</li>
-                      <li>Copy the sketch above, paste it in and click Upload.</li>
+                      <li>Copy the sketch, paste it in and click Upload.</li>
                     </>
                   )}
                 </ol>
               </div>
             </div>
           )}
+        </section>
+
+        <section className="ide-code">
+          <CodeEditor
+            fileName={project.fileName}
+            value={code}
+            onChange={setCode}
+            activeLine={sim && running ? line : null}
+            error={parsed.ok ? runError : parsed.error}
+            warning={sim ? warning : null}
+            actions={
+              <span style={{ display: 'flex', gap: 6 }}>
+                {code !== BLINK_SKETCH && (
+                  <button type="button" className="btn btn-ghost btn-tiny" onClick={() => setCode(BLINK_SKETCH)}>Reset</button>
+                )}
+                <button type="button" className="btn btn-ghost btn-tiny" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+              </span>
+            }
+          />
         </section>
       </div>
     </div>
