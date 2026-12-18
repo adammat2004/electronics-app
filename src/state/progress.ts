@@ -8,10 +8,11 @@ export interface Progress {
   projectStep: Record<string, number> // project id -> current step index
   quiz: Record<string, Record<number, number>> // lesson id -> question -> picked option
   sketches: Record<string, string> // project id -> user's edited code
+  passed: Record<string, Record<number, boolean>> // project id -> step index -> task passed
 }
 
 const KEY = 'spark-lab-progress-v1'
-const EMPTY: Progress = { mode: 'sim', done: {}, projectStep: {}, quiz: {}, sketches: {} }
+const EMPTY: Progress = { mode: 'sim', done: {}, projectStep: {}, quiz: {}, sketches: {}, passed: {} }
 
 function load(): Progress {
   try {
