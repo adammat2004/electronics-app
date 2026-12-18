@@ -41,7 +41,6 @@ export const BUTTON_STEPS: Step[] = [
   {
     title: 'Read the sketch',
     body: 'INPUT_PULLUP turns on a resistor inside the Arduino that holds pin 2 HIGH. Pressing the button pulls it LOW. So the code turns the LED on when it reads LOW.',
-    theoryLink: true,
   },
   {
     title: 'Run it and press',

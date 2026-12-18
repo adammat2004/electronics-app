@@ -55,7 +55,6 @@ export const REACTION_STEPS: Step[] = [
     title: 'Same circuit as before',
     body: 'This uses exactly the Button-controlled LED circuit: a button from pin 2 to GND and an LED on pin 13. Pin 2 matters: on an Uno only pins 2 and 3 can trigger interrupts.',
     buildBody: 'Reuse your Button-controlled LED build. Check the button goes to pin 2, not any other pin.',
-    theoryLink: true,
   },
   {
     title: 'Your own function',

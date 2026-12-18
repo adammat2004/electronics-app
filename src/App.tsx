@@ -1,29 +1,35 @@
 import { HashRouter, Route, Routes, Link, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import Layout from './components/Layout'
 import Home from './pages/Home'
-import Path from './pages/Path'
-import OhmsLaw from './pages/OhmsLaw'
-import ProjectRoute from './pages/ProjectPage'
-import Glossary from './pages/Glossary'
-import BreadboardLesson from './pages/BreadboardLesson'
-import SeriesParallel from './pages/SeriesParallel'
-import DigitalPins from './pages/DigitalPins'
-import Pullups from './pages/Pullups'
-import Pwm from './pages/Pwm'
-import WorkbenchPage from './pages/WorkbenchPage'
-import Dividers from './pages/Dividers'
-import AnalogRead from './pages/AnalogRead'
-import ArduinoVsPi from './pages/ArduinoVsPi'
-import PythonGpio from './pages/PythonGpio'
-import PiSerial from './pages/PiSerial'
-import Transistors from './pages/Transistors'
-import I2cSpi from './pages/I2cSpi'
-import Datasheets from './pages/Datasheets'
-import Interrupts from './pages/Interrupts'
-import Library from './pages/Library'
-import WifiBoards from './pages/WifiBoards'
-import MotorPower from './pages/MotorPower'
+import './workshop.css'
+
+const Path = lazy(() => import('./pages/Path'))
+const OhmsLaw = lazy(() => import('./pages/OhmsLaw'))
+const ProjectRoute = lazy(() => import('./pages/ProjectPage'))
+const Glossary = lazy(() => import('./pages/Glossary'))
+const BreadboardLesson = lazy(() => import('./pages/BreadboardLesson'))
+const SeriesParallel = lazy(() => import('./pages/SeriesParallel'))
+const DigitalPins = lazy(() => import('./pages/DigitalPins'))
+const Pullups = lazy(() => import('./pages/Pullups'))
+const Pwm = lazy(() => import('./pages/Pwm'))
+const WorkbenchPage = lazy(() => import('./pages/WorkbenchPage'))
+const Dividers = lazy(() => import('./pages/Dividers'))
+const AnalogRead = lazy(() => import('./pages/AnalogRead'))
+const ArduinoVsPi = lazy(() => import('./pages/ArduinoVsPi'))
+const PythonGpio = lazy(() => import('./pages/PythonGpio'))
+const PiSerial = lazy(() => import('./pages/PiSerial'))
+const Transistors = lazy(() => import('./pages/Transistors'))
+const I2cSpi = lazy(() => import('./pages/I2cSpi'))
+const Datasheets = lazy(() => import('./pages/Datasheets'))
+const Interrupts = lazy(() => import('./pages/Interrupts'))
+const Library = lazy(() => import('./pages/Library'))
+const WifiBoards = lazy(() => import('./pages/WifiBoards'))
+const MotorPower = lazy(() => import('./pages/MotorPower'))
+
+const Flashlight = lazy(() => import('./labs/Flashlight'))
+const FilterLab = lazy(() => import('./labs/FilterLab'))
+const Vision = lazy(() => import('./labs/Vision'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -69,6 +75,9 @@ export default function App() {
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
           <Route path="pi/serial" element={<PiSerial />} />
+          <Route path="projects/flashlight" element={<Flashlight />} />
+          <Route path="projects/active-filter" element={<FilterLab />} />
+          <Route path="projects/vision-tracker" element={<Vision />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

@@ -128,7 +128,8 @@ export default function Dividers() {
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Where you’ll see this</h2>
         <p>A <strong>potentiometer</strong> is a divider in one part: its knob slides the middle leg along a resistor, so you choose the ratio by turning it. A <strong>light sensor</strong> or <strong>thermistor</strong> is a resistor that changes on its own, so pairing it with a fixed resistor turns light or heat into a voltage the Arduino can read.</p>
-        <p>Next: <Link to="/theory/analog-read">Analog read and the serial monitor</Link> shows how the Arduino turns that voltage into a number.</p>
+        <p><Link to="/workbench?circuit=divider">Probe the divider on a breadboard</Link> and change a resistor to test your prediction.</p>
+        <p>See how an Arduino turns voltage into a number in <Link to="/theory/analog-read">Analog inputs and serial data</Link>.</p>
       </section>
 
       <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />

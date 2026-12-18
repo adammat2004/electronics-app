@@ -1,6 +1,8 @@
-import PiScene, { piScene } from './hardware/PiScene'
+import { describeLight } from './hardware/light'
+import PiScene from './hardware/PiScene'
+import { piScene } from './hardware/piLayout'
 import { Bme280, Led, PushButton, Resistor, Wire } from './hardware/Parts'
-import { describeLight, type Brightness } from './BlinkCircuit'
+import type { Brightness } from './BlinkCircuit'
 
 /** LED on GPIO17 (header pin 11) through a 330 Ω resistor, plus a button from GPIO2 (pin 3) to ground. */
 export function PiButtonCircuit({ brightness, pressed, onPress }: { brightness: Brightness; pressed: boolean; onPress?: (down: boolean) => void }) {

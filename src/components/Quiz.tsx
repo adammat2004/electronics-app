@@ -43,7 +43,3 @@ export default function Quiz({ lessonId, questions }: { lessonId: string; questi
     </section>
   )
 }
-
-export function allCorrect(answers: Record<number, number> | undefined, questions: Question[]) {
-  return questions.every((q, i) => answers?.[i] === q.right)
-}

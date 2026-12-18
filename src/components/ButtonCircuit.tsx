@@ -1,6 +1,8 @@
-import Scene, { scene } from './hardware/Scene'
+import { describeLight } from './hardware/light'
+import Scene from './hardware/Scene'
+import { scene } from './hardware/unoLayout'
 import { PushButton, Wire } from './hardware/Parts'
-import { LedOn, describeLight, type Brightness } from './BlinkCircuit'
+import { LedOn, type Brightness } from './BlinkCircuit'
 
 /** Blink circuit plus a push button from pin 2 to ground. */
 export default function ButtonCircuit({ brightness, pressed, onPress }: { brightness: Brightness; pressed: boolean; onPress?: (down: boolean) => void }) {

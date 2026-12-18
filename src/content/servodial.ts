@@ -26,14 +26,13 @@ export const SERVO_STEPS: Step[] = [
   {
     title: 'Meet the servo',
     body: 'A servo is a motor with a gearbox and a position sensor inside. You don’t switch it on and off: you tell it an angle, from 0 to 180 degrees, and it turns there and holds. Its three wires are brown (GND), red (+5 V) and orange (signal).',
-    tip: 'Inside, the servo reads a pulse every 20 ms. A 1 ms pulse means 0°, 2 ms means 180°. The Servo library makes those pulses for you.',
+    tip: 'The Servo library sends a repeated pulse. Its width requests a position. The usable pulse widths and travel depend on your servo.',
   },
   {
     title: 'Wire it up',
     body: 'The potentiometer is wired as in the Dimmer project: ends to 5V and GND, middle to A0. The servo’s connector sits in three columns: brown goes to the − rail, red to the + rail, and an orange wire joins its signal to pin 9.',
-    buildBody: 'Push three male-to-male jumper wires into the servo’s connector. Brown to GND, red to 5V, orange to pin 9. Wire the pot like the Dimmer: ends to 5V and GND, middle to A0.',
-    buildTip: 'A servo can draw a lot of current when it starts moving. If your Arduino resets, power the servo from a separate 5 V supply (and join the grounds).',
-    theoryLink: true,
+    buildBody: 'With power off, connect the servo’s power leads to a separate regulated 5 V supply rated for its stall current. Join supply negative to Arduino GND. Connect the signal to D9. The dial’s ends go to Arduino 5 V and GND, its middle leg to A0.',
+    buildTip: 'Keep the two positive supplies separate. Check wire colours against your servo’s datasheet and leave the arm clear.',
   },
   {
     title: 'Read the sketch',
@@ -42,8 +41,8 @@ export const SERVO_STEPS: Step[] = [
   {
     title: 'Run it',
     body: 'Press Run and drag the knob slider. The servo horn swings to match, and the Serial monitor shows the angle.',
-    buildBody: 'Upload the sketch and turn the knob. The servo should follow it smoothly. Open the Serial Monitor to see the angle.',
-    buildTip: 'Servo jitters or buzzes at the ends? Change the map to 10, 170: cheap servos can’t quite reach 0 and 180.',
+    buildBody: 'Check your servo’s travel limits and narrow the map() range if needed. Start with the knob centred and the arm unloaded. Upload, apply servo power, then turn the dial slowly while watching the arm.',
+    buildTip: 'Disconnect power if the servo binds or buzzes at a stop. Reduce the commanded travel before retrying.',
   },
   {
     title: 'Make it your own',

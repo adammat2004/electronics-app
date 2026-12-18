@@ -24,7 +24,6 @@ export const DIMMER_STEPS: Step[] = [
   {
     title: 'Meet the potentiometer',
     body: 'A potentiometer (pot) is a resistor with a third leg, the wiper, that slides along it as you turn the knob. With 5V on one end and GND on the other, the wiper gives any voltage in between. It’s a voltage divider you can turn.',
-    theoryLink: true,
   },
   {
     title: 'Wire it up',

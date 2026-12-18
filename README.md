@@ -1,26 +1,50 @@
 # Spark Lab
 
-A laptop-first web app for learning electronics, from first circuit to Arduino and Raspberry Pi projects.
+Spark Lab teaches electronics through 16 guided projects across seven levels. Learners can complete all 85 steps in a browser. Each of the 17 interactive theory lessons links back to a practical project.
 
-This first version has:
+## Run locally
 
-- **Home**, with the next lesson or project and a Simulate / Build for real switch.
-- **Learning path**: six levels; Level 1 content is live, the rest is listed as coming soon.
-- **Theory: Ohm's law**, with voltage and resistance sliders and a three-question quiz.
-- **Project: Blink an LED**, a six-step walkthrough with an in-browser simulator. The sketch is editable: the simulator runs a small subset of Arduino code (`pinMode`, `digitalWrite`, `delay`, integer constants) and highlights the line being run.
-- **Parts and glossary**, searchable and filterable.
+Use Node.js 24 and npm. From the project root run
 
-Progress is saved in the browser (localStorage). There are no accounts or server.
-
-## Run it
-
-```bash
-npm install
-npm run dev     # open the printed localhost URL
-npm test        # simulator tests
-npm run build   # static site in dist/
+```sh
+npm ci
+npm run dev
 ```
 
-## Workbench
+Open the URL Vite prints. The app uses hash routing and can be served as static files from `dist/` after a production build.
 
-Every project has a **Build it yourself** view, and `/workbench` is a free bench with challenges (including a transistor switch). Pick a part on the left, click holes to plug it in, and the app checks the circuit by comparing which holes end up connected (`src/sim/build.ts`). Challenges live in `src/content/builds.ts`.
+## Try it
+
+- Start at `#/projects/blink-led`. Identify LED polarity, follow the wiring guide or use the prepared circuit, run the sketch, then edit its timing. The project toolbar can hide navigation on laptops. Escape restores it.
+- Try `#/projects/flashlight` to investigate parallel branches and current without programming.
+- Open `#/workbench` for free building, component measurements and 11 wiring challenges. Select a part and tap the holes, or drag with a mouse. Select an existing part to edit it. Use R to rotate, Delete to remove and Escape to clear a selection. Use Undo and Redo to revisit edits.
+- Open `#/workbench?circuit=divider` to measure A0. Select a resistor, change its resistance, then probe another hole. Use `#/workbench?circuit=led-test` to drive D13 and compare currents.
+- Compare the two oscilloscope traces at `#/projects/active-filter`. Add a load, then see how a buffer changes the response.
+- At `#/projects/vision-tracker`, adjust a colour mask, reject small detections, program a GPIO indicator and download the resulting Raspberry Pi script.
+
+## Scope
+
+Progress, bookmarks, sketches, experiment settings and circuits are saved in local storage on the current browser and origin. Clearing site data removes these saves. There is no account or cloud sync.
+
+The Arduino and Python interpreters implement the subset used in the lessons. They simulate hardware and web requests locally. The app does not upload sketches to physical boards. The vision project processes generated frames locally and requires no camera permission.
+
+The meter models ideal DC sources, resistive networks and approximate forward drops. The scope models steady-state signals and an ideal buffer. These teaching models cannot certify physical wiring or component ratings. Use the project’s **Build for real** guide and check the specific hardware before connecting power. Project cover illustrations are decorative. The interactive diagrams show the intended connections.
+
+## Development
+
+```sh
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright builds and previews the app on port 5182. The browser suite covers all project walkthroughs, layout checks at multiple widths, selected accessibility checks, saved progress, workbench scrolling and measurements.
+
+- `src/content/path.ts` defines the catalogue and progress calculations.
+- `src/content/projects.ts`, `tasks.ts`, `builds.ts` and `wiring.ts` define programming projects, checks, circuits and guided placements.
+- `src/labs/` contains the interactive flashlight, active filter and computer vision projects.
+- `src/sim/` contains the interpreters, circuit checks, virtual instruments and image processing.
+- `src/components/hardware/` contains the SVG hardware models and placement geometry.
+- [Artwork notes](docs/artwork.md) record the cover illustration prompts.

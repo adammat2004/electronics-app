@@ -219,7 +219,7 @@ export default function I2cSpi() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 6 · Advanced projects</Link>
+        <Link to="/path" className="eyebrow">Level 6 · Connected devices</Link>
         <h1>I2C and SPI</h1>
         <p className="lead">Screens, sensors and memory chips don’t want one pin each. They talk over a shared bus instead: a few wires that carry numbers, one bit at a time.</p>
       </div>

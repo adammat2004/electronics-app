@@ -32,14 +32,13 @@ export const TRAFFIC_STEPS: Step[] = [
   {
     title: 'Three LEDs, three pins',
     body: 'Each LED gets its own pin and its own 220 Ω resistor: red on pin 12, amber on 11, green on 10. Each one is a copy of the Blink circuit.',
-    buildBody: 'You need red, yellow and green LEDs, three 220 Ω resistors and six jumper wires. Build three copies of the Blink circuit side by side.',
+    buildBody: 'You need red, yellow and green LEDs, three 220 Ω resistors and seven jumper wires. Build three copies of the Blink circuit side by side.',
     tip: 'Every LED needs its own resistor. Sharing one makes them fight over the current.',
-    theoryLink: true,
   },
   {
     title: 'Wire them up',
     body: 'Each LED sits in its own group of columns (2–7, 9–14, 16–21) so nothing touches by accident. Every short leg goes to the ground rail.',
-    buildBody: 'Use columns 2–7 for red, 9–14 for amber and 16–21 for green, leaving a gap between groups. Every short leg goes to the − rail.',
+    buildBody: 'Use columns 2–7 for red, 9–14 for amber and 16–21 for green, leaving a gap between groups. Connect each short leg to the − rail, then wire that rail to Arduino GND.',
   },
   {
     title: 'Name your pins',

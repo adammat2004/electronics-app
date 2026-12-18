@@ -30,7 +30,6 @@ export const NIGHT_STEPS: Step[] = [
   {
     title: 'How a light sensor works',
     body: 'A photoresistor (LDR) is a resistor that changes with light: hundreds of kΩ in the dark, around 1 kΩ in bright light. The Arduino can’t measure resistance directly, so we put it in a voltage divider with a 10 kΩ resistor and measure the voltage in the middle.',
-    theoryLink: true,
   },
   {
     title: 'Wire the divider',

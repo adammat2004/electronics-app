@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { COURSE, CONCEPTS } from '../src/content/path'
+
+const links = [
+  '/', '/path', '/projects', '/theory', '/workbench', '/glossary',
+  ...COURSE.map(project => project.href), ...CONCEPTS.map(lesson => lesson.href),
+]
+test.describe.configure({ mode: 'parallel' })
+
+for (const width of [320, 390, 768, 1024, 1100, 1366]) {
+  test(`all pages fit the viewport at ${width}px`, async ({ page }) => {
+    test.setTimeout(120000)
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.setViewportSize({ width, height: 820 })
+    for (const link of links) {
+      await test.step(link, async () => {
+        // A distinct document URL ensures each lazy route loads from a fresh page.
+        await page.goto('/?check=' + encodeURIComponent(link) + '#' + link)
+        await expect(page.locator('main h1').first()).toBeVisible()
+        expect.soft(await page.locator('main h1').first().textContent(), link).not.toContain('not found')
+        const issues = await page.evaluate(async () => {
+          await document.fonts.ready
+          const extra = document.body.scrollWidth - innerWidth
+          if (extra <= 1) return null
+          return {
+            extra,
+            overflow: Array.from(document.querySelectorAll('main *'))
+              .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+              .slice(0, 5).map(el => el.tagName + '.' + el.getAttribute('class')),
+          }
+        })
+        expect.soft(issues, link).toBeNull()
+      })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+for (const url of ['/', '/path', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
+  test(`accessibility checks for ${url}`, async ({ page }) => {
+    await page.goto('/#' + url)
+    await expect(page.locator('main h1')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+    const violations = result.violations.map(v => ({
+      rule: v.id, elements: v.nodes.slice(0,4).map(n => [n.target, n.failureSummary]),
+    }))
+    expect(violations).toEqual([])
+  })
+}

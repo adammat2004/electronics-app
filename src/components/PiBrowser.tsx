@@ -4,15 +4,15 @@ import type { WebResponse } from '../sim/python'
 const FRAME_STYLE = '<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:16px;color:#0F172A}</style>'
 
 /** A pretend web browser on your laptop, opening the page the Pi's Flask app serves. */
-export default function PiBrowser({ serving, request }: { serving: boolean; request: (path: string) => Promise<WebResponse> | null }) {
+export default function PiBrowser({ serving, request }: { serving: boolean; request: (path: string, manual: boolean) => Promise<WebResponse> | null }) {
   const [path, setPath] = useState('/')
   const [page, setPage] = useState<WebResponse | null>(null)
   const [auto, setAuto] = useState(false)
   const [loading, setLoading] = useState(false)
   const pathRef = useRef(path)
 
-  const load = useCallback(() => {
-    const r = request(pathRef.current)
+  const load = useCallback((manual = false) => {
+    const r = request(pathRef.current, manual)
     if (!r) {
       setPage(null)
       return
@@ -44,13 +44,13 @@ export default function PiBrowser({ serving, request }: { serving: boolean; requ
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            load()
+            load(true)
           }}
           style={{ display: 'flex', flex: 1, gap: 8, minWidth: 0 }}
         >
           <label className="browser-url">
             <span className="sr-only">Address</span>
-            <span aria-hidden="true" className="muted">http://raspberrypi.local:5000</span>
+            <span aria-hidden="true" className="muted">raspberrypi.local:5000</span>
             <input
               value={path}
               onChange={(e) => {
@@ -68,7 +68,7 @@ export default function PiBrowser({ serving, request }: { serving: boolean; requ
         </label>
       </div>
       {serving && page ? (
-        <iframe title="The Pi's web page" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8">${FRAME_STYLE}${page.body}`} className="browser-frame" />
+        <iframe title="The Pi's web page" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">${FRAME_STYLE}${page.body}`} className="browser-frame" />
       ) : (
         <div className="browser-empty">
           <strong>{serving ? 'Loading…' : 'This site can’t be reached'}</strong>

@@ -30,7 +30,6 @@ export const FADER_STEPS: Step[] = [
   {
     title: 'Why pin 9?',
     body: 'Look closely at the Uno: pins 3, 5, 6, 9, 10 and 11 have a ~ next to the number. Only those pins can do PWM, which is how analogWrite fakes in-between brightness.',
-    theoryLink: true,
   },
   {
     title: 'Read the sketch',

@@ -1,6 +1,8 @@
-import Scene, { scene } from './hardware/Scene'
+import { describeLight } from './hardware/light'
+import Scene from './hardware/Scene'
+import { scene } from './hardware/unoLayout'
 import { Photoresistor, Potentiometer, Resistor, Tmp36, Wire } from './hardware/Parts'
-import { LedOn, describeLight, type Brightness } from './BlinkCircuit'
+import { LedOn, type Brightness } from './BlinkCircuit'
 
 export interface Look {
   pot: number

@@ -59,7 +59,6 @@ export const PI_DASH_STEPS: Step[] = [
     body: 'The BME280 talks I2C, like on the Arduino. On the Pi, SDA is GPIO2 (header pin 3) and SCL is GPIO3 (pin 5). Power it from 3.3V (pin 1) and connect GND.',
     buildBody: 'With the Pi switched off, wire VIN to pin 1 (3.3V), GND to pin 6, SDA to pin 3 and SCL to pin 5. Never use the 5V pins for I2C sensors on a Pi: its GPIO pins are 3.3 V only.',
     buildTip: 'Turn I2C on first: run sudo raspi-config, choose Interface Options › I2C › Yes, then reboot. i2cdetect -y 1 should then show 76 in its grid.',
-    theoryLink: true,
   },
   {
     title: 'Install the libraries',

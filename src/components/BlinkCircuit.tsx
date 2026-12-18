@@ -1,12 +1,10 @@
-import Scene, { scene } from './hardware/Scene'
+import { describeLight } from './hardware/light'
+import Scene from './hardware/Scene'
+import { scene } from './hardware/unoLayout'
 import { Led, Resistor, Wire } from './hardware/Parts'
 
 /** Brightness of the LED on each pin, 0 (off) to 1 (full). */
 export type Brightness = (pin: number) => number
-
-export function describeLight(b: number) {
-  return b >= 0.95 ? 'lit' : b > 0.02 ? `lit at ${Math.round(b * 100)}% brightness` : 'off'
-}
 
 const WIRE_COLORS: Record<number, string> = { 13: '#E5484D', 12: '#E5484D', 11: '#F08A24', 10: '#3A9A47', 9: '#E5484D' }
 

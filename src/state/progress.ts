@@ -1,54 +1,69 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 export type LearnMode = 'sim' | 'build'
 
 export interface Progress {
   mode: LearnMode
-  done: Record<string, boolean> // item id -> completed
-  projectStep: Record<string, number> // project id -> current step index
-  quiz: Record<string, Record<number, number>> // lesson id -> question -> picked option
-  sketches: Record<string, string> // project id -> user's edited code
-  passed: Record<string, Record<number, boolean>> // project id -> step index -> task passed
+  done: Record<string, boolean>
+  projectStep: Record<string, number>
+  quiz: Record<string, Record<number, number>>
+  sketches: Record<string, string>
+  passed: Record<string, Record<number, boolean>>
+  saved: Record<string, boolean>
+  useOwnCircuit?: Record<string, boolean>
+  lastProject?: string
+  name?: string
 }
 
 const KEY = 'spark-lab-progress-v1'
-const EMPTY: Progress = { mode: 'sim', done: {}, projectStep: {}, quiz: {}, sketches: {}, passed: {} }
+const EMPTY: Progress = { mode: 'sim', done: {}, projectStep: {}, quiz: {}, sketches: {}, passed: {}, saved: {} }
 
 function load(): Progress {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY
+    if (!raw) return EMPTY
+    const saved: Progress = { ...EMPTY, ...JSON.parse(raw) }
+    // Preserve completed steps from saves made before individual checks existed.
+    const passed = { ...saved.passed }
+    for (const [id, step] of Object.entries(saved.projectStep)) {
+      if (!passed[id] && step > 0) passed[id] = Object.fromEntries(Array.from({ length: Math.min(100, step) }, (_, i) => [i, true]))
+    }
+    return { ...saved, passed }
   } catch {
     return EMPTY
   }
 }
 
-const listeners = new Set<(p: Progress) => void>()
-let current: Progress = typeof localStorage === 'undefined' ? EMPTY : load()
+const listeners = new Set<() => void>()
+let current = load()
+const snapshot = () => current
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
 
-function save(next: Progress) {
+function update(fn: (p: Progress) => Progress) {
+  const next = fn(current)
+  if (next === current) return
   current = next
   try {
     localStorage.setItem(KEY, JSON.stringify(next))
   } catch {
     // Storage full or disabled: keep progress in memory only.
   }
-  listeners.forEach((l) => l(next))
+  listeners.forEach(l => l())
 }
 
-/** Shared progress saved in the browser. Every component sees the same state. */
 export function useProgress() {
-  const [p, setP] = useState(current)
-  useEffect(() => {
-    listeners.add(setP)
-    return () => {
-      listeners.delete(setP)
-    }
-  }, [])
-  const update = useCallback((fn: (p: Progress) => Progress) => save(fn(current)), [])
-  return [p, update] as const
+  return [useSyncExternalStore(subscribe, snapshot), update] as const
 }
 
-export function resetProgress() {
-  save(EMPTY)
+export function useProjectProgress(id: string) {
+  const state = useProgress()
+  useEffect(() => {
+    update(p => p.done[id] || (p.lastProject === id && id in p.projectStep) ? p : {
+      ...p, lastProject: id, projectStep: { ...p.projectStep, [id]: p.projectStep[id] ?? 0 },
+    })
+  }, [id])
+  return state
 }

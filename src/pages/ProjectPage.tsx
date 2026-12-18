@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { PROJECTS } from '../content/projects'
-import { useProgress } from '../state/progress'
-import { parseSketch, runProgram, type LcdView, type PinState, type Program } from '../sim/sketch'
-import { parsePython, runPython, type PyRunner, type Stmt } from '../sim/python'
+import { CheckCircle2, ChevronDown, Copy, Lightbulb, Play, RotateCcw, Square, ZoomIn, ZoomOut } from 'lucide-react'
+import { PROJECTS, type AnalogControl, type Project } from '../content/projects'
+import { projectById, projectProgress } from '../content/path'
+import { TASKS, failedCheck } from '../content/tasks'
+import { useProjectProgress } from '../state/progress'
+import { useSimulation } from '../sim/useSimulation'
+import { remainingTask } from '../sim/observe'
+import { describeLightLevel, lightReading, potReading, tmp36Reading } from '../sim/analog'
+import type { CheckResult } from '../sim/build'
+import type { Look } from '../components/AnalogCircuits'
+import { ConceptLinks, ProjectBar, SectionLinks, StepActions, StepNav } from '../components/ProjectGuide'
 import PiBrowser from '../components/PiBrowser'
 import NextUp from '../components/NextUp'
 import CodeEditor from '../components/CodeEditor'
-import ModeToggle from '../components/ModeToggle'
+import BlinkTutor from '../components/BlinkTutor'
+import { MotorWiring } from '../components/MotorCircuits'
 import Workbench from '../components/Workbench'
-import SerialMonitor, { appendSerial } from '../components/SerialMonitor'
-import { describeLightLevel, lightReading, potReading, tmp36Reading } from '../sim/analog'
-import type { CheckResult } from '../sim/build'
-import type { AnalogControl } from '../content/projects'
-import type { Look } from '../components/AnalogCircuits'
-import { TASKS, failedCheck } from '../content/tasks'
+import SerialMonitor from '../components/SerialMonitor'
 
 export default function ProjectRoute() {
   const { id } = useParams()
-  const project = PROJECTS.find((x) => x.id === id)
+  const project = PROJECTS.find(x => x.id === id)
   if (!project) {
     return (
       <div className="page narrow">
@@ -27,401 +30,226 @@ export default function ProjectRoute() {
       </div>
     )
   }
-  // key resets all state when moving between projects
-  return <ProjectPage key={project.id} projectId={project.id} />
+  return <ProjectPage key={project.id} project={project} />
 }
 
-function ProjectPage({ projectId }: { projectId: string }) {
-  const project = PROJECTS.find((x) => x.id === projectId)!
-  const { id: BLINK_ID, sketch: BLINK_SKETCH, steps: BLINK_STEPS, parts: PARTS, Circuit } = project
-  const [p, update] = useProgress()
-  const step = Math.min(p.projectStep[BLINK_ID] ?? 0, BLINK_STEPS.length - 1)
+function ProjectPage({ project }: { project: Project }) {
+  const { id, sketch: starter, steps, parts, Circuit, build } = project
+  const meta = projectById(id)!
+  const [p, update] = useProjectProgress(id)
+  const { step, done } = projectProgress(meta, p)
   const sim = p.mode === 'sim'
-  const code = p.sketches[BLINK_ID] ?? BLINK_SKETCH
-  const cur = BLINK_STEPS[step]
-  const done = !!p.done[BLINK_ID]
-  const [pressed, setPressedState] = useState(false)
-  const pressedRef = useRef(false)
-  const setPressed = (v: boolean) => {
-    pressedRef.current = v
-    setPressedState(v)
-  }
-
-  const [running, setRunning] = useState(false)
-  const [pins, setPins] = useState<Record<number, PinState>>({})
-  const [line, setLine] = useState<number | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
-  const [runError, setRunError] = useState<{ line: number; message: string } | null>(null)
+  const code = p.sketches[id] ?? starter
+  const cur = steps[step]
+  const tasks = TASKS[id]
+  const st = tasks[step]
+  const task = st.task
+  const passed = steps.map((_, i) => done || !!p.passed[id]?.[i])
+  const isPassed = passed[step]
+  const last = step === steps.length - 1
   const [checked, setChecked] = useState<Record<string, boolean>>({})
-  const [copied, setCopied] = useState(false)
-  const tasks = TASKS[BLINK_ID] ?? []
-  const startsOnBuild = sim && tasks[step]?.task.kind === 'build' && !!project.build
-  const [diy, setDiyState] = useState(startsOnBuild)
-  const diyRef = useRef(startsOnBuild)
-  const setDiy = (v: boolean) => {
-    diyRef.current = v
-    setDiyState(v)
-  }
-  const buildOk = useRef(false)
-  const [buildResult, setBuildResult] = useState<CheckResult | null>(null)
-  const onCheck = useCallback((r: CheckResult | null) => {
-    buildOk.current = !!r?.ok
-    setBuildResult(r)
-  }, [])
-  const [look, setLookState] = useState<Look>({ pot: 0.5, light: 0.7, temp: 21, humidity: 48, pressure: 1013 })
-  const [lcd, setLcd] = useState<LcdView | null>(null)
-  const lookRef = useRef(look)
-  const setLook = (v: typeof look) => {
-    lookRef.current = v
-    setLookState(v)
-  }
-  const [serial, setSerial] = useState('')
-  const python = project.lang === 'python'
-  const usesSerial = python || /Serial\s*\./.test(code) || !!project.analog
-  const parsed = useMemo(() => (python ? parsePython(code) : parseSketch(code)), [code, python])
-  const runner = useRef<{ stop: () => void; request?: PyRunner['request'] } | null>(null)
-  const [serving, setServing] = useState(false)
-
-  // Codecademy-style tasks: each step has something to do, a Check, hints and (for code) a solution.
-  const [runSeen, setRunSeen] = useState(false)
-  const [pressSeen, setPressSeen] = useState(false)
-  // A code change that only reacts to input (like a button) still counts once it has run cleanly for a moment.
-  const [runLong, setRunLong] = useState(false)
-  const runTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [lastRunCode, setLastRunCode] = useState<string | null>(null)
+  const [copyStatus, setCopyStatus] = useState('Copy')
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
   const [hints, setHints] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
-  const ownPassed = p.passed?.[BLINK_ID]
-  // Saves from before tasks existed: count the steps already walked through as passed.
-  const walked = ownPassed ? 0 : (p.projectStep[BLINK_ID] ?? 0)
-  const passed = BLINK_STEPS.map((_, i) => !!ownPassed?.[i] || i < walked || !!p.done[BLINK_ID] || !tasks[i])
-  const reachable = passed.findIndex((x) => !x)
-  const unlockedTo = reachable < 0 ? BLINK_STEPS.length - 1 : reachable
-  const st = tasks[step]
-
-  const stop = () => {
-    if (runTimer.current) clearTimeout(runTimer.current)
-    setRunLong(false)
-    runner.current?.stop()
-    runner.current = null
-    setRunning(false)
-    setLine(null)
-    setPins({})
-    setLcd(null)
-    setServing(false)
-  }
-
-  const run = () => {
+  const [solution, setSolution] = useState(false)
+  const [zoom, setZoom] = useState(false)
+  const [editBoard, setEditBoard] = useState(task.kind === 'build')
+  const [buildResult, setBuildResult] = useState<CheckResult | null>(null)
+  const diy = sim && !!build && (p.useOwnCircuit?.[id] ?? task.kind === 'build')
+  const editing = diy && editBoard
+  const guide = useRef<HTMLElement>(null)
+  const board = useRef<HTMLElement>(null)
+  const editor = useRef<HTMLElement>(null)
+  const {
+    pressed, setPressed, running, pins, line, warning, runError, look, setLook, lcd,
+    serial, setSerial, python, parsed, serving, run, stop, requestPage, brightness, pinSummary, measurements,
+  } = useSimulation(project, code, sim)
+  const motor = id === 'servo-dial' || id === 'fan'
+  const usesSerial = /Serial\s*\./.test(code) || python
+  const chooseCircuit = (own: boolean, edit = own) => {
     stop()
-    if (!parsed.ok) return
-    setWarning(null)
-    setRunError(null)
-    setRunning(true)
-    setSerial('')
-    setRunSeen(false)
-    setPressSeen(false)
-    setRunLong(false)
-    runTimer.current = setTimeout(() => setRunLong(true), 1500)
-    setLastRunCode(code)
-    // On your own build, inputs only work once the circuit is right.
-    const wired = () => !diyRef.current || buildOk.current
-    const readAnalog = (pin: number) => {
-      const c = project.analog?.find((a) => a.pin === pin)
-      if (!c || !wired()) return null
-      const l = lookRef.current
-      return c.kind === 'pot' ? potReading(l.pot) : c.kind === 'light' ? lightReading(l.light) : tmp36Reading(l.temp)
-    }
-    const readInput = (pin: number) => (project.buttonPin === pin && pressedRef.current && wired() ? 0 : null)
-    const readEnv = () => {
-      const l = lookRef.current
-      // A real sensor wobbles a little between readings.
-      const jitter = () => (Math.random() - 0.5) * 0.1
-      return { temperature: l.temp + 0.3 + jitter(), humidity: l.humidity + jitter() * 4, pressure: l.pressure * 100 + jitter() * 30 }
-    }
-    const i2c = (addr: number) => !!project.env && wired() && (python ? addr === 0x76 : addr === 0x27 || addr === 0x76)
-    const onError = (e: { line: number; message: string }) => {
-      setRunError(e)
-      setRunning(false)
-    }
-    runner.current = python
-      ? runPython(parsed.program as Stmt[], { readInput, i2c, readEnv, onServing: setServing, onOutput: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError, onDone: () => { setRunning(false); setLine(null) } })
-      : runProgram(parsed.program as Program, {
-          readInput,
-          readAnalog,
-          i2c,
-          readEnv,
-          onLcd: (_name, v) => setLcd(v),
-          onSerial: (t) => setSerial((s) => appendSerial(s, t)), onPins: setPins, onLine: setLine, onWarning: setWarning, onError })
-  }
-
-  const requestPage = useCallback((path: string) => runner.current?.request?.(path) ?? null, [])
-
-  // Stop the simulation when leaving the page or switching to build mode.
-  useEffect(() => () => runner.current?.stop(), [])
-  useEffect(() => {
-    // Leaving simulate mode ends the run; the state reset is intentional here.
-    // oxlint-disable-next-line react/set-state-in-effect
-    if (!sim) stop()
-  }, [sim])
-
-  const setCode = (v: string) => {
-    if (running) stop()
-    setWarning(null)
-    setRunError(null)
-    update((s) => ({ ...s, sketches: { ...s.sketches, [BLINK_ID]: v } }))
+    setEditBoard(edit)
+    setFeedback(null)
+    setZoom(false)
+    update(s => ({ ...s, useOwnCircuit: { ...s.useOwnCircuit, [id]: own } }))
   }
   const goTo = (i: number) => {
-    update((s) => ({ ...s, projectStep: { ...s.projectStep, [BLINK_ID]: i } }))
+    stop()
+    const wire = tasks[i].task.kind === 'build'
+    update(s => ({
+      ...s, projectStep: { ...s.projectStep, [id]: i },
+      useOwnCircuit: wire && sim ? { ...s.useOwnCircuit, [id]: true } : s.useOwnCircuit,
+    }))
+    setEditBoard(wire)
+    setZoom(false)
+    setPicked(null)
     setFeedback(null)
     setHints(0)
-    setPicked(null)
-    if (sim && project.build && tasks[i]?.task.kind === 'build') setDiy(true)
+    setSolution(false)
+    guide.current?.scrollTo(0, 0)
+    board.current?.scrollTo(0, 0)
+    editor.current?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
   }
-  const finish = () => update((s) => ({ ...s, done: { ...s.done, [BLINK_ID]: true } }))
-
-  const pass = (text: string) => {
-    update((s) => ({ ...s, passed: { ...s.passed, [BLINK_ID]: { ...(s.passed?.[BLINK_ID] ?? {}), [step]: true } } }))
+  const finish = () => update(s => ({ ...s, done: { ...s.done, [id]: true } }))
+  const pass = useCallback((text: string) => {
+    update(s => ({ ...s, passed: { ...s.passed, [id]: { ...s.passed[id], [step]: true } } }))
     setFeedback({ ok: true, text })
+  }, [id, step, update])
+  const fail = (text: string) => setFeedback({ ok: false, text })
+  const setCode = (value: string) => {
+    stop()
+    setFeedback(null)
+    setSolution(false)
+    update(s => ({ ...s, sketches: { ...s.sketches, [id]: value } }))
   }
-  const praise = ['Nice work.', 'Spot on.', 'That’s it.', 'Great, it works.']
-  const nice = praise[step % praise.length]
-
-  // Notice the sketch doing something while it runs.
-  const active = running && (Object.values(pins).some((x) => x.high || (x.pwm ?? 0) > 0 || x.servo !== undefined) || serial !== '' || !!lcd || serving)
-  useEffect(() => {
-    // Recording what happened during the run; the flags reset when Run is pressed again.
-    // oxlint-disable-next-line react/set-state-in-effect
-    if (active) setRunSeen(true)
-  }, [active])
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect
-    if (running && pressed) setPressSeen(true)
-  }, [running, pressed])
-  // Run and code tasks check themselves as soon as the run shows it works, like pressing Run on Codecademy.
-  const autoPass = sim && running && runSeen && !!st && !passed[step] && (
-    (st.task.kind === 'run' && (!st.task.press || pressSeen)) ||
-    (st.task.kind === 'code' && lastRunCode === code && !failedCheck(st.task, code) && !runError)
-  ) || (
-    sim && running && runLong && st?.task.kind === 'code' && !passed[step] && lastRunCode === code && !failedCheck(st.task, code) && !runError
-  )
-  useEffect(() => {
-    if (!autoPass) return
-    const t = setTimeout(() => pass(nice), 600)
-    return () => clearTimeout(t)
-    // pass/nice only change with the step, which also changes autoPass
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPass])
-
-  const check = () => {
-    if (!st) return
-    const t = st.task
-    if (t.kind === 'quiz') {
-      if (picked === null) return setFeedback({ ok: false, text: 'Pick an answer first.' })
-      return picked === t.answer ? pass(`${nice} ${t.why}`) : setFeedback({ ok: false, text: 'Not quite. Have another read of the step and try again.' })
-    }
-    if (t.kind === 'build') {
-      if (!sim) return pass('Great. On to the next step.')
-      if (!diy) {
-        setDiy(true)
-        return setFeedback({ ok: false, text: 'Build it on the breadboard first. The parts tray is open now.' })
-      }
-      if (buildResult?.ok) return pass(`${nice} Every part is in the right place.`)
-      return setFeedback({ ok: false, text: buildResult?.messages[0] ?? 'Not quite yet. Keep wiring.' })
-    }
-    if (t.kind === 'run') {
-      if (!sim) return pass('Great. On to the next step.')
-      if (!running) return setFeedback({ ok: false, text: 'Press Run first and watch it work.' })
-      if (t.press && !pressSeen) return setFeedback({ ok: false, text: 'Now hold the button while it runs.' })
-      return setFeedback({ ok: false, text: 'Give it a moment to start…' })
-    }
-    const bad = failedCheck(t, code)
-    if (bad) return setFeedback({ ok: false, text: bad.hint })
-    if (!parsed.ok) return setFeedback({ ok: false, text: 'Your change looks right, but there is an error in the code. See the red message under it.' })
-    if (!sim) return pass(`${nice} Upload it to your board to try it.`)
-    if (!(running && lastRunCode === code)) return setFeedback({ ok: false, text: 'Looks right. Press Run to test it.' })
-    if (!runSeen && !runLong) return setFeedback({ ok: false, text: 'Give it a moment to start…' })
-    pass(nice)
-  }
-  const showSolution = () => {
-    if (st?.solution) setCode(st.solution)
-  }
-
-  // How bright an LED on each pin looks. In build mode every LED is drawn lit.
-  const brightness = (pin: number) => {
-    if (!sim) return 1
-    const s = pins[pin]
-    if (!running || !s) return 0
-    if (s.pwm !== undefined) return s.pwm / 255
-    if (s.dim) return 0.35
-    if (!s.high) return 0
-    return s.mode === 'OUTPUT' ? 1 : 0.35
-  }
-
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setCopyStatus('Copied')
     } catch {
-      // Clipboard blocked: the code is still selectable in the editor.
+      setCopyStatus('Select text to copy')
     }
+    setTimeout(() => setCopyStatus('Copy'), 1800)
+  }
+  const blocked = diy && !buildResult?.ok
+  const tryRun = () => {
+    if (blocked) {
+      setEditBoard(true)
+      return fail(buildResult?.messages[0] ?? 'Finish your circuit before running the code.')
+    }
+    if (!parsed.ok) return fail(`Check line ${parsed.error.line}. ${parsed.error.message}`)
+    setEditBoard(false)
+    setFeedback(null)
+    run()
+  }
+  const badCode = task.kind === 'code' ? failedCheck(task, code) : null
+  const pending = remainingTask(id, task.kind === 'code', measurements)
+  const autoPass = sim && running && !runError && !isPassed && !blocked && !pending && !badCode &&
+    (task.kind === 'run' || task.kind === 'code')
+  const success = task.kind === 'code' ? 'Your change worked in the simulator.' : 'The circuit responded as expected.'
+  useEffect(() => {
+    if (!autoPass) return
+    const t = setTimeout(() => pass(success), 350)
+    return () => clearTimeout(t)
+  }, [autoPass, pass, success])
+
+  const check = () => {
+    if (task.kind === 'quiz') {
+      if (picked === null) return fail('Pick an answer first.')
+      return picked === task.answer ? pass(task.why) : fail('Try again. Look for the clue in the step above.')
+    }
+    if (task.kind === 'build') {
+      if (!sim) return pass('Wiring checked. Keep power off until you’re ready to test.')
+      if (!diy) return chooseCircuit(true)
+      if (buildResult?.ok) return pass('Your circuit is connected correctly. You can now run your code on this build.')
+      return fail(buildResult?.messages[0] ?? 'Finish wiring the circuit, then check it again.')
+    }
+    if (badCode) return fail(badCode.hint)
+    if (!parsed.ok) return fail(`Check line ${parsed.error.line}. ${parsed.error.message}`)
+    if (!sim) return pass(task.kind === 'run' ? 'Hardware test recorded.' : 'Code checked. Test your changes on your board.')
+    if (!running) return tryRun()
+    if (pending) return fail(pending)
+    pass(success)
   }
 
-  const pinNames = (n: number) => (python ? `GPIO${n}` : n >= 14 ? `A${n - 14}` : `D${n}`)
-  const pinSummary = Object.entries(pins)
-    .filter(([, s]) => s.mode === 'OUTPUT')
-    .slice(0, 4)
-    .map(([n, s]) => `${pinNames(Number(n))} ${s.pwm !== undefined ? `PWM ${s.pwm}` : s.high ? 'HIGH' : 'LOW'}`)
-    .join(' · ')
-  const isPassed = passed[step]
-  const checkLabel = !st ? '' : st.task.kind === 'quiz' ? 'Check answer' : !sim && (st.task.kind === 'build' || st.task.kind === 'run') ? 'I’ve done it' : 'Check'
-  const quizTask = st?.task.kind === 'quiz' ? st.task : null
-  const stepCard = (
-    <article className="card stack step-card">
-      <span className="label">Step {step + 1} of {BLINK_STEPS.length}</span>
-      <h2>{cur.title}</h2>
-      <p>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
-      {(sim ? cur.tip : cur.buildTip ?? cur.tip) && <div className="tip">{sim ? cur.tip : cur.buildTip ?? cur.tip}</div>}
-      {cur.theoryLink && <Link to={project.theory.href} style={{ fontWeight: 600, fontSize: 14 }}>Refresh: {project.theory.title}</Link>}
+  const checkLabel = task.kind === 'quiz' ? 'Check answer'
+    : !sim ? task.kind === 'code' ? 'Check code' : 'I’ve done it'
+      : task.kind === 'build' ? diy ? 'Check wiring' : 'Start wiring'
+        : running ? 'Check result' : 'Run & check'
+  const tip = sim ? cur.tip : cur.buildTip ?? cur.tip
+  const instructions = sim ? st.instructions : task.kind === 'code'
+    ? [st.instructions[0], python ? 'Test the edited script on your Pi.' : 'Upload your edited sketch and check the result.']
+    : [task.kind === 'build' ? 'Compare every connection with the wiring diagram.' : 'Check the result on your board.']
+  const help = sim || task.kind === 'code' ? st.hints ?? [] : []
 
-      {st && (
-        <div className={`task${isPassed ? ' passed' : ''}`}>
-          <span className="label task-label">{isPassed ? '✓ Task complete' : 'Your task'}</span>
-          <ol className="task-list">
-            {st.instructions.map((x, i) => (
-              <li key={i}><span className="tick" aria-hidden="true">{isPassed ? '✓' : i + 1}</span>{x}</li>
-            ))}
-          </ol>
-          {quizTask && (
-            <fieldset className="quiz">
-              <legend>{quizTask.q}</legend>
-              {quizTask.options.map((o, i) => {
-                const chosen = isPassed ? i === quizTask.answer : picked === i
-                return (
-                  <button key={o} type="button" aria-pressed={chosen} disabled={isPassed} className={isPassed && i === quizTask.answer ? 'right' : undefined}
-                    onClick={() => { setPicked(i); setFeedback(null) }}>
-                    <span className="radio" aria-hidden="true" />{o}
-                  </button>
-                )
-              })}
-            </fieldset>
-          )}
-          {!isPassed && hints > 0 && st.hints && (
-            <div className="hint-box">
-              {st.hints.slice(0, hints).map((h) => <p key={h}><strong>Hint:</strong> {h}</p>)}
-            </div>
-          )}
-          {feedback && <p className={`feedback ${feedback.ok ? 'good' : 'bad'}`} role="status">{feedback.ok ? '✓ ' : ''}{feedback.text}</p>}
-          {!isPassed && (
-            <div className="task-actions">
-              {(st.hints?.length ?? 0) > hints ? (
-                <button type="button" className="btn btn-ghost btn-tiny" onClick={() => setHints((h) => h + 1)}>Get a hint</button>
-              ) : st.solution ? (
-                <button type="button" className="btn btn-ghost btn-tiny" onClick={showSolution}>Show solution</button>
-              ) : <span />}
-              <button type="button" className="btn btn-primary" onClick={check}>{checkLabel}</button>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <button type="button" className="btn btn-ghost" style={{ flex: 1 }} onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>Back</button>
-        {step < BLINK_STEPS.length - 1 ? (
-          <button type="button" className="btn btn-dark" style={{ flex: 2 }} onClick={() => goTo(step + 1)} disabled={!isPassed} title={isPassed ? undefined : 'Finish the task to unlock the next step'}>Next step</button>
-        ) : done ? (
-          <Link to="/path" className="btn btn-dark" style={{ flex: 2 }}>Back to the path</Link>
-        ) : (
-          <button type="button" className="btn btn-dark" style={{ flex: 2 }} onClick={finish} disabled={!isPassed}>Finish project</button>
-        )}
-      </div>
-      {done && step === BLINK_STEPS.length - 1 && <p style={{ color: 'var(--good)', fontWeight: 600, fontSize: 14 }}>Project complete. Nice work.</p>}
-    </article>
-  )
+  const runButton = sim && (running ?
+    <button className="btn btn-ghost run-btn" onClick={stop}><Square size={13} fill="currentColor" />Stop</button> :
+    <button className="btn btn-primary run-btn" onClick={tryRun}><Play size={14} fill="currentColor" />Run</button>)
 
   return (
     <div className="ide">
-      <div className="ide-bar">
-        <div className="ide-title">
-          <Link to="/projects" className="muted" style={{ textDecoration: 'none' }}>Projects /</Link>
-          <h1>{project.title}</h1>
-          <span className="file-chip">{project.fileName}</span>
-        </div>
-        <div className="ide-actions">
-          {project.build && (
-            <div role="group" aria-label="Circuit" className="segmented small">
-              <button type="button" aria-pressed={!diy} onClick={() => setDiy(false)}>Ready-made</button>
-              <button type="button" aria-pressed={diy} onClick={() => setDiy(true)}>Build it yourself</button>
-            </div>
-          )}
-          <ModeToggle label="Project mode" small />
-          {sim && (running ? (
-            <button type="button" className="btn btn-ghost run-btn" onClick={stop}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="currentColor" /></svg>Stop
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary run-btn" onClick={run} disabled={!parsed.ok}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor" /></svg>Run
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="ide-body">
-        <aside className="ide-steps">
-          <span className="label" style={{ marginBottom: 6 }}>Steps · {step + 1} / {BLINK_STEPS.length}</span>
-          <ol className="step-list">
-            {BLINK_STEPS.map((s, i) => {
-              const past = passed[i] && !!tasks[i]
-              return (
-                <li key={s.title}>
-                  <button type="button" onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined} className={past ? 'past' : undefined} disabled={i > unlockedTo} title={i > unlockedTo ? 'Finish the earlier steps first' : undefined}>
-                    <span className="step-mark">{past ? '✓' : i > unlockedTo ? <svg width="10" height="10" viewBox="0 0 10 10" aria-label="locked"><rect x="1.5" y="4.5" width="7" height="5" rx="1" fill="currentColor" /><path d="M3 4.5V3a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg> : i + 1}</span>
-                    {s.title}
+      <ProjectBar project={meta}>{runButton}</ProjectBar>
+      <SectionLinks sections={editing ? [['Lesson', guide], ['Circuit', board]] : [['Lesson', guide], ['Circuit', board], ['Code', editor]]}>
+        {runButton}
+      </SectionLinks>
+      <div className={`ide-body${editing ? ' building' : ''}`}>
+        <aside className="ide-steps" ref={guide} tabIndex={-1} aria-label="Project steps">
+          <StepNav titles={steps.map(s => s.title)} {...{ step, passed, goTo }} />
+          <article className="step-card stack" key={step}>
+            <h2>{cur.title}</h2>
+            <p>{!sim && cur.buildBody ? cur.buildBody : cur.body}</p>
+            {tip && <details className="step-tip"><summary><Lightbulb size={16} />Tip<ChevronDown size={16} /></summary><p>{tip}</p></details>}
+            {task.kind === 'quiz' ? (
+              <fieldset className="quiz">
+                <legend>{task.q}</legend>
+                {task.options.map((o, i) => {
+                  const chosen = isPassed ? i === task.answer : picked === i
+                  return <button key={o} type="button" aria-pressed={chosen} disabled={isPassed} className={isPassed && chosen ? 'right' : undefined}
+                    onClick={() => { setPicked(i); setFeedback(null) }}>
+                    <span className="radio" aria-hidden="true" />{o}
                   </button>
-                </li>
-              )
-            })}
-          </ol>
-          {stepCard}
-          {project.build && (
-            <button type="button" className={`diy-callout${diy ? ' on' : ''}`} onClick={() => setDiy(!diy)} aria-pressed={diy}>
-              <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#FEF3C7" /><rect x="7" y="16" width="22" height="5" rx="2.5" fill="#D9B98B" /><rect x="12" y="16" width="2" height="5" fill="#B91C1C" /><rect x="16" y="16" width="2" height="5" fill="#B91C1C" /><rect x="20" y="16" width="2" height="5" fill="#7C3F12" /><path d="M4 18.5h3M29 18.5h3" stroke="#64748B" strokeWidth="1.6" /></svg>
-              <span className="stack" style={{ gap: 2 }}>
-                <strong>{diy ? 'Back to the ready-made circuit' : 'Build it yourself'}</strong>
-                <span>{diy ? 'Your own build is saved.' : 'Drag resistors, LEDs and wires from the parts tray onto the breadboard.'}</span>
-              </span>
-            </button>
-          )}
-          {done && step === BLINK_STEPS.length - 1 && <NextUp after={BLINK_ID} />}
-        </aside>
-
-        <section className="ide-centre">
-          <div className={`ide-stage${diy && project.build ? ' diy' : ''}`}>
-            <div className="stage-chips" aria-live="polite">
-              {sim ? (
-                <>
-                  <span className={`chip${running ? ' on' : ''}`}>{running ? '● RUNNING' : parsed.ok ? '○ STOPPED' : '! FIX THE CODE TO RUN'}</span>
-                  {running && pinSummary && <span className="chip">{pinSummary}</span>}
-                </>
-              ) : (
-                <span className="chip">WIRING DIAGRAM</span>
-              )}
-            </div>
-            {diy && project.build ? (
-              <div className="stack" style={{ gap: 10, width: '100%' }}>
-                <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>{project.build.brief}</p>
-                <Workbench storageKey={`spark-lab-build-v1:${project.build.id}`} challenge={project.build} onCheck={onCheck} look={look} lcd={sim && running ? lcd : null} servoAngles={(pin) => (sim && running ? pins[pin]?.servo : undefined)} brightness={brightness} doneNote={sim ? 'Press Run to try the sketch on your own build.' : 'Now build the same thing with your kit.'} pressed={sim && pressed} onPress={sim ? setPressed : undefined} />
-              </div>
+                })}
+              </fieldset>
             ) : (
-              <div className="stage-art">
-                <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} />
+              <div className={`task${isPassed ? ' passed' : ''}`}>
+                <h3>{isPassed ? <><CheckCircle2 size={17} /> Task complete</> : 'Your task'}</h3>
+                <ol className="task-list">
+                  {instructions.map((x, i) => (
+                    <li key={i}><span className="tick" aria-hidden="true">{isPassed ? '✓' : i + 1}</span><span>{x}</span></li>
+                  ))}
+                </ol>
+                {!isPassed && hints > 0 && <div className="hint-box">
+                  {help.slice(0, hints).map(h => <p key={h}>{h}</p>)}
+                </div>}
+                {!isPassed && hints < help.length && <button className="hint-button" onClick={() => setHints(h => h + 1)}><Lightbulb size={16} />{hints ? 'Another hint' : 'Get a hint'}</button>}
+                {!isPassed && st.solution && <>
+                  <button className="hint-button" aria-expanded={solution} onClick={() => setSolution(!solution)}>{solution ? 'Hide solution' : 'Show solution'}</button>
+                  {solution && <><pre className="code-snippet">{st.solution}</pre>
+                    <button className="btn btn-ghost" onClick={() => setCode(st.solution!)}>Replace my code</button></>}
+                </>}
               </div>
             )}
-          </div>
+            {feedback ? <p className={`feedback ${feedback.ok ? 'good' : 'bad'}`} role="status">{feedback.text}</p>
+              : isPassed && task.kind === 'quiz' ? <p className="feedback good">{task.why}</p>
+              : !isPassed && running && (task.kind === 'run' || task.kind === 'code') && <p className="step-status" role="status">{badCode?.hint ?? pending}</p>}
+            <StepActions {...{ step, passed, goTo, finish, done }}>
+              <button type="button" className="btn btn-primary" onClick={check}>{checkLabel}</button>
+            </StepActions>
+          </article>
+          {done && last ? <><p className="feedback good" role="status">Project complete.</p><NextUp after={id} /></> : <ConceptLinks project={meta} />}
+        </aside>
 
-          {sim && (project.analog || project.env || project.web || project.buttonPin !== undefined) && (
+        <section className="ide-centre" ref={board} tabIndex={-1} aria-label="Circuit">
+          <div className="stage-toolbar">
+            <span className={`stage-state${running ? ' on' : ''}`}><i />{!sim ? 'Wiring diagram' : editing ? 'Workbench' : running ? 'Running' : 'Ready'}</span>
+            {build && sim && <div role="group" aria-label="Choose circuit" className="segmented small">
+              <button type="button" aria-pressed={!diy} onClick={() => chooseCircuit(false)}>Ready-made</button>
+              <button type="button" aria-pressed={diy} onClick={() => chooseCircuit(true)}>{diy ? 'Edit circuit' : 'Build it yourself'}</button>
+            </div>}
+            {editing ? <button className="btn btn-ghost btn-tiny" onClick={() => chooseCircuit(!!buildResult?.ok, false)}>{buildResult?.ok ? 'Use my circuit' : 'Back to code'}</button> :
+              <button className="zoom-btn" aria-label={zoom ? 'Zoom out' : 'Zoom in'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={18} /> : <ZoomIn size={18} />}</button>}
+          </div>
+          {motor && sim && <p className="sim-note">The simulator uses a shared 5 V rail. Use <strong>Build for real</strong> for separate motor power and physical wiring.</p>}
+          <div className={`ide-stage${editing ? ' diy' : ''}`}>
+            <div className={`stage-window${zoom && !editing ? ' zoomed' : ''}`}>
+              {!sim && motor ? <MotorWiring fan={id === 'fan'} /> : diy && build ? (
+                <Workbench storageKey={`spark-lab-build-v1:${build.id}`} challenge={build} onCheck={setBuildResult}
+                  readOnly={!editing} onValidate={task.kind === 'build' && !isPassed ? check : undefined}
+                  look={look} lcd={running ? lcd : null} servoAngles={pin => running ? pins[pin]?.servo : undefined}
+                  brightness={brightness} doneNote={task.kind === 'build' && !isPassed ? 'Choose Check my circuit to finish the step.' : 'Use your circuit to test the code.'}
+                  pressed={pressed} onPress={setPressed} />
+              ) : (
+                <div className="stage-art">
+                  <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} />
+                </div>
+              )}
+            </div>
+            {sim && running && pinSummary && <span className="pin-reading">{pinSummary}</span>}
+            {!editing && id === 'blink-led' && <BlinkTutor step={step} />}
+          </div>
+          {sim && !editing && (project.analog || project.env || project.web || project.buttonPin !== undefined) && (
             <div className="ide-controls">
               {project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
               {project.env && <EnvSliders look={look} setLook={setLook} />}
@@ -434,6 +262,8 @@ function ProjectPage({ projectId }: { projectId: string }) {
                     aria-pressed={pressed}
                     onPointerDown={() => setPressed(true)}
                     onPointerUp={() => setPressed(false)}
+                    onPointerCancel={() => setPressed(false)}
+                    onBlur={() => setPressed(false)}
                     onPointerLeave={() => setPressed(false)}
                     onKeyDown={(e) => {
                       if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
@@ -452,14 +282,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
             </div>
           )}
 
-          {sim && usesSerial && <div className="ide-serial"><SerialMonitor text={serial} onClear={() => setSerial('')} running={running} title={python ? 'Terminal' : undefined} /></div>}
+          {sim && !editing && usesSerial && <div className="ide-serial"><SerialMonitor text={serial} onClear={() => setSerial('')} running={running} title={python ? 'Terminal' : undefined} /></div>}
 
           {!sim && (
             <div className="ide-controls row" style={{ gap: 16 }}>
+              <p className="hardware-warning">Disconnect all power before changing the wiring. Check the pin labels and polarity before reconnecting.</p>
+              {id === 'weather' && <p className="hardware-warning">Use a <a href="https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts" target="_blank" rel="noreferrer">5 V compatible BME280 breakout</a> with level shifting on SDA and SCL. A bare 3.3 V sensor can be damaged on this 5 V bus. Check whether your board uses 0x76 or 0x77.</p>}
               <fieldset className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8, margin: 0 }}>
                 <legend className="sr-only">Parts checklist</legend>
                 <span className="label" aria-hidden="true">Parts checklist</span>
-                {PARTS.map((part) => (
+                {parts.map((part) => (
                   <label key={part} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 15, minHeight: 32 }}>
                     <input type="checkbox" checked={!!checked[part]} onChange={(e) => setChecked({ ...checked, [part]: e.target.checked })} /> {part}
                   </label>
@@ -477,7 +309,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
                   ) : (
                     <>
                       <li>Plug the Arduino into your laptop by USB.</li>
-                      <li>Open the Arduino IDE and pick Board: Arduino Uno.</li>
+                      <li>Choose Arduino Uno and the USB port in the Arduino IDE.</li>
                       <li>Copy the sketch, paste it in and click Upload.</li>
                     </>
                   )}
@@ -487,7 +319,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
           )}
         </section>
 
-        <section className="ide-code">
+        {!editing && <section className="ide-code" aria-label="Code editor" ref={editor} tabIndex={-1}>
           <CodeEditor
             fileName={project.fileName}
             value={code}
@@ -495,16 +327,13 @@ function ProjectPage({ projectId }: { projectId: string }) {
             activeLine={sim && running ? line : null}
             error={parsed.ok ? runError : parsed.error}
             warning={sim ? warning : null}
-            actions={
-              <span style={{ display: 'flex', gap: 6 }}>
-                {code !== BLINK_SKETCH && (
-                  <button type="button" className="btn btn-ghost btn-tiny" onClick={() => setCode(BLINK_SKETCH)}>Reset</button>
-                )}
-                <button type="button" className="btn btn-ghost btn-tiny" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-              </span>
-            }
+            actions={<span className="editor-actions">
+              {code !== starter && <button type="button" onClick={() => setCode(starter)}><RotateCcw size={14} />Reset</button>}
+              <button type="button" onClick={copy}><Copy size={14} />{copyStatus}</button>
+            </span>}
           />
-        </section>
+        </section>}
+        <div className="mobile-related"><ConceptLinks project={meta} /></div>
       </div>
     </div>
   )

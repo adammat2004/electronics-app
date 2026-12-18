@@ -1,4 +1,5 @@
-import Scene, { LCD_Y, scene } from './hardware/Scene'
+import Scene from './hardware/Scene'
+import { LCD_Y, scene } from './hardware/unoLayout'
 import { Bme280, Lcd1602, Wire } from './hardware/Parts'
 import { BottomPower } from './AnalogCircuits'
 import type { LcdView } from '../sim/sketch'

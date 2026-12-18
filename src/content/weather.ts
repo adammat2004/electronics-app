@@ -16,7 +16,7 @@ void setup() {
   lcd.backlight();
   lcd.print("Weather station");
 
-  if (!bme.begin(0x76)) {               // most cheap boards are at 0x76
+  if (!bme.begin(0x76)) {               // our sensor uses 0x76, check yours
     lcd.clear();
     lcd.print("No BME280 found");
     Serial.println("Check the BME280 wiring!");
@@ -54,12 +54,11 @@ export const WEATHER_STEPS: Step[] = [
     title: 'Two devices, two wires',
     body: 'This build uses I2C: a bus where many devices share just two signal wires, SDA (data) and SCL (clock). Each device has an address. The LCD answers at 0x27 and the BME280 at 0x76, so the Arduino can talk to either one on the same two wires.',
     tip: 'On an Uno, SDA is A4 and SCL is A5. The two pins above AREF, marked SDA and SCL, are the same connections.',
-    theoryLink: true,
   },
   {
     title: 'Wire it up',
-    body: 'Power both boards from the rails: the LCD’s GND and VCC, the BME280’s GND and VIN. Then A4 joins both SDA pins, and A5 joins both SCL pins. Bus wires can daisy-chain from one device to the next.',
-    buildBody: 'Use female-to-male jumpers on the LCD’s four pins. LCD: GND to GND, VCC to 5V, SDA to A4, SCL to A5. BME280: VIN to 5V (or 3.3V), GND to GND, SCL and SDA to the same columns as the LCD’s.',
+    body: 'The simulated BME280 module accepts 5 V power and logic. Power both boards from the rails using the LCD’s GND and VCC, the BME280’s GND and VIN. Then A4 joins both SDA pins, and A5 joins both SCL pins. Bus wires can daisy-chain from one device to the next.',
+    buildBody: 'Check your breakout has both a regulator and 5 V logic level shifting. With USB unplugged, join LCD VCC and breakout VIN to 5 V, both grounds to GND, both SDA pins to A4 and both SCL pins to A5. Check labels as pin order varies.',
     buildTip: 'Screen lit but blank? Turn the small blue contrast screw on the back of the LCD until the letters appear. Still nothing? Your LCD may be at 0x3F instead of 0x27: change the address in the sketch.',
   },
   {
@@ -75,10 +74,10 @@ export const WEATHER_STEPS: Step[] = [
   {
     title: 'Run it',
     body: 'Press Run. The screen shows temperature, humidity and pressure. Move the sliders to change the weather and watch the screen update every two seconds. The serial monitor gets the same numbers as comma-separated values.',
-    buildBody: 'Upload the sketch. Breathe on the sensor: the humidity climbs within a few seconds and the temperature rises a little.',
+    buildBody: 'Check the sensor address. If your breakout uses 0x77, change bme.begin(0x76) to match. Upload and watch the LCD and Serial Monitor for new readings every two seconds.',
   },
   {
     title: 'Make it your own',
-    body: 'Try showing a forecast: if pressure falls below 1000 hPa, print “Rain?” on the second row. Or change bme.begin(0x76) to bme.begin() and see what happens: the library looks at 0x77 by default, a classic gotcha.',
+    body: 'Set a low-pressure alert. If pressure falls below 1000 hPa, print “Rain?” on the second row. This is a threshold exercise. A single pressure reading is unreliable for forecasting rain.',
   },
 ]

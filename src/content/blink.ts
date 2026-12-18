@@ -21,41 +21,41 @@ export interface Step {
   buildBody?: string // replaces body in build-for-real mode
   tip?: string
   buildTip?: string
-  theoryLink?: boolean
 }
 
 export const BLINK_STEPS: Step[] = [
   {
-    title: 'Meet the parts',
-    body: 'You need an Arduino Uno, a breadboard, a red LED, a 220 Ω resistor and two jumper wires. The LED has a long leg (anode, +) and a short leg (cathode, −).',
-    tip: 'Not sure which part is which? Parts & glossary has a description of each one.',
+    title: 'Meet the LED',
+    body: 'You’ll program an Arduino Uno to blink a tiny light called an LED. Current enters its long leg (the anode, +) and leaves its short leg (the cathode, −). Find both in the close-up.',
+    buildBody: 'Gather an Arduino Uno, USB cable, breadboard, red LED, 220 Ω resistor and three jumper wires. Find the long leg of the LED (the anode, +) and the short leg (the cathode, −).',
+    tip: 'On a standard round LED with trimmed legs, look for a flat spot on the rim next to the cathode. Check the part’s datasheet if unsure.',
   },
   {
-    title: 'Pick the resistor',
-    body: 'From Ohm’s law: (5 V − 2 V) ÷ 0.02 A = 150 Ω. A 220 Ω resistor is the nearest common size above that, so the LED stays safe.',
-    buildBody: 'Find the 220 Ω resistor in your kit: its bands read red, red, brown (then gold). From Ohm’s law, (5 V − 2 V) ÷ 0.02 A = 150 Ω, so 220 Ω keeps the LED safe.',
-    theoryLink: true,
+    title: 'Limit the current',
+    body: 'The Uno supplies about 5 volts. The red LED drops about 2 V, leaving 3 V across the resistor. Ohm’s law gives current in amps when you divide those 3 volts by resistance in ohms (Ω). Try each value on the meter.',
+    buildBody: 'Find a 220 Ω resistor with red, red, brown and gold bands. With 5 V from the board and about 2 V across the red LED, the remaining 3 V divided by 220 Ω gives about 14 mA.',
+    tip: 'One amp (A) is 1,000 milliamps (mA). A large resistor reduces current. A very small one could damage the LED or pin.',
   },
   {
     title: 'Wire it up',
-    body: 'A red wire joins pin 13 to column 2. The resistor runs from column 2 to column 6, where the LED’s long leg sits. The LED’s short leg is in column 7, which a black wire joins to the ground (−) rail. A second black wire joins the rail to GND.',
-    buildBody: 'Unplug the USB cable first. Match the diagram: pin 13 to column 2, resistor from column 2 to column 6, LED long leg in column 6 and short leg in column 7, column 7 to the − rail, and the − rail to GND.',
-    tip: 'LED backwards? It just won’t light. Flip it round; no harm done.',
+    body: 'The breadboard joins the five holes a–e in each numbered column. Use these strips to connect parts without soldering. Follow the marked holes or use the placement buttons.',
+    buildBody: 'With USB unplugged, wire pin 13 to a2. Put the resistor in c2 and c6. Put the LED’s long leg in e6 and short leg in e7. Connect a7 to the top − rail and that rail to GND.',
+    tip: 'Trace the loop from pin 13 through the resistor and LED back to ground (GND). Disconnect power before correcting a reversed LED.',
   },
   {
     title: 'Read the sketch',
-    body: 'setup() runs once and makes pin 13 an output. loop() runs forever: switch the pin on, wait, switch it off, wait. delay() counts in milliseconds, so 1000 is one second.',
+    body: 'An Arduino program is called a sketch. setup() runs once to set pin 13 as an output. loop() repeats the same four actions. Set the pin HIGH (on), wait, set it LOW (off), then wait again. delay() counts milliseconds, with 1,000 in a second.',
   },
   {
     title: 'Run it',
-    body: 'Press Run. The LED should blink on for one second, then off for one second. The highlighted line in the code shows what the board is doing right now.',
-    buildBody: 'Plug in the USB cable, open the Arduino IDE, pick Tools › Board › Arduino Uno and the right port, paste the sketch and click Upload. Within a few seconds the LED should blink once a second.',
-    buildTip: 'Nothing happening? Check the LED direction and that the resistor and LED leg share a breadboard row.',
+    body: 'The highlighted line in the code shows what the board is doing. Look for the two pauses in loop() and compare each one with the LED.',
+    buildBody: 'Plug in the USB cable. Choose Arduino Uno and its port in the Arduino IDE. Paste the sketch and click Upload. Check for one second on, then one second off.',
+    buildTip: 'If it stays dark, unplug USB and check polarity. The resistor and the long LED leg should share a breadboard strip.',
   },
   {
     title: 'Change the speed',
-    body: 'Edit both delay() numbers in the code and press Run again. Smaller numbers blink faster. How small can you go before it looks always on?',
-    buildBody: 'Change both delay() numbers, then upload again. Smaller numbers blink faster. How small can you go before it looks always on?',
-    tip: 'That effect is called persistence of vision. It is how PWM dimming works in Level 2.',
+    body: 'Both pauses control the length of one blink. At 1,000 ms on and 1,000 ms off the cycle takes two seconds. Try 200 ms for each and predict how many times it will blink in two seconds.',
+    buildBody: 'Shorten both pauses. Upload the new sketch and time five flashes. With two 200 ms pauses, five cycles take two seconds.',
+    tip: 'Keep both numbers above zero. Very short flashes can appear continuous to your eyes.',
   },
 ]

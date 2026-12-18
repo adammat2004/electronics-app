@@ -38,12 +38,11 @@ export const THERMO_STEPS: Step[] = [
     title: 'Wire it up',
     body: 'With the flat side facing you, the legs are +V, Vout and GND from left to right. +V goes to the 5V rail, Vout goes to A0, and GND goes to the GND rail. A warning LED sits on pin 13.',
     buildBody: 'Flat side facing you, push the TMP36 in. Left leg to 5V, middle leg to A0, right leg to GND. Add the LED and 220 Ω resistor on pin 13.',
-    buildTip: 'If it gets hot to the touch, unplug it now: it’s in backwards.',
+    buildTip: 'Check the TMP36 package and pinout before connecting power. Disconnect immediately if the sensor overheats.',
   },
   {
     title: 'Decimal numbers',
     body: 'Temperatures aren’t whole numbers, so this sketch uses float variables, which hold decimals. Write 5.0 rather than 5 so the maths keeps the decimals: in Arduino code 5 / 1023 is 0, but 5.0 / 1023.0 is 0.0049.',
-    theoryLink: true,
   },
   {
     title: 'Run it',

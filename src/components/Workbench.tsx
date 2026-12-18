@@ -1,10 +1,14 @@
+import { resistorBands } from './hardware/bands'
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArduinoUno from './hardware/ArduinoUno'
+import Meter from './Meter'
+import { measure, type MeterSettings } from '../sim/meter'
 import Breadboard, { type HoleId } from './hardware/Breadboard'
-import { Bme280, DcMotor, Diode, Lcd1602, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire, resistorBands } from './hardware/Parts'
-import { BB, DESK_H, DESK_Y, LCD_DESK_H, LCD_Y, UNO } from './hardware/Scene'
+import { Bme280, DcMotor, Diode, Lcd1602, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire } from './hardware/Parts'
+import { BB, DESK_H, DESK_Y, LCD_DESK_H, LCD_Y, UNO } from './hardware/unoLayout'
 import type { LcdView } from '../sim/sketch'
+import { matches, WIRING, type Placement } from '../content/wiring'
 import {
   BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
   UNO_TOP_LEFT, UNO_TOP_LEFT_X, UNO_TOP_RIGHT, UNO_TOP_RIGHT_X, UNO_TOP_Y, add, type Point, type RailId,
@@ -175,6 +179,16 @@ const OTHER: Tool[] = [
   { kind: 'lcd', name: 'LCD screen (I2C)' },
 ]
 
+function suggestedTool(target: Placement) {
+  if (target.kind === 'wire') {
+    if (target.legs.some(l => l.includes('GND') || l.includes('-:'))) return WIRES[1]
+    if (target.legs.some(l => l === 'uno:5V' || l.includes('+:') || l === 'uno:D13')) return WIRES[0]
+    return WIRES[2]
+  }
+  return [...RESISTORS, ...LEDS, ...INPUTS, ...OTHER].find(t =>
+    t.kind === target.kind && (t.kind !== 'resistor' || t.ohms === target.ohms) && (t.kind !== 'led' || t.color === target.color))!
+}
+
 const PROMPTS: Record<PartKind, string[]> = {
   wire: ['Click where the wire starts: a breadboard hole or an Arduino pin.', 'Now click where the wire ends.'],
   resistor: ['Click a hole for one leg of the resistor.', 'Click a hole for its other leg. Resistors work either way round.'],
@@ -295,12 +309,13 @@ function ToolIcon({ tool }: { tool: Tool }) {
 
 // ---------- saving ----------
 
-function load(key: string): Placed[] {
+function load(key: string, initial: Placed[] = []): Placed[] {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as Placed[]) : []
+    const value = raw && JSON.parse(raw)
+    return Array.isArray(value) && value.every(x => x && typeof x.id === 'string' && Array.isArray(x.legs)) ? value : initial
   } catch {
-    return []
+    return initial
   }
 }
 
@@ -328,11 +343,23 @@ interface Props {
   look?: { pot?: number; light?: number }
   /** Called with the latest check whenever the build changes. */
   onCheck?: (r: CheckResult | null) => void
+  onValidate?: () => void
+  readOnly?: boolean
+  example?: Placed[]
 }
 
 /** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
-export default function Workbench({ storageKey, challenge, brightness, pressed = false, onPress, onCheck, doneNote = 'Every part is in the right place.', look, servoAngles, lcd }: Props) {
-  const [parts, setParts] = useState<Placed[]>(() => load(storageKey))
+export default function Workbench({ storageKey, challenge, brightness, pressed: buttonDown = false, onPress, onCheck, onValidate, readOnly = false, example, doneNote = 'Every part is in the right place.', look, servoAngles, lcd }: Props) {
+  const [{ parts, past, future }, setBoard] = useState(() => ({
+    parts: load(storageKey, example), past: [] as Placed[][], future: [] as Placed[][],
+  }))
+  const setParts = (next: Placed[]) => setBoard(prev => ({
+    parts: next, past: [...prev.past.slice(-49), prev.parts], future: [],
+  }))
+  const [meterOn, setMeterOn] = useState(!!example)
+  const [settings, setSettings] = useState<MeterSettings>({})
+  const reading = useMemo(() => meterOn ? measure(parts, settings) : null, [meterOn, parts, settings])
+  const pressed = buttonDown || (meterOn && !!settings.pressed)
   const [tool, setTool] = useState<Tool | null>(null)
   const [pending, setPending] = useState<string[]>([])
   const [problem, setProblem] = useState<string | null>(null)
@@ -340,6 +367,8 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
   const [probe, setProbe] = useState<string | null>(null)
   const [cursor, setCursor] = useState<Point | null>(null)
   const [showCheck, setShowCheck] = useState(false)
+  const [guided, setGuided] = useState(challenge?.id === 'build-blink-led')
+  const [allTools, setAllTools] = useState(!challenge)
   const [confirmClear, setConfirmClear] = useState(false)
   const svgRef = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -512,8 +541,29 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     window.addEventListener('pointercancel', up)
   }
 
+  const restore = (redo = false) => {
+    const next = (redo ? future : past).at(-1)
+    if (!next) return
+    setBoard({
+      parts: next,
+      past: redo ? [...past, parts] : past.slice(0, -1),
+      future: redo ? future.slice(0, -1) : [...future, parts],
+    })
+    setSelected(null)
+    setProbe(null)
+    cancel()
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.key === 'r' || e.key === 'R') && selected && !(e.target instanceof HTMLInputElement)) turn(selected)
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
+    if (e.metaKey || e.ctrlKey) {
+      if (e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        restore(e.shiftKey)
+      }
+      return
+    }
+    if ((e.key === 'r' || e.key === 'R') && selected) turn(selected)
     if (e.key === 'Escape') {
       cancel()
       setSelected(null)
@@ -549,6 +599,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
 
   // An LED lights only once the whole circuit is right.
   const ledBrightness = (part: Placed) => {
+    if (reading) return Math.min(1, (reading.currents.get(part.id) ?? 0) / 14)
     if (!result?.ok || !challenge || !brightness) return 0
     const name = Object.keys(result.mapping).find((n) => result.mapping[n] === part.id)
     const pin = name ? challenge.parts[name].pin : undefined
@@ -634,7 +685,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     switch (x.kind) {
       case 'wire': {
         const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)
-        return <Wire from={p[0]} to={p[1]} color={x.wireColor ?? '#E5484D'} sag={-12 - Math.min(70, d * 0.18)} title={describePart(x)} />
+        return <Wire from={p[0]} to={p[1]} color={x.wireColor ?? '#E5484D'} sag={Math.min(p[0].y, p[1].y) > BB.y + BB_H / 2 ? Math.abs(p[0].y - p[1].y) + 10 : -12 - Math.min(70, d * 0.18)} title={describePart(x)} />
       }
       case 'resistor':
         return <Resistor from={p[0]} to={p[1]} ohms={x.ohms ?? 220} />
@@ -647,9 +698,9 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
       case 'tmp36':
         return <Tmp36 vs={p[0]} out={p[1]} gnd={p[2]} />
       case 'pot':
-        return <Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? 0.5} />
+        return <Potentiometer a={p[0]} w={p[1]} b={p[2]} value={look?.pot ?? settings.pot ?? 0.5} />
       case 'ldr':
-        return <Photoresistor a={p[0]} b={p[1]} light={look?.light ?? 0.5} />
+        return <Photoresistor a={p[0]} b={p[1]} light={look?.light ?? settings.light ?? 0.5} />
       case 'diode':
         return <Diode anode={p[0]} cathode={p[1]} />
       case 'motor':
@@ -669,6 +720,16 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
   const ordered = [...parts.filter((x) => x.kind !== 'wire'), ...parts.filter((x) => x.kind === 'wire')]
   const prompt = tool ? PROMPTS[tool.kind][pending.length] : null
   const selectedPart = parts.find((x) => x.id === selected)
+  const guide = challenge && WIRING[challenge.id]
+  const guideStep = guide?.findIndex(t => !parts.some(p => matches(p, t))) ?? -1
+  const next = guided && !result?.ok && guide?.[guideStep]
+  const suggested = next ? suggestedTool(next) : null
+  const toolMatches = suggested && (tool === suggested || (suggested.kind === 'wire' && tool?.kind === 'wire'))
+  const offGuide = next && parts.some(part => !guide?.some(t => matches(part, t)))
+  const target = next && !offGuide && toolMatches && pending.every((p, i) => p === next.legs[i]) ? next.legs[pending.length] : null
+  const targetPos = target && pos(target)
+  const needed = (tools: Tool[]) => allTools || !challenge ? tools : tools.filter(t =>
+    Object.values(challenge.parts).some(p => p.kind === t.kind && (t.kind !== 'resistor' || t.ohms === p.ohms) && (t.kind !== 'led' || t.color === (p.color ?? 'red'))))
 
   const describePart = (x: Placed) => {
     const where = x.legs.map(pointLabel)
@@ -689,15 +750,16 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
     }
   }
 
-  const paletteGroup = (title: string, tools: Tool[], compact = false) => (
+  const paletteGroup = (title: string, tools: Tool[], compact = false) => tools.length > 0 && (
     <div className="stack" style={{ gap: 6 }}>
       <h3 className="palette-title">{title}</h3>
       <div className={compact ? 'palette-swatches' : 'stack'} style={compact ? undefined : { gap: 6 }}>
         {tools.map((t) => (
-          <button key={t.name} type="button" className={`palette-item${compact ? ' swatch' : ''}`} aria-pressed={tool?.name === t.name} aria-label={compact ? t.name : undefined} title={`${t.name}: click, or drag onto the breadboard`}
-            style={{ touchAction: 'none' }}
+          <button key={t.name} type="button" className={`palette-item${compact ? ' swatch' : ''}${suggested === t && !toolMatches && !offGuide ? ' suggested' : ''}`} aria-pressed={tool?.name === t.name} aria-label={compact ? t.name : undefined} title={`${t.name}: click, or drag onto the breadboard`}
+            style={{ touchAction: 'pan-y' }}
+            onPointerUp={e => { if (e.pointerType === 'touch') pickTool(t) }}
             onPointerDown={(e) => {
-              if (e.button !== 0) return
+              if (e.button !== 0 || e.pointerType === 'touch') return
               e.preventDefault()
               beginDrag({ kind: 'palette', tool: t, startX: e.clientX, startY: e.clientY, moved: false, at: null })
             }}
@@ -714,18 +776,33 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
   )
 
   return (
-    <div className="workbench" onKeyDown={onKeyDown}>
-      <aside className="palette" aria-label="Parts">
+    <div className="workbench" onKeyDown={readOnly ? undefined : onKeyDown}>
+      {!readOnly && <aside className="palette" aria-label="Parts">
         {paletteGroup('Wires', WIRES, true)}
-        {paletteGroup('Resistors', RESISTORS)}
-        {paletteGroup('LEDs', LEDS, true)}
-        {paletteGroup('Inputs and sensors', INPUTS)}
-        {paletteGroup('Other parts', OTHER)}
-      </aside>
+        {paletteGroup('Resistors', needed(RESISTORS))}
+        {paletteGroup('LEDs', needed(LEDS), allTools)}
+        {paletteGroup('Inputs and sensors', needed(INPUTS))}
+        {paletteGroup('Other parts', needed(OTHER))}
+        {challenge && <button className="hint-button" onClick={() => setAllTools(!allTools)}>{allTools ? 'Project parts only' : 'Show all parts'}</button>}
+      </aside>}
 
-      <div className="stack" style={{ gap: 10, minWidth: 0, flex: 1 }}>
+      <div className="stack bench-board">
+        {!readOnly && <>
+        <div className="board-tools">
+          {!challenge && <label><input type="checkbox" checked={meterOn} onChange={e => setMeterOn(e.target.checked)} />DC meter</label>}
+          {guide && <label><input type="checkbox" checked={guided} onChange={e => setGuided(e.target.checked)} />Placement guide</label>}
+        </div>
+        {reading && <Meter parts={parts} probe={probe} selected={selectedPart} reading={reading} settings={settings} change={setSettings} />}
+        {next && suggested && guide && <div className="wire-guide" aria-live="polite">
+          {offGuide ? <p>You’re using a different layout. You can finish your own circuit and check it, or undo the different placements to follow this example.</p> :
+            <>
+              <p><strong>{guideStep + 1} of {guide.length} · {suggested.name}</strong> {next.purpose}</p>
+              {target ? <button className="btn btn-ghost" onClick={() => onPoint(target)}>Use {pointLabel(target)}</button> :
+                <button className="btn btn-ghost" onClick={() => { if (tool === suggested) setPending([]); else pickTool(suggested) }}>Select {suggested.name}</button>}
+            </>}
+        </div>}
         <div className={`bench-prompt${problem ? ' bad' : tool ? ' active' : ''}`} aria-live="polite">
-          {problem ?? prompt ?? (parts.length ? 'Drag parts to move them, click one to select it, or click any hole to see what it’s connected to.' : 'Drag a part from the left onto the breadboard, or click a part and then click holes to plug it in.')}
+          {problem ?? (target ? `${prompt} Choose the marked point or use the button above.` : prompt) ?? (parts.length ? 'Drag a part to move it. Select a part to edit it or a hole to trace its connections.' : 'Choose a part, then click holes to plug it in. You can also drag parts into place.')}
           {tool && (
             <button type="button" className="btn btn-ghost" style={{ minHeight: 32, padding: '4px 12px', fontSize: 13, marginLeft: 'auto' }} onClick={cancel}>
               {tool.kind === 'wire' && !pending.length ? 'Done with wires' : 'Cancel'}
@@ -733,19 +810,21 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
           )}
         </div>
 
+        </>}
+        <div className="board-viewport">
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${W} ${hasLcd ? H_LCD : H}`}
+          viewBox={`0 0 ${W} ${hasLcd ? H_LCD : parts.some(x => x.kind === 'motor' || x.kind === 'servo') ? H : H - DESK_H}`}
           role="group"
-          aria-label="Workbench: an Arduino Uno and a breadboard you can plug parts into"
-          onPointerMove={onPointerMove}
+          aria-label={readOnly ? 'Your circuit on the breadboard' : 'Workbench with an Arduino Uno and a breadboard you can plug parts into'}
+          onPointerMove={readOnly ? undefined : onPointerMove}
           onPointerLeave={() => setCursor(null)}
-          style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10, display: 'block', touchAction: 'manipulation' }}
+          style={{ width: '100%', background: 'transparent', borderRadius: 10, display: 'block', touchAction: 'manipulation' }}
         >
-          <rect width={W} height={hasLcd ? H_LCD : H} fill="#ECEAE3" onClick={() => { setSelected(null); setProbe(null) }} />
-          <ArduinoUno x={UNO.x} y={UNO.y} ledL={(brightness?.(13) ?? 0) > 0.02} />
-          <Breadboard x={BB.x} y={BB.y} highlight={highlight} highlightColor={probed ? '#0FA3A3' : '#F5A524'} onHole={(h: HoleId) => onPoint(h)} holeLabel={holeLabel} />
-          {UNO_PINS.map((pin) => {
+          <rect width={W} height={hasLcd ? H_LCD : H} fill="transparent" onClick={() => { setSelected(null); setProbe(null) }} />
+          <ArduinoUno x={UNO.x} y={UNO.y} ledL={reading ? (reading.voltage('uno:D13') ?? 0) > 2.5 : (brightness?.(13) ?? 0) > 0.02} />
+          <Breadboard x={BB.x} y={BB.y} highlight={highlight} highlightColor={probed ? '#0FA3A3' : '#F5A524'} onHole={readOnly ? undefined : (h: HoleId) => onPoint(h)} holeLabel={holeLabel} />
+          {!readOnly && UNO_PINS.map((pin) => {
             const lit = highlightPins.has(pin.id)
             return (
               <g key={pin.id} role="button" tabIndex={0} aria-label={`Arduino ${pin.label}`} className="bb-hole" style={{ cursor: 'pointer', outline: 'none' }}
@@ -762,24 +841,34 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
             )
           })}
 
-          {ordered.map((x) => <g key={x.id} {...partProps(x)}>{renderPart(x)}</g>)}
+          {ordered.map((x) => <g key={x.id} {...(readOnly ? {} : partProps(x))}>{renderPart(x)}</g>)}
+          {!readOnly && targetPos && <g pointerEvents="none">
+            <circle cx={targetPos.x} cy={targetPos.y} r="11" stroke="white" fill="#7957f644" strokeWidth="6" />
+            <circle cx={targetPos.x} cy={targetPos.y} r="11" stroke="var(--purple)" fill="none" strokeWidth="3" />
+            <path d={`M${targetPos.x} ${targetPos.y-14} l-7 -12h14z`} fill="var(--purple)" stroke="white" />
+          </g>}
 
-          {ghost && (
+          {!readOnly && ghost && (
             <g style={{ pointerEvents: 'none', opacity: 0.7, filter: ghost.ok ? 'drop-shadow(0 0 3px #F5A524)' : 'drop-shadow(0 0 3px #D93A30) grayscale(0.6)' }}>
               {renderPart(ghost.part)}
             </g>
           )}
-          {dropRing && <circle cx={dropRing.p.x} cy={dropRing.p.y} r="8" fill="none" stroke={dropRing.ok ? '#F5A524' : '#D93A30'} strokeWidth="3" style={{ pointerEvents: 'none' }} />}
+          {!readOnly && dropRing && <circle cx={dropRing.p.x} cy={dropRing.p.y} r="8" fill="none" stroke={dropRing.ok ? '#F5A524' : '#D93A30'} strokeWidth="3" style={{ pointerEvents: 'none' }} />}
 
-          {pending.length > 0 && cursor && (
+          {!readOnly && pending.length > 0 && cursor && (
             <line x1={pos(pending[0]).x} y1={pos(pending[0]).y} x2={cursor.x} y2={cursor.y} stroke={tool?.kind === 'wire' ? tool.wireColor : '#8A9099'} strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" opacity="0.8" style={{ pointerEvents: 'none' }} />
           )}
         </svg>
+        </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {!readOnly && <>
+        <div className="board-actions">
           {selectedPart && (
             <>
-              <span style={{ fontSize: 14 }}><strong>Selected:</strong> {describePart(selectedPart)}</span>
+              {selectedPart.kind === 'resistor' ? <label>Resistance <select value={selectedPart.ohms} onChange={e =>
+                setParts(parts.map(p => p === selectedPart ? { ...p, ohms: Number(e.target.value) } : p))}>
+                {RESISTORS.map(r => r.kind === 'resistor' && <option key={r.ohms} value={r.ohms}>{ohmsLabel(r.ohms)}</option>)}
+              </select></label> : <span style={{ fontSize: 14 }}>{describePart(selectedPart)}</span>}
               <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => remove(selectedPart.id)}>Remove</button>
               {selectedPart.kind !== 'wire' && selectedPart.kind !== 'button' && (
                 <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} onClick={() => turn(selectedPart.id)} title="Shortcut: R">
@@ -788,23 +877,26 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
               )}
             </>
           )}
-          <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!parts.length} onClick={() => { setParts(parts.slice(0, -1)); setSelected(null) }}>Undo</button>
-            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!parts.length}
+          <span className="board-checks">
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!past.length} onClick={() => restore()}>Undo</button>
+            <button type="button" className="btn btn-ghost" disabled={!future.length} onClick={() => restore(true)}>Redo</button>
+            <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '6px 12px', fontSize: 14 }} disabled={!parts.length && !example}
               onClick={() => {
                 if (!confirmClear) {
                   setConfirmClear(true)
                   setTimeout(() => setConfirmClear(false), 3000)
                   return
                 }
-                setParts([])
+                setParts(example ?? [])
+                setSettings({})
+                cancel()
                 setConfirmClear(false)
                 setSelected(null)
                 setProbe(null)
               }}>
-              {confirmClear ? 'Click again to clear' : 'Clear board'}
+              {confirmClear ? 'Click again to confirm' : example ? 'Restore example' : 'Clear board'}
             </button>
-            {challenge && <button type="button" className="btn btn-primary" style={{ minHeight: 36, padding: '6px 14px', fontSize: 14 }} onClick={() => setShowCheck(true)}>Check my circuit</button>}
+            {challenge && <button type="button" className="btn btn-primary" style={{ minHeight: 36, padding: '6px 14px', fontSize: 14 }} onClick={() => { setShowCheck(true); onValidate?.() }}>Check my circuit</button>}
           </span>
         </div>
 
@@ -820,6 +912,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed =
             )}
           </div>
         )}
+        </>}
       </div>
     </div>
   )

@@ -1,8 +1,9 @@
+import { allCorrect } from '../content/quiz'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parallel, series } from '../content/circuits'
 import Schematic from '../components/Schematic'
-import Quiz, { allCorrect, type Question } from '../components/Quiz'
+import Quiz, { type Question } from '../components/Quiz'
 import { useProgress } from '../state/progress'
 
 const LESSON_ID = 'series-parallel'

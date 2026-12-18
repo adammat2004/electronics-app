@@ -1,108 +1,115 @@
-export type ItemKind = 'theory' | 'project' | 'pi'
+import type { Progress } from '../state/progress'
 
-export interface PathItem {
-  id: string
-  kind: ItemKind
-  title: string
-  href?: string // only items that exist in this version have a page
-  blurb?: string // shown on Home when this is the next thing to do
+export const PLATFORMS = ['Arduino', 'Raspberry Pi', 'Circuits'] as const
+export const DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced'] as const
+export type Platform = typeof PLATFORMS[number]
+export type Difficulty = typeof DIFFICULTIES[number]
+
+function concept(id: string, title: string, blurb: string, minutes: number, pi = false) {
+  return { id, title, blurb, minutes, href: pi ? '/pi/' + id.replace(/^pi-/, '') : '/theory/' + id }
 }
 
-export interface Level {
-  n: number
-  name: string
-  summary: string
-  items: PathItem[]
-}
-
-export const LEVELS: Level[] = [
-  {
-    n: 1,
-    name: 'Foundations',
-    summary: 'Voltage, current, resistance and your first circuit',
-    items: [
-      { id: 'ohms-law', kind: 'theory', title: "Ohm's law", href: '/theory/ohms-law', blurb: 'The one rule that tells you which resistor keeps an LED safe. About 8 minutes.' },
-      { id: 'breadboard', kind: 'theory', title: 'Reading a breadboard', href: '/theory/breadboard', blurb: 'Click around a breadboard to see which holes are joined underneath. About 5 minutes.' },
-      { id: 'blink-led', kind: 'project', title: 'Blink an LED', href: '/projects/blink-led', blurb: 'Your first circuit and sketch. Works in the simulator or on your own Arduino.' },
-      { id: 'series-parallel', kind: 'theory', title: 'Series and parallel circuits', href: '/theory/series-parallel', blurb: 'Two ways to connect parts, and how they share current and voltage. About 10 minutes.' },
-    ],
-  },
-  {
-    n: 2,
-    name: 'Inputs and outputs',
-    summary: 'Digital pins, buttons, pull-up resistors and PWM',
-    items: [
-      { id: 'digital-pins', kind: 'theory', title: 'Digital pins: HIGH and LOW', href: '/theory/digital-pins', blurb: 'What a pin really does when your code says HIGH or LOW. About 6 minutes.' },
-      { id: 'pullups', kind: 'theory', title: 'Buttons and pull-up resistors', href: '/theory/pullups', blurb: 'Why a button pin needs a pull-up resistor, shown live. About 8 minutes.' },
-      { id: 'pwm', kind: 'theory', title: 'PWM: fake analog', href: '/theory/pwm', blurb: 'How a pin that can only be on or off makes an LED glow at half brightness. About 7 minutes.' },
-      { id: 'button-led', kind: 'project', title: 'Button-controlled LED', href: '/projects/button-led', blurb: 'Add a push button and decide when the LED lights. Works in the simulator or for real.' },
-      { id: 'fader', kind: 'project', title: 'LED fader', href: '/projects/fader', blurb: 'Make an LED breathe in and out with analogWrite and for loops.' },
-      { id: 'traffic-light', kind: 'project', title: 'Traffic light', href: '/projects/traffic-light', blurb: 'Three LEDs, three pins, one sequence. Your biggest build so far.' },
-    ],
-  },
-  {
-    n: 3,
-    name: 'Sensors and analog',
-    summary: 'Analog read, voltage dividers, light and temperature sensors',
-    items: [
-      { id: 'dividers', kind: 'theory', title: 'Voltage dividers', href: '/theory/dividers', blurb: 'Two resistors make a new voltage. The trick behind every analog sensor. About 8 minutes.' },
-      { id: 'analog-read', kind: 'theory', title: 'Analog read and the serial monitor', href: '/theory/analog-read', blurb: 'Turn a voltage into a number and print it to your laptop. About 8 minutes.' },
-      { id: 'dimmer', kind: 'project', title: 'Potentiometer dimmer', href: '/projects/dimmer', blurb: 'Turn a knob, dim an LED: your first analog input.' },
-      { id: 'night-light', kind: 'project', title: 'Night light', href: '/projects/night-light', blurb: 'An LED that switches on by itself when the room gets dark.' },
-      { id: 'thermometer', kind: 'project', title: 'Thermometer', href: '/projects/thermometer', blurb: 'Read a temperature sensor and print degrees to the serial monitor.' },
-    ],
-  },
-  {
-    n: 4,
-    name: 'Raspberry Pi basics',
-    summary: 'Linux, Python and GPIO, and how a Pi differs from an Arduino',
-    items: [
-      { id: 'arduino-vs-pi', kind: 'pi', title: 'Arduino vs Raspberry Pi', href: '/pi/arduino-vs-pi', blurb: 'Two very different boards, and when to reach for each. About 6 minutes.' },
-      { id: 'python-gpio', kind: 'pi', title: 'Python and GPIO', href: '/pi/python-gpio', blurb: 'Explore the Pi’s 40-pin header and write your first Python for it. About 10 minutes.' },
-      { id: 'pi-blink', kind: 'pi', title: 'Blink and button in Python', href: '/projects/pi-blink', blurb: 'Your Blink and Button circuit again, this time on a Raspberry Pi in Python.' },
-      { id: 'pi-serial', kind: 'pi', title: 'Pi talks to Arduino over serial', href: '/pi/serial', blurb: 'The Arduino reads a sensor, the Pi reacts. Two programs, one USB cable.' },
-    ],
-  },
-  {
-    n: 5,
-    name: 'Motors and power',
-    summary: 'Transistors, diodes, servos, DC motors and power supplies',
-    items: [
-      { id: 'transistors', kind: 'theory', title: 'Transistors as switches', href: '/theory/transistors', blurb: 'Let a tiny pin current switch a big one. About 10 minutes.' },
-      { id: 'motor-power', kind: 'theory', title: 'Powering motors safely', href: '/theory/motor-power', blurb: 'Flyback diodes, separate supplies and shared grounds. About 7 minutes.' },
-      { id: 'servo-dial', kind: 'project', title: 'Servo dial', href: '/projects/servo-dial', blurb: 'Turn a knob and a servo follows: your first motor.' },
-      { id: 'fan', kind: 'project', title: 'Fan controller', href: '/projects/fan', blurb: 'A transistor-switched fan that speeds up as it gets warmer.' },
-    ],
-  },
-  {
-    n: 6,
-    name: 'Advanced projects',
-    summary: 'I2C, SPI, displays, interrupts, Wi-Fi and reading datasheets',
-    items: [
-      { id: 'i2c-spi', kind: 'theory', title: 'I2C and SPI', href: '/theory/i2c-spi', blurb: 'How screens and sensors share two wires, bit by bit. About 12 minutes.' },
-      { id: 'datasheets', kind: 'theory', title: 'Reading a datasheet', href: '/theory/datasheets', blurb: 'Find the five things that matter in any part’s manual. About 10 minutes.' },
-      { id: 'interrupts', kind: 'theory', title: 'Interrupts', href: '/theory/interrupts', blurb: 'React the instant a pin changes, even in the middle of delay(). About 10 minutes.' },
-      { id: 'reaction-timer', kind: 'project', title: 'Reaction timer', href: '/projects/reaction-timer', blurb: 'Your first function and your first interrupt: time a button press to the millisecond.' },
-      { id: 'weather', kind: 'project', title: 'Weather station', href: '/projects/weather', blurb: 'A BME280 sensor and an LCD screen sharing two wires: your first I2C build.' },
-      { id: 'wifi-boards', kind: 'theory', title: 'Wi-Fi boards: ESP32 and Pico W', href: '/theory/wifi-boards', blurb: 'Put a sensor on your network, and what changes at 3.3 V. About 8 minutes.' },
-      { id: 'pi-dashboard', kind: 'pi', title: 'Home dashboard on the Pi', href: '/projects/pi-dashboard', blurb: 'Serve a live weather page from your Pi that any phone on your Wi-Fi can open.' },
-    ],
-  },
+// Concepts are optional, interactive extensions. Every one leads back into a build.
+export const CONCEPTS = [
+  concept('ohms-law', 'Ohm’s law', 'Work out how much current will flow through a resistor.', 8),
+  concept('breadboard', 'Reading a breadboard', 'Trace the metal connections hiding underneath the holes.', 5),
+  concept('series-parallel', 'Series and parallel circuits', 'Compare how two resistors share current and voltage.', 10),
+  concept('digital-pins', 'Digital pins', 'Switch a pin between HIGH and LOW to control an LED.', 6),
+  concept('pullups', 'Buttons and pull-up resistors', 'Give a button pin a reliable reading even when it’s open.', 8),
+  concept('pwm', 'Pulse width modulation', 'Use rapid on-off pulses to dim a light.', 7),
+  concept('dividers', 'Voltage dividers', 'Turn a change in resistance into a change in voltage.', 8),
+  concept('analog-read', 'Analog inputs and serial data', 'Read a voltage and print it to the serial monitor.', 8),
+  concept('arduino-vs-pi', 'Arduino vs Raspberry Pi', 'Pick the right board for a project.', 6, true),
+  concept('python-gpio', 'Python and GPIO', 'Explore the Pi’s 40-pin header and control it with Python.', 10, true),
+  concept('pi-serial', 'Serial communication', 'Connect an Arduino sensor to a Raspberry Pi over USB.', 10, true),
+  concept('transistors', 'Transistors as switches', 'Control a larger current with a small signal.', 10),
+  concept('motor-power', 'Powering motors safely', 'Connect a motor supply, shared ground and flyback diode.', 7),
+  concept('i2c-spi', 'I2C and SPI', 'See how a display and sensor can share signal wires.', 12),
+  concept('datasheets', 'Reading a datasheet', 'Find the pinout, limits and settings for a new part.', 10),
+  concept('interrupts', 'Interrupts', 'Catch a button press while the program is waiting.', 10),
+  concept('wifi-boards', 'Wi-Fi boards', 'Compare the ESP32 and Pico W for a networked sensor.', 8),
 ]
 
-export function levelProgress(level: Level, done: Record<string, boolean>) {
-  const finished = level.items.filter((i) => done[i.id]).length
-  return { finished, total: level.items.length, pct: Math.round((finished / level.items.length) * 100) }
+export type Concept = typeof CONCEPTS[number]
+
+function project(id: string, title: string, blurb: string, platform: Platform, minutes: number, steps: number,
+  art: string, concepts: string[], topics: string) {
+  return { id, title, blurb, platform, minutes, steps, art, concepts, topics, href: `/projects/${id}` }
 }
 
-/** Every item on the path, in order, with its level. */
-export const ALL_ITEMS = LEVELS.flatMap((level) => level.items.map((item) => ({ ...item, level })))
-
-/** The item after this one on the path, if there is one. */
-export function nextAfter(id: string) {
-  const i = ALL_ITEMS.findIndex((x) => x.id === id)
-  return i >= 0 ? ALL_ITEMS.slice(i + 1).find((x) => x.href) : undefined
+function level(n: number, name: string, difficulty: Difficulty, summary: string, projects: ReturnType<typeof project>[]) {
+  return { n, name, summary, difficulty, projects: projects.map(p => ({ ...p, level: n, difficulty })) }
 }
 
-/** Is this item something you build (a project page) rather than a lesson? */
-export const isProject = (item: PathItem) => !!item.href?.startsWith('/projects/')
+// Keep the catalogue lightweight. Opening a project loads its simulator and lesson code.
+export const LEVELS = [
+  level(1, 'Foundations', 'Beginner', 'Follow the current through a circuit, then switch it with code.', [
+    project('blink-led', 'Blink an LED', 'Wire your first circuit and write an Arduino program to make an LED blink.', 'Arduino', 20, 6, 'sky', ['ohms-law', 'breadboard', 'digital-pins'], 'LED polarity, resistance, C++ loops'),
+    project('flashlight', 'Pocket flashlight', 'Build a battery-powered LED circuit and find the right resistance for a pocket light.', 'Circuits', 15, 5, 'lemon', ['series-parallel', 'ohms-law'], 'Battery, switch, current, series wiring'),
+  ]),
+  level(2, 'Inputs and outputs', 'Beginner', 'Read a button, control brightness and time a sequence.', [
+    project('button-led', 'Button-controlled LED', 'Light an LED when you press a button, then reverse the logic.', 'Arduino', 20, 6, 'pink', ['pullups', 'digital-pins', 'breadboard'], 'Digital input, conditional logic'),
+    project('fader', 'LED fader', 'Use a loop to make an LED brighten and dim in a steady rhythm.', 'Arduino', 20, 5, 'lilac', ['pwm', 'digital-pins'], 'PWM, for loops, timing'),
+    project('traffic-light', 'Traffic light', 'Program a traffic light sequence with three LEDs and timed delays.', 'Arduino', 25, 5, 'mint', ['series-parallel', 'digital-pins'], 'Series circuits, digital outputs, sequencing'),
+  ]),
+  level(3, 'Sensors and analog', 'Intermediate', 'Turn changes in light, heat and position into useful readings.', [
+    project('dimmer', 'Potentiometer dimmer', 'Use a dial to control the brightness of an LED.', 'Arduino', 25, 5, 'peach', ['dividers', 'analog-read', 'pwm'], 'Analog input, mapping values'),
+    project('night-light', 'Automatic night light', 'Make a light that switches on as the room gets dark.', 'Arduino', 30, 6, 'lemon', ['dividers', 'analog-read', 'pwm'], 'Light sensor, voltage dividers, thresholds'),
+    project('thermometer', 'Digital thermometer', 'Convert a sensor voltage into degrees and trigger a warning light.', 'Arduino', 30, 5, 'pink', ['analog-read', 'datasheets'], 'TMP36, temperature, serial data'),
+  ]),
+  level(4, 'Raspberry Pi basics', 'Intermediate', 'Control real pins with Python and respond to events.', [
+    project('pi-blink', 'Python button & LED', 'Control an LED with Python and a push button on the Raspberry Pi.', 'Raspberry Pi', 30, 5, 'sky', ['python-gpio', 'arduino-vs-pi', 'pullups'], 'GPIO, Python, event handlers'),
+  ]),
+  level(5, 'Motors and power', 'Intermediate', 'Move a servo and switch a motor with a transistor.', [
+    project('servo-dial', 'Servo motor control', 'Turn a dial to control a servo motor’s position in real time.', 'Arduino', 35, 5, 'peach', ['motor-power', 'analog-read', 'dividers'], 'Servo pulses, angles, mapping values'),
+    project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 40, 5, 'mint', ['transistors', 'motor-power', 'pwm'], 'Transistors, flyback diodes, motor control'),
+  ]),
+  level(6, 'Connected devices', 'Advanced', 'Capture precise timings, connect displays and serve live data.', [
+    project('reaction-timer', 'Reaction timer', 'Time your reflexes and save your best score with an interrupt.', 'Arduino', 35, 5, 'lemon', ['interrupts', 'pullups'], 'Interrupts, millis, functions'),
+    project('weather', 'Weather station', 'Display temperature, humidity and pressure on an LCD.', 'Arduino', 45, 6, 'lilac', ['i2c-spi', 'datasheets'], 'BME280, LCD, I2C bus'),
+    project('pi-dashboard', 'Home weather dashboard', 'Build a Python web server to share live readings over Wi-Fi.', 'Raspberry Pi', 50, 6, 'mint', ['wifi-boards', 'i2c-spi', 'pi-serial'], 'Python, Flask, sensor data'),
+  ]),
+  level(7, 'Signals and computer vision', 'Advanced', 'Separate signal from noise in a circuit and in a camera frame.', [
+    project('active-filter', 'Active low-pass filter', 'Design an op-amp circuit to remove noise from a sensor signal.', 'Circuits', 45, 5, 'sky', ['dividers', 'datasheets', 'analog-read'], 'RC filter, capacitor, op-amp, oscilloscope'),
+    project('vision-tracker', 'Object tracking', 'Use computer vision to track a moving ball with a Pi camera.', 'Raspberry Pi', 60, 5, 'lilac', ['python-gpio', 'arduino-vs-pi'], 'Computer vision, OpenCV, Python, HSV, image processing, camera'),
+  ]),
+]
+
+export type Level = typeof LEVELS[number]
+export type CourseProject = Level['projects'][number]
+export const COURSE = LEVELS.flatMap(l => l.projects)
+export const projectById = (id: string) => COURSE.find(p => p.id === id)
+export const relatedConcepts = (p: CourseProject) => p.concepts.map(id => CONCEPTS.find(c => c.id === id)!)
+export const projectsFor = (conceptId: string) => COURSE.filter(p => p.concepts.includes(conceptId))
+
+export function levelProgress(level: Level, done: Progress['done']) {
+  const finished = level.projects.filter(p => done[p.id]).length
+  return { finished, total: level.projects.length, pct: Math.round(finished * 100 / level.projects.length) }
+}
+
+export function projectProgress(project: CourseProject, progress: Progress) {
+  const { id, steps } = project
+  const done = !!progress.done[id]
+  const step = Math.max(0, Math.min(progress.projectStep[id] ?? 0, steps - 1))
+  const passed = progress.passed[id]
+  // Earlier versions stored only the current step.
+  const count = done ? steps : passed ? Object.values(passed).filter(Boolean).length : step
+  const started = !done && (id in progress.projectStep || count > 0 || id in progress.sketches)
+  return { started, done, step, count }
+}
+
+export function recommendation(progress: Progress) {
+  const open = COURSE.filter(p => !progress.done[p.id])
+  return open.find(p => p.id === progress.lastProject) ?? open.find(p => projectProgress(p, progress).started) ?? open[0]
+}
+
+export function pathProgress(progress: Progress) {
+  const finished = COURSE.filter(p => progress.done[p.id]).length
+  const concepts = CONCEPTS.filter(c => progress.done[c.id]).length
+  const steps = COURSE.reduce((sum, p) => sum + projectProgress(p, progress).count, 0)
+  const totalSteps = COURSE.reduce((sum, p) => sum + p.steps, 0)
+  const complete = finished === COURSE.length
+  const pct = complete ? 100 : Math.min(99, Math.round(100 * steps / totalSteps))
+  const current = LEVELS.find(l => l.projects.some(p => !progress.done[p.id])) ?? LEVELS[LEVELS.length - 1]
+  return { finished, concepts, pct, current, steps, totalSteps, complete }
+}

@@ -25,7 +25,6 @@ export const PI_BLINK_STEPS: Step[] = [
     title: 'Same circuit, new brain',
     body: 'This is the Blink and Button circuit again, wired to a Raspberry Pi instead of an Arduino. The LED goes on GPIO17 through a 330 Ω resistor; the button joins GPIO2 to ground.',
     tip: 'The Pi’s pins give 3.3 V, not 5 V, so a 330 Ω resistor is plenty for an LED.',
-    theoryLink: true,
   },
   {
     title: 'Wire it up',

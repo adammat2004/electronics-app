@@ -60,7 +60,7 @@ export const TRANSISTOR_BUILD: Challenge = {
   id: 'build-transistor-switch',
   title: 'Transistor switch',
   brief:
-    'Let a pin switch a circuit powered from 5V. Put the transistor in with its flat side facing you: the legs are emitter (E), base (B) and collector (C), left to right. Wire pin 9 through a 1 kΩ resistor to the base, the emitter to GND, and 5V through a 220 Ω resistor and the LED (long leg first) to the collector.',
+    'Let a pin switch a circuit powered from 5V. The simulated transistor reads emitter (E), base (B) and collector (C) from left to right. Check the datasheet for a real part. Wire pin 9 through a 1 kΩ resistor to the base, the emitter to GND, and 5V through a 220 Ω resistor and the LED (long leg first) to the collector.',
   parts: {
     Q1: { kind: 'npn', label: 'the transistor' },
     R1: { kind: 'resistor', label: 'the base resistor', ohms: 1000 },
@@ -114,7 +114,7 @@ export const THERMO_BUILD: Challenge = {
 export const SERVO_BUILD: Challenge = {
   id: 'build-servo-dial',
   title: 'Servo dial',
-  brief: 'A potentiometer with its ends on 5V and GND and its middle leg on A0. A servo with its brown wire on GND, red on 5V and orange (signal) on pin 9.',
+  brief: 'The simulator uses one supply. Power a physical servo separately and join grounds. Connect the potentiometer’s ends to 5V and GND and its middle leg to A0. A simulated servo with its brown wire on GND, red on 5V and orange (signal) on pin 9.',
   parts: {
     POT1: { kind: 'pot', label: 'the potentiometer' },
     S1: { kind: 'servo', label: 'the servo' },
@@ -126,7 +126,7 @@ export const SERVO_BUILD: Challenge = {
 export const FAN_BUILD: Challenge = {
   id: 'build-fan',
   title: 'Fan controller',
-  brief: 'Pin 9 → 1 kΩ → transistor base. Emitter to GND. Collector to one motor lead, the other motor lead to 5V. A diode across the motor with its stripe (cathode) on the 5V side. A TMP36 on 5V, A0 and GND.',
+  brief: 'In the simulator, wire pin 9 → 1 kΩ → transistor base. Emitter to GND. Collector to one motor lead, the other motor lead to 5V. A diode across the motor with its stripe (cathode) on the 5V side. A TMP36 on 5V, A0 and GND. For hardware use the project guide with a separate supply and motor driver.',
   parts: {
     Q1: { kind: 'npn', label: 'the transistor' },
     R1: { kind: 'resistor', label: 'the base resistor', ohms: 1000 },
@@ -141,7 +141,7 @@ export const FAN_BUILD: Challenge = {
 export const WEATHER_BUILD: Challenge = {
   id: 'build-weather',
   title: 'Weather station',
-  brief: 'An LCD screen and a BME280 sharing the I2C bus. LCD: GND to GND, VCC to 5V, SDA to A4, SCL to A5. BME280: VIN to 5V (or 3.3V), GND to GND, SDA to A4, SCL to A5.',
+  brief: 'An LCD screen and a BME280 sharing the I2C bus. LCD: GND to GND, VCC to 5V, SDA to A4, SCL to A5. The simulated BME280 breakout has 5 V level shifting. VIN goes to 5 V, GND to GND, SDA to A4 and SCL to A5.',
   parts: {
     L1: { kind: 'lcd', label: 'the LCD' },
     B1: { kind: 'bme280', label: 'the BME280' },

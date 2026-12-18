@@ -126,7 +126,7 @@ export default function Interrupts() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 6 · Advanced projects</Link>
+        <Link to="/path" className="eyebrow">Level 6 · Connected devices</Link>
         <h1>Interrupts</h1>
         <p className="lead">So far your sketches have checked the button when they got round to it. An interrupt is the Arduino dropping everything the instant a pin changes, even in the middle of delay().</p>
       </div>

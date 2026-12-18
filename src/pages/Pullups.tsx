@@ -1,7 +1,8 @@
+import { allCorrect } from '../content/quiz'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Quiz, { allCorrect, type Question } from '../components/Quiz'
+import Quiz, { type Question } from '../components/Quiz'
 import { useProgress } from '../state/progress'
 
 const LESSON_ID = 'pullups'
@@ -61,18 +62,16 @@ export default function Pullups() {
   const [setup, setSetup] = useState<Setup>('none')
   const [pressed, setPressed] = useState(false)
   const [log, setLog] = useState<(0 | 1)[]>([])
-  const live = useRef({ setup, pressed })
-  live.current = { setup, pressed }
   const done = !!p.done[LESSON_ID]
   const allRight = allCorrect(p.quiz[LESSON_ID], QUIZ)
 
   // Sample the pin like loop() would, a few times a second.
   useEffect(() => {
     const id = setInterval(() => {
-      setLog((l) => [...l.slice(-23), reading(live.current.setup, live.current.pressed)])
+      setLog((l) => [...l.slice(-23), reading(setup, pressed)])
     }, 180)
     return () => clearInterval(id)
-  }, [])
+  }, [setup, pressed])
 
   const value = log[log.length - 1] ?? 1
   const hold = {

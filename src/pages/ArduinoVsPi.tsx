@@ -18,7 +18,7 @@ const ROWS: [string, string, string][] = [
   ['Pin voltage', '5 V', '3.3 V (never connect 5 V to a GPIO pin)'],
   ['Analog inputs', 'Six (A0–A5)', 'None: needs an ADC chip or an Arduino'],
   ['Timing', 'Exact: nothing else is running', 'Close, but Linux can pause your code for a moment'],
-  ['Power', 'About 0.25 W: runs for weeks on batteries', 'About 3–6 W: needs a proper supply'],
+  ['Power', 'Usually lower power. Battery life depends on the circuit.', 'Use the supply recommended for your Pi model.'],
   ['Good at', 'Reading sensors, driving motors and LEDs, real-time control', 'Networking, cameras, screens, files, heavy maths, running several programs'],
 ]
 

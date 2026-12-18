@@ -114,7 +114,7 @@ export default function Datasheets() {
   return (
     <div className="page narrow">
       <div className="stack" style={{ gap: 10 }}>
-        <Link to="/path" className="eyebrow">Level 6 · Advanced projects</Link>
+        <Link to="/path" className="eyebrow">Level 6 · Connected devices</Link>
         <h1>Reading a datasheet</h1>
         <p className="lead">Every part has a datasheet: the maker’s manual, often 20 pages of tables. You rarely need all of it. Learn where the five useful things live and you can use parts nobody has written a tutorial for.</p>
       </div>
@@ -187,7 +187,7 @@ export default function Datasheets() {
 
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Breakout boards</h2>
-        <p>Your BME280 is a tiny chip on a purple breakout board. The chip’s datasheet says its supply is 1.71 to 3.6 V, yet the board happily takes 5 V. That’s because the board adds a regulator and level shifters. So read two things: the chip’s datasheet for what it measures and how accurately, and the board seller’s page for how to power and wire it.</p>
+        <p>The BME280 chip uses a 1.71–3.6 V supply. Some breakout boards add a regulator and level shifting for a 5 V bus. Others need 3.3 V throughout. Check the exact board’s power and signal ratings before wiring. A regulator alone does nothing to protect the data lines.</p>
       </section>
 
       <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />

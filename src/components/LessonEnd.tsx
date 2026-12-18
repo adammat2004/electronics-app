@@ -1,5 +1,6 @@
+import { allCorrect } from '../content/quiz'
 import { Link } from 'react-router-dom'
-import Quiz, { allCorrect, type Question } from './Quiz'
+import Quiz, { type Question } from './Quiz'
 import { useProgress } from '../state/progress'
 import NextUp from './NextUp'
 

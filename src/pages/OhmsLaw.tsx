@@ -1,7 +1,8 @@
+import { allCorrect } from '../content/quiz'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useProgress } from '../state/progress'
-import Quiz, { allCorrect, type Question } from '../components/Quiz'
+import Quiz, { type Question } from '../components/Quiz'
 
 const LESSON_ID = 'ohms-law'
 
@@ -65,7 +66,7 @@ export default function OhmsLaw() {
             <span style={{ fontFamily: 'var(--display)', fontSize: 44, fontWeight: 700, lineHeight: 1 }}>{mA.toFixed(1)} mA</span>
             <div className="bar" style={{ height: 14 }}><span style={{ width: `${Math.min(100, (mA / 60) * 100)}%`, background: high ? '#D9480F' : 'var(--teal)' }} /></div>
             <span style={{ fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: high ? 'var(--bad)' : 'var(--good)' }}>
-              {v === 0 ? 'No voltage, no push: nothing flows.' : high ? 'Over 20 mA: more than a typical LED can take. Try a bigger resistor.' : 'Under 20 mA: a safe level for a typical LED.'}
+              {v === 0 ? 'No voltage, no push: nothing flows.' : high ? 'More than 20 mA flows through this resistor. Try increasing its resistance.' : 'At most 20 mA flows through this resistor.'}
             </span>
           </div>
         </div>
@@ -73,10 +74,10 @@ export default function OhmsLaw() {
 
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Why your LED needs a resistor</h2>
-        <p>An Arduino pin gives out 5 V. A typical red LED uses about 2 V and wants around 20 mA or less. The resistor soaks up the other 3 V and sets the current:</p>
+        <p>For the Uno project, assume the pin is at 5 V and a red LED drops 2 V. Here is the resistor calculation for an example current of 20 mA.</p>
         <div className="card" style={{ padding: '18px 22px', fontFamily: 'var(--mono)', fontSize: 16, lineHeight: 1.8 }}>
           R = (5 V − 2 V) ÷ 0.02 A = 150 Ω<br />
-          <span className="muted">Kits usually include 220 Ω, which gives about 14 mA: safe and still bright.</span>
+          <span className="muted">Our project uses 220 Ω for about 14 mA. Check the current ratings for your own LED and board.</span>
         </div>
       </section>
 

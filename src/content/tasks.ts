@@ -39,15 +39,15 @@ import { REACTION_SKETCH } from './reaction'
 import { PI_DASH_SKETCH } from './pidash'
 
 const build = (what: string, hints: string[] = []): StepTask => ({
-  instructions: [`Click Build it yourself if the parts tray isn't open.`, what, 'Press Check when you think it is right.'],
+  instructions: [what, 'Use the placement guide if you need a starting layout, then check your circuit.'],
   task: { kind: 'build' },
   hints: ['Drag a part from the tray onto the breadboard, or click it and then click the holes.', 'Click any hole to light up everything joined to it. Use it to follow each path from a pin to GND.', ...hints],
 })
 
 const run = (what: string, press = false): StepTask => ({
-  instructions: ['Press Run at the top right.', what],
+  instructions: ['Press Run to start the program.', what],
   task: { kind: 'run', press },
-  hints: press ? ['Hold the button in the picture (or the Hold button under it) while the sketch runs.'] : ['If Run is greyed out, the code has an error. Read the red message under the code.'],
+  hints: press ? ['Hold the button in the picture (or the Hold button under it) while the sketch runs.'] : ['If the program stops, check the message below the code. You can use Reset to restore the starter code.'],
 })
 
 const quiz = (q: string, options: string[], answer: number, why: string): StepTask => ({
@@ -64,14 +64,14 @@ export function failedCheck(task: Extract<Task, { kind: 'code' }>, code: string)
 
 export const TASKS: Record<string, StepTask[]> = {
   'blink-led': [
-    quiz('Which LED leg goes towards the + side of the circuit?', ['The long leg (anode)', 'The short leg (cathode)', 'Either, it does not matter'], 0, 'Current flows into the long leg (anode) and out of the short leg (cathode). Backwards, the LED just stays dark.'),
-    quiz('A 5 V pin, an LED that uses 2 V, and you want about 20 mA. Which resistor do you pick?', ['22 Ω', '220 Ω', '10 kΩ'], 1, '(5 − 2) ÷ 0.02 = 150 Ω is the smallest safe value. 220 Ω is the nearest common size above it. 10 kΩ works but the LED is very dim.'),
+    quiz('Which LED leg goes towards the + side of the circuit?', ['The long leg (anode)', 'The short leg (cathode)', 'Either, it does not matter'], 0, 'The long leg faces the positive side. The short leg connects back to ground.'),
+    quiz('Which resistor gives about 14 mA through this LED?', ['22 Ω', '220 Ω', '10 kΩ'], 1, '3 V ÷ 220 Ω gives 0.0136 A, or about 14 mA. The 22 Ω resistor would let too much current through.'),
     build('Wire pin 13 through a 220 Ω resistor to the LED’s long leg, and its short leg to GND.', ['Pin 13 → resistor → long leg. Short leg → − rail → GND.']),
     quiz('What does delay(1000) do?', ['Waits 1 millisecond', 'Waits 1 second', 'Blinks 1000 times'], 1, 'delay() counts in milliseconds, and 1000 ms is one second.'),
     run('Watch the LED blink on for one second and off for one second.'),
     {
-      instructions: ['Make the LED blink faster: change the delay() numbers to something smaller than 1000.', 'Press Run to try it.'],
-      task: { kind: 'code', checks: [{ re: /delay\s*\(\s*1000\s*\)[\s\S]*delay\s*\(\s*1000\s*\)/, not: true, hint: 'Both delays still say 1000. Change at least one of them, for example to 200.' }] },
+      instructions: ['Make the LED blink faster. Set both delay() values between 1 and 999 ms.', 'Press Run to try it.'],
+      task: { kind: 'code', checks: [{ re: /digitalWrite\s*\([^,]+,\s*HIGH\s*\)\s*;\s*delay\s*\(\s*[1-9]\d{0,2}\s*\)\s*;\s*digitalWrite\s*\([^,]+,\s*LOW\s*\)\s*;\s*delay\s*\(\s*[1-9]\d{0,2}\s*\)/, hint: 'Change both pauses to values between 1 and 999 ms, for example delay(200).' }] },
       hints: ['Find the two lines that say delay(1000);', 'Change them to delay(200); and press Run.'],
       solution: `// Blink an LED on pin 13, faster
 const int ledPin = 13;
@@ -100,7 +100,7 @@ void loop() {
       instructions: ['Flip it round: swap HIGH and LOW inside the if, so the LED is on until you press.', 'Press Run and test it with the button.'],
       task: {
         kind: 'code',
-        checks: [{ re: /if\s*\(\s*state\s*==\s*LOW\s*\)\s*\{\s*digitalWrite\s*\(\s*ledPin\s*,\s*LOW\s*\)/, hint: 'Inside if (state == LOW) the LED should be switched LOW.' }],
+        checks: [{ re: /if\s*\(\s*state\s*==\s*LOW\s*\)\s*\{\s*digitalWrite\s*\(\s*ledPin\s*,\s*LOW\s*\)\s*;\s*\}\s*else\s*\{\s*digitalWrite\s*\(\s*ledPin\s*,\s*HIGH\s*\)/, hint: 'Use LOW for the LED inside if (state == LOW), then HIGH in the else block.' }],
       },
       hints: ['Look at the two digitalWrite lines inside the if and else.', 'The first should become digitalWrite(ledPin, LOW); and the second digitalWrite(ledPin, HIGH);'],
       solution: `// The LED is on until you press the button
@@ -131,7 +131,7 @@ void loop() {
     run('Watch the LED fade up and down.'),
     {
       instructions: ['Make the fade faster: change delay(30) to a smaller number, such as delay(5).', 'Press Run.'],
-      task: { kind: 'code', checks: [{ re: /delay\s*\(\s*30\s*\)/, not: true, hint: 'There is still a delay(30). Make both of them smaller.' }] },
+      task: { kind: 'code', checks: [{ re: /delay\s*\(\s*(?:[1-9]|[12]\d)\s*\)[\s\S]*delay\s*\(\s*(?:[1-9]|[12]\d)\s*\)/, hint: 'Give each loop a delay between 1 and 29 ms.' }] },
       hints: ['There are two delay(30); lines, one in each for loop.', 'Change both to delay(5); and press Run.'],
       solution: FADER_SKETCH.replaceAll('delay(30)', 'delay(5)'),
     },
@@ -147,7 +147,7 @@ void loop() {
       task: {
         kind: 'code',
         checks: [
-          { re: /digitalWrite\s*\(\s*red\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*amber\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*red\s*,\s*LOW\s*\)/, hint: 'Add digitalWrite(amber, HIGH); after digitalWrite(red, HIGH); and before red goes LOW.' },
+          { re: /digitalWrite\s*\(\s*red\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*amber\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*red\s*,\s*LOW\s*\)[^}]*digitalWrite\s*\(\s*amber\s*,\s*LOW\s*\)/, hint: 'Turn amber on after red lights up. Wait a second, then turn both off.' },
         ],
       },
       hints: ['The red part of loop() is: digitalWrite(red, HIGH); delay(3000); digitalWrite(red, LOW);', 'Add digitalWrite(amber, HIGH); and delay(1000); before digitalWrite(red, LOW);, then digitalWrite(amber, LOW); after it.'],
@@ -203,7 +203,7 @@ void loop() {
     run('Drag the light slider down to "dark" and watch the LED turn on.'),
     {
       instructions: ['Make it fade instead of switching: use analogWrite(ledPin, map(light, 0, 1023, 255, 0));', 'Press Run and move the light slider.'],
-      task: { kind: 'code', checks: [{ re: /analogWrite\s*\(\s*ledPin\s*,\s*map\s*\(/, hint: 'Use analogWrite(ledPin, map(light, 0, 1023, 255, 0)); in loop().' }] },
+      task: { kind: 'code', checks: [{ re: /analogWrite\s*\(\s*ledPin\s*,\s*map\s*\(\s*light\s*,\s*0\s*,\s*1023\s*,\s*255\s*,\s*0\s*\)\s*\)/, hint: 'Use analogWrite(ledPin, map(light, 0, 1023, 255, 0)); in loop().' }] },
       hints: ['You can replace the whole if/else with one analogWrite line.'],
       solution: NIGHT_SKETCH.replace(/  if \(light < threshold\) \{[\s\S]*?\n  \}\n/, '  analogWrite(ledPin, map(light, 0, 1023, 255, 0));\n'),
     },
@@ -234,7 +234,7 @@ void loop() {
     quiz('What does button.is_pressed give you?', ['True or False', 'A number from 0 to 1023', 'The time it was pressed'], 0, 'gpiozero handles the pull-up for you and just says True while it’s held.'),
     run('Hold the button: the LED stays lit. Let go: it blinks.', true),
     {
-      instructions: ['Make it event-driven: set button.when_pressed = led.on and button.when_released = led.off.', 'End with pause() (from signal import pause) instead of the while loop, then press Run.'],
+      instructions: ['Make it event-driven: set button.when_pressed = led.on and button.when_released = led.off.', 'Replace the while loop with pause() and add from signal import pause. Run it, press the button and release it.'],
       task: {
         kind: 'code',
         checks: [
@@ -271,7 +271,7 @@ pause()
   ],
 
   fan: [
-    quiz('Why can’t pin 9 run the motor directly?', ['A pin gives about 20 mA; a motor wants far more', 'Motors only work on Pi', 'Pin 9 is input only'], 0, 'A pin can safely give about 20 mA. The transistor lets that small current switch a much bigger one.'),
+    quiz('Why can’t pin 9 run the motor directly?', ['A motor can draw far more than the pin rating', 'Motors only work on Pi', 'Pin 9 is input only'], 0, 'D9 controls a transistor. The motor’s much larger current comes from a suitable supply.'),
     quiz('What is the diode across the motor for?', ['To make it spin faster', 'To soak up the voltage spike when it switches off', 'To light up'], 1, 'A motor is a coil. Switching it off kicks back a spike, and the diode gives it a safe path.'),
     build('Wire the transistor: pin 9 through 1 kΩ to the base, emitter to GND, motor between 5V and the collector, with the diode across the motor. Add a TMP36 on 5V, A0 and GND.'),
     quiz('What does constrain(speed, 0, 255) do?', ['Keeps speed between 0 and 255', 'Sets speed to 0', 'Waits 255 ms'], 0, 'map() can go past 255 when it’s hot. constrain clips it back into range.'),
@@ -280,7 +280,7 @@ pause()
 
   weather: [
     quiz('How many wires does I2C use for data?', ['One', 'Two: SDA and SCL', 'Eight'], 1, 'Every device shares the same two wires and has its own address.'),
-    build('Wire the BME280 and the LCD: both VCC to 5V, GND to GND, SDA to A4 and SCL to A5.'),
+    build('Wire the simulated 5 V compatible BME280 and the LCD. Both power inputs go to 5 V, GND to GND, SDA to A4 and SCL to A5.'),
     quiz('Where do libraries like LiquidCrystal_I2C come from in the Arduino IDE?', ['You write them yourself', 'Tools › Manage Libraries', 'They come on the board'], 1, 'The Library Manager downloads and installs them. In the simulator they’re already there.'),
     quiz('Why does the code divide readPressure() by 100?', ['To turn pascals into hectopascals', 'To make it faster', 'To round it'], 0, 'The sensor gives pascals. Weather maps use hPa, which is 100 Pa.'),
     run('Watch the LCD show temperature, humidity and pressure. Move the sliders to change the weather.'),
@@ -323,9 +323,9 @@ pause()
     quiz('The BME280 talks to the Pi over…', ['USB', 'I2C (SDA on GPIO2, SCL on GPIO3)', 'Wi-Fi'], 1, 'Same I2C bus as the Arduino weather station, on the Pi’s pins 3 and 5.'),
     quiz('How do you install the BME280 library on a real Pi?', ['pip install adafruit-circuitpython-bme280', 'Download it from the Arduino IDE', 'It is built into Python'], 0, 'pip installs Python packages. On newer Pi OS you do it inside a virtual environment.'),
     quiz('Which function answers when you visit /raw?', ['home()', 'raw()', 'app.run()'], 1, 'The @app.route("/raw") line above raw() connects that address to it.'),
-    run('Press Run, then open the page in the little browser and press Refresh.'),
+    run('In the simulated browser, press Refresh to request new readings.'),
     {
-      instructions: ['Add a new page at /hot that returns "Yes" when it’s over 25 °C and "No" otherwise.', 'Press Run and visit /hot in the browser.'],
+      instructions: ['Add a new page at /hot that returns "Yes" when it’s over 25 °C and "No" otherwise.', 'Run it and visit /hot. Refresh at 20 °C and 30 °C to test both answers.'],
       task: {
         kind: 'code',
         checks: [

@@ -1,6 +1,7 @@
+import { allCorrect } from '../content/quiz'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Quiz, { allCorrect, type Question } from '../components/Quiz'
+import Quiz, { type Question } from '../components/Quiz'
 import { useProgress } from '../state/progress'
 
 const LESSON_ID = 'pwm'

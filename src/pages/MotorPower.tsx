@@ -9,7 +9,7 @@ const QUIZ: Question[] = [
   { text: 'What does the diode across a motor do?', opts: ['Gives the switch-off spike a safe path', 'Makes the motor faster', 'Stops the motor running backwards'], right: 0, why: 'When the current stops suddenly, the motor’s coil pushes back with a big voltage spike. The diode lets that current loop harmlessly through the motor.' },
   { text: 'Which way round does the flyback diode go?', opts: ['Stripe (cathode) towards +5V', 'Stripe towards the transistor'], right: 0, why: 'In normal running it’s reverse-biased and does nothing. It only conducts the spike, which comes out of the transistor end.' },
   { text: 'You power a motor from a separate battery pack. What else must you connect?', opts: ['The battery’s − to the Arduino’s GND', 'The battery’s + to 5V', 'Nothing'], right: 0, why: 'Both circuits need a shared ground so the transistor’s base signal has a reference to push against.' },
-  { text: 'Your Arduino resets every time the servo moves. Most likely cause?', opts: ['The servo pulls the 5V supply down', 'Wrong servo angle', 'Serial is too fast'], right: 0, why: 'A starting motor can draw a big burst of current, the voltage dips, and the Arduino browns out. Use a separate supply or a big capacitor.' },
+  { text: 'Your Arduino resets every time the servo moves. Most likely cause?', opts: ['The servo pulls the 5V supply down', 'Wrong servo angle', 'Serial is too fast'], right: 0, why: 'A starting motor can draw a big burst of current, the voltage dips, and the Arduino browns out. Use a separate motor supply and join the grounds.' },
 ]
 
 /** Voltage at the transistor's collector over time, around the moment the motor is switched off. */
@@ -43,14 +43,14 @@ export default function MotorPower() {
       <div className="stack" style={{ gap: 10 }}>
         <Link to="/path" className="eyebrow">Level 5 · Motors and power</Link>
         <h1>Powering motors safely</h1>
-        <p className="lead">Motors are hungry, noisy and they fight back. Three habits keep your Arduino and transistors alive: a transistor to switch, a diode across the motor, and enough power with a shared ground.</p>
+        <p className="lead">Explore the switch, flyback protection and power supply in a small brushed DC motor circuit.</p>
       </div>
 
       <section className="row" style={{ gap: 16 }}>
         {[
-          ['1. Never from a pin', 'A pin gives about 20 mA; a small motor wants 100–500 mA, and several times that while starting. Always switch it with a transistor (or a motor driver chip).'],
+          ['1. Never from a pin', 'A small motor can draw hundreds of milliamps and even more during startup. Use a motor driver rated for the motor’s voltage and stall current.'],
           ['2. A diode across it', 'A motor is a coil of wire. Cut its current and the coil fights back with a voltage spike that can kill the transistor. A diode gives that spike somewhere safe to go.'],
-          ['3. Enough power, one ground', 'Bigger motors need their own battery or supply. Join that supply’s − to the Arduino’s GND, or the transistor can’t switch properly.'],
+          ['3. Enough power, one ground', 'Use a separate regulated motor supply. Join its negative terminal to Arduino GND. Keep the two positive rails separate.'],
         ].map(([t, b]) => (
           <div key={t} className="card stack" style={{ flex: '1 1 220px', gap: 8, padding: 20 }}>
             <h2 style={{ fontSize: 18 }}>{t}</h2>
@@ -67,7 +67,7 @@ export default function MotorPower() {
             <button type="button" aria-pressed={diode} onClick={() => { setDiode(true); setSwitched(false) }}>With diode</button>
           </div>
         </div>
-        <p className="muted" style={{ fontSize: 15 }}>This graph shows the voltage on the transistor’s collector. While the motor runs it sits near 0 V. Switch the motor off and watch what happens.</p>
+        <p className="muted" style={{ fontSize: 15 }}>This illustrative model shows the voltage at the transistor’s collector. Try removing the diode only in this simulation. Actual spike heights vary with the motor and wiring.</p>
         <svg viewBox={`-44 -14 ${W + 60} ${H + 44}`} role="img" aria-label={switched ? (diode ? 'With the diode, the collector voltage rises to about 5.7 volts and settles at 5 volts.' : 'Without a diode, the collector voltage spikes to about 60 volts.') : 'The motor is running and the collector sits near 0 volts.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
           <g fontFamily="Inter, Arial, sans-serif" fontSize="11" fill="#4A5361">
             {[0, 5, 20, 40, 60].map((v) => {
@@ -79,7 +79,7 @@ export default function MotorPower() {
                 </g>
               )
             })}
-            <text x={W - 4} y={H - (40 / vmax) * H - 6} textAnchor="end" fill="#B42318">PN2222 limit: 40 V</text>
+            <text x={W - 4} y={H - (40 / vmax) * H - 6} textAnchor="end" fill="#B42318">Example limit 40 V</text>
             <line x1={0.4 * W} x2={0.4 * W} y1="0" y2={H} stroke="#8E949B" strokeDasharray="3 3" />
             <text x={0.4 * W + 6} y="10">switch off</text>
             <path d={switched ? spikePath(diode, W, H, vmax) : spikePath(diode, 0.4 * W / 0.4, H, vmax).split(' L').slice(0, 81).join(' L')} fill="none" stroke={switched && !diode ? '#B42318' : '#0D9488'} strokeWidth="2.5" strokeLinejoin="round" />
@@ -90,15 +90,15 @@ export default function MotorPower() {
           <button type="button" className="btn btn-amber" onClick={() => setSwitched(true)} disabled={switched}>Switch the motor off</button>
           <button type="button" className="btn btn-ghost" onClick={() => setSwitched(false)} disabled={!switched}>Run it again</button>
           <span role="status" style={{ fontWeight: 600, color: switched ? (diode ? 'var(--good)' : 'var(--bad)') : 'var(--muted)' }}>
-            {switched ? (diode ? 'The diode clamps it to about 5.7 V. The transistor is safe.' : 'A spike of about 60 V: well over the transistor’s 40 V limit.') : 'Motor running.'}
+            {switched ? (diode ? 'Here the diode limits the peak to about 5.7 V.' : 'A spike of about 60 V: well over the transistor’s 40 V limit.') : 'Motor running.'}
           </span>
         </div>
       </section>
 
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Servos and power</h2>
-        <p>A servo has its own driver inside, so the signal wire can go straight to a pin. But its motor still pulls a burst of current when it starts, which can dip the Arduino’s 5 V and make it reset. One small servo on USB power is usually fine. For two or more, or bigger servos, power them from a separate 5–6 V supply and <strong>join the grounds</strong>.</p>
-        <div className="tip">A 100–470 µF capacitor across the servo’s power wires near the breadboard smooths out those bursts.</div>
+        <p>A servo has its own driver inside, so the signal wire can go straight to a pin. But its motor still pulls a burst of current when it starts, which can dip the Arduino’s 5 V and make it reset. For the servo project, use a separate regulated supply rated for your servo’s voltage and stall current and <strong>join the grounds</strong>.</p>
+        <div className="tip">Check the <a href="https://docs.arduino.cc/learn/electronics/servo-motors/" target="_blank" rel="noreferrer">Arduino servo guide</a> and your servo’s data sheet before powering the circuit.</div>
         <p>Put it into practice in <Link to="/projects/servo-dial">Servo dial</Link> and <Link to="/projects/fan">Fan controller</Link>.</p>
       </section>
 

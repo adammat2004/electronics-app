@@ -32,28 +32,28 @@ void loop() {
 export const FAN_STEPS: Step[] = [
   {
     title: 'Why a transistor?',
-    body: 'A pin can safely give about 20 mA. Even a small motor wants 100–250 mA, and more when it starts. So the pin only switches a transistor, and the transistor switches the motor’s current, straight from 5V.',
-    theoryLink: true,
+    body: 'A motor may draw hundreds of milliamps, particularly at startup. The Uno’s D9 pin provides a control signal. A transistor switches the larger current through the motor.',
+    buildBody: 'Use a 5 V brushed DC motor with a stall current under 1 A. This build uses the Adafruit MOSFET Driver with a built-in flyback diode and a separate regulated 5 V supply. Secure the motor with the shaft clear.',
   },
   {
-    title: 'Wire the motor side',
-    body: 'Transistor flat side facing you: emitter (left) to GND, collector (right) to one motor lead. The other motor lead goes to 5V. A diode sits across the motor, with its stripe towards 5V.',
-    buildBody: 'Push in the PN2222 transistor, flat side facing you. Left leg to GND. Right leg to one motor lead; the other motor lead to 5V. Add the 1N4001 diode across the motor with its silver stripe on the 5V side.',
-    buildTip: 'The diode matters: without it, the spike when the motor switches off can damage the transistor. See Powering motors safely.',
+    title: 'Protect the switch',
+    body: 'In this model, the NPN emitter connects to ground and the collector to the motor. The other motor lead goes to 5 V. A diode across the motor gives current a path when the transistor switches off. Its stripe faces the positive side.',
+    buildBody: 'With both supplies off, connect the motor to the driver’s V+ and Out terminals. Connect your external 5 V positive lead to V+ and its negative lead to driver GND. The built-in diode handles switch-off current.',
+    buildTip: 'Run the motor leads and supply directly to the driver. Keep motor current out of the breadboard.',
   },
   {
     title: 'Wire the control side',
-    body: 'Pin 9 goes through a 1 kΩ resistor to the transistor’s middle leg (base). The TMP36 is wired as in the Thermometer: +V to 5V, Vout to A0, GND to GND.',
-    buildBody: 'Pin 9 to a 1 kΩ resistor (brown, black, red), and the resistor’s other end to the transistor’s middle leg. Wire the TMP36 as in the Thermometer project.',
+    body: 'Pin 9 feeds the simulated transistor’s base through a 1 kΩ resistor. Wire the TMP36 to the Uno using +Vs to 5 V, Vout to A0 and ground to GND.',
+    buildBody: 'Connect Arduino GND to driver GND and D9 to In. The Uno and motor supply share ground only. Connect the TMP36 to the Uno with +Vs to 5 V, Vout to A0 and ground to GND. Check the sensor pinout before applying power.',
   },
   {
     title: 'Read the sketch',
-    body: 'Above 24 °C, map() turns the temperature into a speed from 120 to 255, and analogWrite sends PWM to the transistor, which switches the motor on and off very fast. Below 120 a small motor may just hum without starting, so the speed starts there.',
+    body: 'Above 24 °C, map() converts the temperature into a PWM value between 120 and 255. analogWrite() sends pulses to the switch. The minimum starting speed depends on your actual motor.',
   },
   {
-    title: 'Run it',
-    body: 'Press Run and slide the room temperature up past 24 °C. The fan starts, and spins faster as it warms up. The Serial monitor shows the temperature and speed.',
-    buildBody: 'Upload and open the Serial Monitor. Hold the TMP36 between your fingers: as it warms past 24 °C the fan starts.',
-    buildTip: 'Motor won’t start? Give it a flick, check the transistor’s legs are E-B-C left to right, and make sure everything shares GND.',
+    title: 'Test the controller',
+    body: 'Raise the temperature until the motor starts. The serial monitor shows the current temperature and the PWM value. Watch what happens past 35 °C.',
+    buildBody: 'Keep hands away from the shaft. With motor power off, upload the sketch and check the serial temperature. Turn on the motor supply, then warm the sensor slightly. If the motor stalls or gets hot, disconnect power immediately.',
+    buildTip: 'Check wiring, supply ratings and starting duty cycle with power disconnected. Never push the rotor to start it.',
   },
 ]

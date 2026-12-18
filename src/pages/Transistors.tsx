@@ -9,7 +9,7 @@ const BETA = 100 // a typical PN2222 current gain
 const QUIZ: Question[] = [
   { text: 'Why not wire a motor straight to an Arduino pin?', opts: ['The pin can only supply about 20 mA', 'Motors need 3.3 V', 'Pins only do digital'], right: 0, why: 'A motor wants hundreds of mA. A transistor lets a tiny pin current switch that big current.' },
   { text: 'Which leg of an NPN transistor does the Arduino pin connect to (through a resistor)?', opts: ['Base', 'Collector', 'Emitter'], right: 0, why: 'A small current into the base lets a big current flow from collector to emitter.' },
-  { text: 'With a 100 kΩ base resistor, the motor barely turns. Why?', opts: ['Too little base current to switch fully on', 'The motor is broken', 'The resistor is too small'], right: 0, why: 'About 0.04 mA × a gain of 100 only allows 4 mA. Use around 1 kΩ so the transistor switches fully on.' },
+  { text: 'With a 100 kΩ base resistor, the motor barely turns. Why?', opts: ['Too little base current to switch fully on', 'The motor is broken', 'The resistor is too small'], right: 0, why: 'With a fixed gain of 100 in our model, 0.04 mA into the base allows around 4 mA of collector current.' },
   { text: 'On an NPN switch, where does the emitter go?', opts: ['GND', '5V', 'The pin'], right: 0, why: 'NPN transistors switch the low side: emitter to GND, load between 5V and the collector.' },
 ]
 
@@ -114,15 +114,15 @@ export default function Transistors() {
           {ib === 0
             ? 'With the pin LOW there’s no base current, so the transistor is off and nothing flows through the load.'
             : saturated
-              ? `About ${ib.toFixed(1)} mA from the pin switches ${ic.toFixed(0)} mA through the ${load}. The pin is doing ${(ic / ib).toFixed(0)}× less work.`
-              : 'Not enough base current: the transistor is only partly on, so the load gets less than it needs and the transistor heats up. Use a smaller base resistor.'}
+              ? `About ${ib.toFixed(1)} mA from the pin switches ${ic.toFixed(0)} mA through the ${load}. The load current is about ${(ic / ib).toFixed(0)} times the base current in this model.`
+              : 'The simulated base current is too low to supply the full load. Try a smaller resistor in the model and watch how the base current increases.'}
         </div>
       </section>
 
       <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
         <h2 style={{ fontSize: 24 }}>Choosing the base resistor</h2>
-        <p>Work out the load current, divide by the gain (about 100) and then give it plenty extra so the transistor is <strong>fully on</strong> (saturated). For a 200 mA motor: 200 ÷ 100 = 2 mA, so aim for about 4 mA. From a 5 V pin: (5 − 0.7) ÷ 0.004 ≈ 1 kΩ. That’s why 1 kΩ is the usual choice.</p>
-        <p>For loads over about 500 mA, use a <strong>MOSFET</strong> instead: it switches with voltage rather than current and wastes less power as heat. You’ll meet those in advanced projects.</p>
+        <p>Our model assumes a current gain of 100. With a 1 kΩ resistor the estimated base current is (5 − 0.7) ÷ 1,000 ≈ 4.3 mA. Real gain varies, especially near saturation. To design a switch, check the datasheet’s saturation test currents, allowable pin current and power dissipation.</p>
+        <p>The physical fan project uses a <strong>MOSFET</strong> driver module with flyback protection. Its input voltage controls the switch. The separate supply, driver and wiring must support the motor’s stall current.</p>
         <p>Now build one: <Link to="/projects/fan">Fan controller</Link>, or try the Transistor switch challenge on the <Link to="/workbench">Workbench</Link>.</p>
       </section>
 
