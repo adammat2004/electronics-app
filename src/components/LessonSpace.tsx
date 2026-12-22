@@ -2,6 +2,7 @@ import { type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, Check, ChevronRight, CircuitBoard, Clock3 } from 'lucide-react'
 import { CONCEPTS, projectProgress, projectsFor, relatedConcepts, type Concept } from '../content/path'
+import { activeTrack, trackHref, unitOf } from '../content/tracks'
 import { useProgress } from '../state/progress'
 
 export default function LessonSpace({ concept, children }: { concept: Concept; children: ReactNode }) {
@@ -11,6 +12,8 @@ export default function LessonSpace({ concept, children }: { concept: Concept; c
   const project = active ?? projects.find(item => !p.done[item.id]) ?? projects[0]
   const { step, started, done } = projectProgress(project, p)
   const action = active && !done ? 'Return to' : done ? 'Review' : 'Apply this in'
+  const track = activeTrack(p)
+  const unit = unitOf(track, concept.id)
   const otherLessons = relatedConcepts(project).filter(c => c.id !== concept.id)
 
   return (
@@ -28,6 +31,12 @@ export default function LessonSpace({ concept, children }: { concept: Concept; c
         {children}
       </div>
       <aside className="lesson-practice">
+        {unit && <nav className="card lesson-unit" aria-label={`Unit ${unit.n}`}>
+          <h3><Link to={trackHref(track)}>{track!.title}</Link>Unit {unit.n}: {unit.unit.title}</h3>
+          {unit.unit.items.map(x => <Link key={x.id} to={x.item.href} className={p.done[x.id] ? 'done' : undefined} aria-current={x.id === concept.id ? 'page' : undefined}>
+            {p.done[x.id] ? <Check size={16} /> : x.kind === 'project' ? <CircuitBoard size={16} /> : <BookOpen size={16} />}{x.item.title}
+          </Link>)}
+        </nav>}
         <div className="card lesson-application">
           <div className={`cover ${project.art}`}><img src={`/art/${project.id}.webp`} alt="" /></div>
           <div className="stack">
@@ -40,14 +49,14 @@ export default function LessonSpace({ concept, children }: { concept: Concept; c
             </Link>
           </div>
         </div>
-        <section className="card related-lessons">
+        {!unit && <section className="card related-lessons">
           <h3>Also in this project</h3>
           {otherLessons.map(c => <Link to={c.href} key={c.id}>
             {p.done[c.id] ? <Check size={16} /> : <BookOpen size={16} />}{c.title}<ChevronRight size={15} />
           </Link>)}
           <Link to="/theory" className="text-link">All lessons <ArrowRight size={15} /></Link>
-        </section>
-        {projects.length > 1 && <section className="card related-lessons">
+        </section>}
+        {!unit && projects.length > 1 && <section className="card related-lessons">
           <h3>More ways to practise</h3>
           {projects.filter(x => x.id !== project.id).map(item => <Link to={item.href} key={item.id}>
             <CircuitBoard size={16} />{item.title}<ChevronRight size={15} />

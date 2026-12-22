@@ -75,7 +75,7 @@ export default function Layout() {
           <Link to="/" className="brand"><img src="/favicon.svg" width="36" height="36" alt="" />Spark Lab</Link>
           <nav id="navigation" className={`nav${open ? ' open' : ''}`} aria-label="Main">
             <NavLink to="/" end>Dashboard</NavLink>
-            <NavLink to="/path">Learning path</NavLink>
+            <NavLink to="/paths">Paths</NavLink>
             <NavLink to="/projects">Projects</NavLink>
             <NavLink to="/workbench">Workbench</NavLink>
             <details className={`popover resources${concept || ['/theory', '/glossary'].includes(pathname) ? ' current' : ''}`}>

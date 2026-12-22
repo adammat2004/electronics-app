@@ -37,4 +37,16 @@ export const EXAMPLES: Example[] = [
       wire('ground', 'uno:GND_TOP', 'top-:1', black),
     ],
   },
+  {
+    id: 'loaded-divider',
+    title: 'Load a voltage divider',
+    brief: 'A 1 kΩ and a 2.2 kΩ resistor split 5 V, and a 2.2 kΩ load pulls the output down. Predict the voltage in column 12, then probe it. Delete the load and predict it again.',
+    parts: [
+      wire('power', 'uno:5V', 'j6', red),
+      resistor('upper', 'g6', 'g12', 1000),
+      resistor('lower', 'i12', 'i18', 2200),
+      resistor('load', 'f12', 'f18', 2200),
+      wire('ground', 'uno:GND', 'j18', black),
+    ],
+  },
 ]

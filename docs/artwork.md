@@ -42,3 +42,7 @@ Bottom LEFT: a tiny dark charcoal eight-legged op-amp integrated circuit chip an
 Bottom RIGHT: a beautiful navy blue digital oscilloscope with gray knobs, green sine wave glowing on its dark glass screen, coiled wire on the side.
 Each miniature about the same visual size, substantial and complete, all edges entirely in frame. Each must fit in its own quarter with ample transparent gutter space including along the center lines. Leave at least 8% margin in each cell.
 
+
+## fault-finder, power-supply, portable-power, circuit-analysis
+
+Drawn as SVG and rendered to WebP. No image generation was used.

@@ -12,6 +12,8 @@ export interface Progress {
   saved: Record<string, boolean>
   useOwnCircuit?: Record<string, boolean>
   lastProject?: string
+  /** The learning path being followed. */
+  track?: string
   name?: string
 }
 
