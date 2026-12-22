@@ -232,7 +232,7 @@ export function Diode({ anode, cathode }: { anode: Point; cathode: Point }) {
 }
 
 /** A flexible lead from a breadboard hole to a part's body sitting on the desk. */
-function Lead({ from, to, color, fromLeft = false }: { from: Point; to: Point; color: string; fromLeft?: boolean }) {
+export function Lead({ from, to, color, fromLeft = false }: { from: Point; to: Point; color: string; fromLeft?: boolean }) {
   const c2 = fromLeft ? `${to.x - 70} ${to.y}` : `${to.x} ${to.y - 50}`
   const d = `M${from.x} ${from.y} C${from.x} ${from.y + 40}, ${c2}, ${to.x} ${to.y}`
   return (

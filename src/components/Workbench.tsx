@@ -5,9 +5,12 @@ import ArduinoUno from './hardware/ArduinoUno'
 import Meter from './Meter'
 import { measure, type MeterSettings } from '../sim/meter'
 import Breadboard, { type HoleId } from './hardware/Breadboard'
-import { Bme280, DcMotor, Diode, Lcd1602, Led, Photoresistor, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire } from './hardware/Parts'
+import { Bme280, DcMotor, Diode, Lcd1602, Led, Photoresistor, Piezo, Potentiometer, PushButton, Resistor, Servo, Tmp36, Transistor, Wire } from './hardware/Parts'
+import { Oled, Pir, RelayModule, Ultrasonic } from './hardware/Modules'
+import { OLED_SIZE } from './hardware/moduleLayout'
 import { BB, DESK_H, DESK_Y, LCD_DESK_H, LCD_Y, UNO } from './hardware/unoLayout'
 import type { LcdView } from '../sim/sketch'
+import type { OledView } from '../sim/oled'
 import { matches, WIRING, type Placement } from '../content/wiring'
 import {
   BB_COLS, BB_H, BB_ROWS, BB_W, PITCH, RAIL_HOLES, UNO_BOTTOM_ANALOG, UNO_BOTTOM_ANALOG_X, UNO_BOTTOM_POWER, UNO_BOTTOM_POWER_X, UNO_BOTTOM_Y, UNO_H,
@@ -91,7 +94,7 @@ function deskSpot(x: number, halfWidth: number): Point {
 /** Legs for a part dropped from the palette with its first leg in `at`. */
 function dropLegs(kind: PartKind, at: string): string[] | null {
   if (LEGS_TO_CLICK[kind] === 1) return expandLegs(kind, at)
-  const span = kind === 'resistor' || kind === 'diode' ? 4 : kind === 'motor' ? 3 : 1
+  const span = kind === 'resistor' || kind === 'diode' ? 4 : kind === 'motor' || kind === 'buzzer' ? 3 : 1
   const p = pos(at)
   const other = nearestPoint({ x: p.x + span * PITCH, y: p.y }, false, PITCH * 0.45) ?? nearestPoint({ x: p.x - span * PITCH, y: p.y }, false, PITCH * 0.45)
   return other ? [at, other] : null
@@ -116,7 +119,7 @@ function movedLegs(part: Placed, grab: number, to: Point): (string | null)[] {
  */
 function turnOptions(part: Placed): (string | null)[][] | null {
   if (IN_A_ROW[part.kind]) return [[...part.legs].reverse()]
-  if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr' || part.kind === 'diode') {
+  if (part.kind === 'resistor' || part.kind === 'led' || part.kind === 'ldr' || part.kind === 'diode' || part.kind === 'buzzer') {
     const a = pos(part.legs[0])
     const b = pos(part.legs[1])
     const dx = b.x - a.x
@@ -154,6 +157,7 @@ type Tool =
   | { kind: 'servo'; name: string }
   | { kind: 'bme280'; name: string }
   | { kind: 'lcd'; name: string }
+  | { kind: 'buzzer' | 'ultrasonic' | 'pir' | 'relay' | 'oled'; name: string }
 
 const WIRES: Tool[] = [
   { kind: 'wire', wireColor: '#E5484D', name: 'Red wire' },
@@ -170,6 +174,8 @@ const INPUTS: Tool[] = [
   { kind: 'ldr', name: 'Light sensor' },
   { kind: 'tmp36', name: 'TMP36 temp sensor' },
   { kind: 'bme280', name: 'BME280 weather sensor' },
+  { kind: 'ultrasonic', name: 'Distance sensor' },
+  { kind: 'pir', name: 'Motion sensor (PIR)' },
 ]
 const OTHER: Tool[] = [
   { kind: 'npn', name: 'NPN transistor' },
@@ -177,6 +183,9 @@ const OTHER: Tool[] = [
   { kind: 'motor', name: 'DC motor' },
   { kind: 'servo', name: 'Servo' },
   { kind: 'lcd', name: 'LCD screen (I2C)' },
+  { kind: 'oled', name: 'OLED screen (I2C)' },
+  { kind: 'relay', name: 'Relay module' },
+  { kind: 'buzzer', name: 'Piezo buzzer' },
 ]
 
 function suggestedTool(target: Placement) {
@@ -202,6 +211,11 @@ const PROMPTS: Record<PartKind, string[]> = {
   motor: ['Click a hole for one of the motor’s leads. The motor itself sits on the desk below.', 'Click a hole for its other lead.'],
   servo: ['Click a hole for the servo’s brown wire (GND). Red (+5V) and orange (signal) fill the next two holes.'],
   bme280: ['Click a hole for the BME280’s VIN pin. GND, SCL and SDA fill the next three holes.'],
+  buzzer: ['Click a hole for the buzzer’s first leg.', 'Click the hole three along for its other leg. It works either way round.'],
+  ultrasonic: ['Click a hole for the sensor’s VCC lead. TRIG, ECHO and GND fill the next three holes. The sensor sits on the desk below.'],
+  pir: ['Click a hole for the motion sensor’s VCC lead. OUT and GND fill the next two holes. The sensor sits on the desk below.'],
+  relay: ['Click a hole for the relay module’s VCC lead. GND and IN fill the next two holes. The module sits on the desk below.'],
+  oled: ['Click a hole for the screen’s GND lead. VCC, SCL and SDA fill the next three holes. The screen sits on the desk below.'],
   lcd: ['Click a hole for the LCD’s GND lead. VCC, SDA and SCL fill the next three holes. The screen sits on the desk below.'],
 }
 
@@ -295,6 +309,16 @@ function ToolIcon({ tool }: { tool: Tool }) {
           <rect x="6" y="12" width="8" height="2" fill="#F2F6FF" />
         </>,
       )
+    case 'buzzer':
+      return box(<><circle cx="17" cy="11" r="10" fill="#232427" /><circle cx="17" cy="11" r="3" fill="#6b6e75" /></>)
+    case 'ultrasonic':
+      return box(<><rect x="2" y="3" width="30" height="15" rx="2" fill="#1d6fb8" />{[10, 24].map(x => <g key={x}><circle cx={x} cy="10.5" r="6" fill="#d4d8de" /><circle cx={x} cy="10.5" r="3.6" fill="#4b5058" /></g>)}</>)
+    case 'pir':
+      return box(<><rect x="4" y="3" width="26" height="17" rx="2" fill="#2c7a4b" /><circle cx="17" cy="11" r="8" fill="#f3f4f1" /><path d="M9 11H25M17 3V19" stroke="#cfd2cc" /></>)
+    case 'relay':
+      return box(<><rect x="2" y="3" width="30" height="16" rx="2" fill="#23408f" /><rect x="11" y="5" width="14" height="12" fill="#3f8ef0" /><rect x="27" y="5" width="4" height="12" fill="#2fa35b" /></>)
+    case 'oled':
+      return box(<><rect x="4" y="1" width="26" height="20" rx="2" fill="#24459c" /><rect x="6" y="5" width="22" height="12" fill="#0b0d12" /><path d="M9 13H20M9 9H14" stroke="#eaf4ff" strokeWidth="2" /></>)
     case 'ldr':
       return box(
         <>
@@ -339,8 +363,9 @@ interface Props {
   servoAngles?: (pin: number) => number | undefined
   /** What the simulator puts on an LCD screen. Shown once the circuit is right. */
   lcd?: LcdView | null
+  oled?: OledView | null
   /** How placed inputs look: potentiometer knob (0–1) and light on the light sensor (0–1). */
-  look?: { pot?: number; light?: number }
+  look?: { pot?: number; light?: number; motion?: boolean }
   /** Called with the latest check whenever the build changes. */
   onCheck?: (r: CheckResult | null) => void
   onValidate?: () => void
@@ -349,7 +374,7 @@ interface Props {
 }
 
 /** A bare Arduino and breadboard. Pick parts on the left and click holes to place them. */
-export default function Workbench({ storageKey, challenge, brightness, pressed: buttonDown = false, onPress, onCheck, onValidate, readOnly = false, example, doneNote = 'Every part is in the right place.', look, servoAngles, lcd }: Props) {
+export default function Workbench({ storageKey, challenge, brightness, pressed: buttonDown = false, onPress, onCheck, onValidate, readOnly = false, example, doneNote = 'Every part is in the right place.', look, servoAngles, lcd, oled }: Props) {
   const [{ parts, past, future }, setBoard] = useState(() => ({
     parts: load(storageKey, example), past: [] as Placed[][], future: [] as Placed[][],
   }))
@@ -711,12 +736,23 @@ export default function Workbench({ storageKey, challenge, brightness, pressed: 
         const live = x.id !== 'ghost' && result?.ok && lcd?.connected
         return <Lcd1602 gnd={p[0]} vcc={p[1]} sda={p[2]} scl={p[3]} body={{ x: Math.max(230, Math.min(W - 215, (p[0].x + p[3].x) / 2)), y: LCD_Y }} lines={live ? lcd.lines : undefined} backlight={!!(live && lcd.backlight)} />
       }
+      case 'buzzer':
+        return <Piezo plus={p[0]} minus={p[1]} sounding={x.id !== 'ghost' && ledBrightness(x) > 0} />
+      case 'ultrasonic':
+        return <Ultrasonic legs={p} body={deskSpot((p[0].x + p[3].x) / 2, 113)} />
+      case 'pir':
+        return <Pir legs={p} body={deskSpot(p[1].x, 58)} motion={x.id !== 'ghost' && !!look?.motion} />
+      case 'relay':
+        return <RelayModule legs={p} body={deskSpot(p[1].x, 88)} on={x.id !== 'ghost' && ledBrightness(x) > 0} />
+      case 'oled':
+        return <Oled legs={p} body={{ x: Math.max(OLED_SIZE.w / 2 + 30, Math.min(W - OLED_SIZE.w / 2 - 10, p[1].x - 80)), y: LCD_Y }} view={x.id !== 'ghost' && result?.ok ? oled : null} />
       case 'servo':
         return <Servo gnd={p[0]} vcc={p[1]} sig={p[2]} body={deskSpot(p[1].x, 95)} angle={x.id === 'ghost' ? 90 : servoAngle(x)} />
     }
   }
 
-  const hasLcd = parts.some((x) => x.kind === 'lcd') || (drag?.kind === 'palette' && drag.tool.kind === 'lcd')
+  const bigScreen = (kind: PartKind) => kind === 'lcd' || kind === 'oled'
+  const hasLcd = parts.some((x) => bigScreen(x.kind)) || (drag?.kind === 'palette' && bigScreen(drag.tool.kind))
   const ordered = [...parts.filter((x) => x.kind !== 'wire'), ...parts.filter((x) => x.kind === 'wire')]
   const prompt = tool ? PROMPTS[tool.kind][pending.length] : null
   const selectedPart = parts.find((x) => x.id === selected)
@@ -746,6 +782,11 @@ export default function Workbench({ storageKey, challenge, brightness, pressed: 
       case 'motor': return `DC motor with leads in ${where[0]} and ${where[1]}`
       case 'bme280': return `BME280 sensor: VIN in ${where[0]}, GND in ${where[1]}, SCL in ${where[2]}, SDA in ${where[3]}`
       case 'lcd': return `LCD screen leads: GND in ${where[0]}, VCC in ${where[1]}, SDA in ${where[2]}, SCL in ${where[3]}`
+      case 'buzzer': return `Buzzer in ${where[0]} and ${where[1]}`
+      case 'ultrasonic': return `Distance sensor leads: VCC in ${where[0]}, TRIG in ${where[1]}, ECHO in ${where[2]}, GND in ${where[3]}`
+      case 'pir': return `Motion sensor leads: VCC in ${where[0]}, OUT in ${where[1]}, GND in ${where[2]}`
+      case 'relay': return `Relay module leads: VCC in ${where[0]}, GND in ${where[1]}, IN in ${where[2]}`
+      case 'oled': return `OLED screen leads: GND in ${where[0]}, VCC in ${where[1]}, SCL in ${where[2]}, SDA in ${where[3]}`
       case 'servo': return `Servo: brown (GND) in ${where[0]}, red (+5V) in ${where[1]}, orange (signal) in ${where[2]}`
     }
   }
@@ -814,7 +855,7 @@ export default function Workbench({ storageKey, challenge, brightness, pressed: 
         <div className="board-viewport">
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${W} ${hasLcd ? H_LCD : parts.some(x => x.kind === 'motor' || x.kind === 'servo') ? H : H - DESK_H}`}
+          viewBox={`0 0 ${W} ${hasLcd ? H_LCD : parts.some(x => ['motor', 'servo', 'ultrasonic', 'pir', 'relay'].includes(x.kind)) ? H : H - DESK_H}`}
           role="group"
           aria-label={readOnly ? 'Your circuit on the breadboard' : 'Workbench with an Arduino Uno and a breadboard you can plug parts into'}
           onPointerMove={readOnly ? undefined : onPointerMove}

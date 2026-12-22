@@ -84,6 +84,40 @@ export const WIRING: Record<string, Placement[]> = {
     wire('h12', 'h23', 'Share SDA with the sensor.'),
     wire('i13', 'i22', 'Share SCL with the sensor.'),
   ],
+  'build-parking-sensor': [
+    ground, ...power,
+    { kind: 'buzzer', legs: ['d21', 'd24'], purpose: 'Put its two legs in different columns.' },
+    wire('uno:D12', 'a21', 'Drive one leg from pin 12.'),
+    wire('a24', 'top-:21', 'Return the other leg to ground.'),
+    plug('ultrasonic', 'j14', 'Plug in the sensor’s leads: VCC, TRIG, ECHO, GND.'),
+    wire('f14', 'bottom+:10', 'Power the sensor.'),
+    wire('f17', 'bottom-:15', 'Ground the sensor.'),
+    wire('uno:D7', 'g15', 'Pin 7 starts each ping.'),
+    wire('uno:D6', 'g16', 'Pin 6 times the echo.'),
+  ],
+  'build-security-light': [
+    ground, ...power,
+    { kind: 'ldr', legs: ['f3', 'f4'], purpose: 'Start the divider with the light sensor.' },
+    wire('j3', 'bottom+:2', 'Supply 5 V to the light sensor.'),
+    resistor('h4', 'h8', 10000, 'Share the light sensor’s second column to form the divider’s midpoint.'),
+    wire('j8', 'bottom-:6', 'Ground the far end of the resistor.'),
+    wire('uno:A0', 'j4', 'Read the light level at A0.'),
+    plug('pir', 'j12', 'Plug in the motion sensor’s leads: VCC, OUT, GND.'),
+    wire('f12', 'bottom+:9', 'Power the motion sensor.'),
+    wire('uno:D2', 'g13', 'Read the motion signal with pin 2.'),
+    wire('f14', 'bottom-:11', 'Ground the motion sensor.'),
+    plug('relay', 'j25', 'Plug in the relay module’s leads: VCC, GND, IN.'),
+    wire('f25', 'bottom+:20', 'Power the relay module.'),
+    wire('f26', 'bottom-:21', 'Ground the relay module.'),
+    wire('uno:D7', 'g27', 'Pin 7 switches the relay.'),
+  ],
+  'build-oled-gauge': [
+    ...power, ...pot, plug('oled', 'j18', 'Plug in the screen’s leads: GND, VCC, SCL, SDA.'),
+    wire('f18', 'bottom-:14', 'Ground the screen.'),
+    wire('f19', 'bottom+:15', 'Power the screen.'),
+    wire('uno:A5', 'g20', 'Connect the clock line, SCL, to A5.'),
+    wire('uno:A4', 'g21', 'Connect the data line, SDA, to A4.'),
+  ],
   'build-transistor-switch': [
     ...power, plug('npn', 'f12', 'Place the simulated transistor across three columns.'),
     resistor('h9', 'h13', 1000, 'Limit the base current.'),
@@ -98,5 +132,5 @@ export const WIRING: Record<string, Placement[]> = {
 export function matches(part: Placed, target: Placement) {
   if (part.kind !== target.kind || part.ohms !== target.ohms || part.color !== target.color) return false
   return part.legs.every((leg, i) => target.legs[i] === leg)
-    || (['resistor', 'wire', 'ldr', 'motor'].includes(part.kind) && part.legs.every((leg,i) => target.legs[1-i] === leg))
+    || (['resistor', 'wire', 'ldr', 'motor', 'buzzer'].includes(part.kind) && part.legs.every((leg,i) => target.legs[1-i] === leg))
 }

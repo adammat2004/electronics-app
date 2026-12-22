@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import BlinkCircuit, { FaderCircuit, TrafficCircuit, type Brightness } from '../components/BlinkCircuit'
 import ButtonCircuit from '../components/ButtonCircuit'
 import { BLINK_ID, BLINK_SKETCH, BLINK_STEPS, type Step } from './blink'
@@ -14,6 +14,9 @@ import { FanCircuit, ServoDialCircuit } from '../components/MotorCircuits'
 import { SERVO_ID, SERVO_SKETCH, SERVO_STEPS } from './servodial'
 import { FAN_ID, FAN_SKETCH, FAN_STEPS } from './fan'
 import type { LcdView, PinState } from '../sim/sketch'
+import type { OledView } from '../sim/oled'
+import type { RoverState } from '../sim/rover'
+import { KIT_PROJECTS } from './kitprojects'
 import { WeatherCircuit } from '../components/WeatherCircuits'
 import { WEATHER_ID, WEATHER_SKETCH, WEATHER_STEPS } from './weather'
 import { REACTION_ID, REACTION_SKETCH, REACTION_STEPS } from './reaction'
@@ -38,8 +41,12 @@ export interface CircuitProps {
   pins?: Record<number, PinState>
   /** The LCD screen while the simulator runs. */
   lcd?: LcdView | null
-  /** A Pi web server is running. */
+  /** A web server is running on the Pi or ESP32. */
   serving?: boolean
+  /** The OLED's pixels after the last display(). */
+  oled?: OledView | null
+  /** Where the simulated robot is. */
+  rover?: RoverState
 }
 
 /** A sensor the learner controls with a slider in the simulator, wired to an analog pin. */
@@ -68,6 +75,20 @@ export interface Project {
   web?: boolean
   /** A buzzer on this pin: play its tone() (or a beep while it is HIGH) through the speakers. */
   sound?: number
+  /** An ESP32 instead of an Uno. */
+  board?: 'esp32'
+  /** An ultrasonic sensor's pins. */
+  sonar?: { trig: number; echo: number }
+  /** A PIR motion sensor on this pin. */
+  motionPin?: number
+  /** Has an I2C OLED at 0x3C. */
+  oled?: boolean
+  /** Drives a simulated robot around a room. */
+  rover?: boolean
+  /** The address bar text of the simulated browser. */
+  host?: string
+  /** Extra advice for a physical build. */
+  hardwareNote?: ReactNode
 }
 
 export const PROJECTS: Project[] = [
@@ -248,4 +269,5 @@ export const PROJECTS: Project[] = [
     env: true,
     web: true,
   },
+  ...KIT_PROJECTS,
 ]

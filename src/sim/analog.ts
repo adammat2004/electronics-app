@@ -33,3 +33,9 @@ export function formatOhms(r: number) {
   if (r >= 1000) return `${(r / 1000).toFixed(r >= 10000 ? 0 : 1)} kΩ`
   return `${Math.round(r)} Ω`
 }
+
+/** HC-SR04: microseconds for a ping to reach something and come back, at 343 m/s. */
+export const echoMicros = (cm: number) => cm * 2 / 0.0343
+
+/** The 12-bit reading an ESP32 gives for a TMP36 (its ADC tops out near 3.3 V). */
+export const esp32Tmp36Reading = (c: number) => Math.round(tmp36Volts(c) / 3.3 * 4095)

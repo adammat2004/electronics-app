@@ -125,3 +125,18 @@
 .lab-logic-lab .lab-diagram { max-height: 320px; }
 
 @media (max-width: 480px) { .truth-table th, .truth-table td { padding: 6px 8px; } }
+
+/* Metronome, control loop and circuit board labs */
+@keyframes beat { 0%, 12% { opacity: 1; } 30%, 100% { opacity: .22; } }
+.beat { animation: beat linear infinite; }
+@media (prefers-reduced-motion: reduce) { .beat { animation: none; } }
+.arm-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 14px; align-items: stretch; }
+.arm-view .lab-diagram { height: 100%; max-height: 330px; }
+.lab-controls .btn { flex: none; }
+.lab-diagram.pcb { background: transparent; border: 0; touch-action: manipulation; }
+.lab-diagram.pcb:focus-visible { outline: 3px solid #906bf6; outline-offset: 2px; }
+.lab-bench .pcb text { fill: #eef6f0; font-size: 11px; font-family: var(--mono); pointer-events: none; }
+.lab-bench .pcb .pcb-part { font-size: 13px; font-weight: 700; }
+.pcb-cursor { opacity: 0; }
+.pcb:focus-visible .pcb-cursor { opacity: 1; }
+@media (max-width: 650px) { .arm-view { grid-template-columns: minmax(0, 1fr); } .arm-view .lab-diagram { max-height: 250px; } }

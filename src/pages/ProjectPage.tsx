@@ -8,7 +8,7 @@ import { useProjectProgress } from '../state/progress'
 import { useSimulation } from '../sim/useSimulation'
 import { remainingTask } from '../sim/observe'
 import { useBuzzer } from '../sim/useBuzzer'
-import { describeLightLevel, lightReading, potReading, tmp36Reading } from '../sim/analog'
+import { describeLightLevel, echoMicros, tmp36Volts, lightReading, potReading, tmp36Reading } from '../sim/analog'
 import type { CheckResult } from '../sim/build'
 import type { Look } from '../components/AnalogCircuits'
 import { ConceptLinks, ProjectBar, SectionLinks, StepActions, StepNav } from '../components/ProjectGuide'
@@ -63,7 +63,7 @@ function ProjectPage({ project }: { project: Project }) {
   const board = useRef<HTMLElement>(null)
   const editor = useRef<HTMLElement>(null)
   const {
-    pressed, setPressed, running, finished, pins, line, warning, runError, look, setLook, lcd,
+    pressed, setPressed, running, finished, pins, line, warning, runError, look, setLook, lcd, oled, rover,
     serial, setSerial, python, parsed, serving, run, stop, requestPage, brightness, pinSummary, measurements,
   } = useSimulation(project, code, sim)
   const motor = id === 'servo-dial' || id === 'fan'
@@ -239,28 +239,30 @@ function ProjectPage({ project }: { project: Project }) {
               {!sim && motor ? <MotorWiring fan={id === 'fan'} /> : diy && build ? (
                 <Workbench storageKey={`spark-lab-build-v1:${build.id}`} challenge={build} onCheck={setBuildResult}
                   readOnly={!editing} onValidate={task.kind === 'build' && !isPassed ? check : undefined}
-                  look={look} lcd={running ? lcd : null} servoAngles={pin => running ? pins[pin]?.servo : undefined}
+                  look={look} lcd={running ? lcd : null} oled={running ? oled : null} servoAngles={pin => running ? pins[pin]?.servo : undefined}
                   brightness={brightness} doneNote={task.kind === 'build' && !isPassed ? 'Choose Check my circuit to finish the step.' : 'Use your circuit to test the code.'}
                   pressed={pressed} onPress={setPressed} />
               ) : (
                 <div className="stage-art">
-                  <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} />
+                  <Circuit brightness={brightness} pressed={sim && pressed} onPress={sim ? setPressed : undefined} look={look} pins={sim && running ? pins : undefined} lcd={sim && running ? lcd : null} serving={sim && serving} oled={sim && running ? oled : null} rover={rover} />
                 </div>
               )}
             </div>
             {sim && running && pinSummary && <span className="pin-reading">{pinSummary}</span>}
             {!editing && id === 'blink-led' && <BlinkTutor step={step} />}
           </div>
-          {sim && !editing && (project.analog || project.env || project.web || project.buttonPin !== undefined || project.sound !== undefined) && (
+          {sim && !editing && (project.analog || project.env || project.web || project.buttonPin !== undefined || project.sound !== undefined || project.motionPin !== undefined || (project.sonar && !project.rover)) && (
             <div className="ide-controls">
               {project.sound !== undefined && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600 }}>
                   <input type="checkbox" checked={soundOn} onChange={toggleSound} /> Play the buzzer through my speakers
                 </label>
               )}
-              {project.analog?.map((c) => <SensorSlider key={c.pin} control={c} look={look} setLook={setLook} />)}
+              {project.analog?.map((c) => <SensorSlider key={c.pin} esp32={project.board === 'esp32'} control={c} look={look} setLook={setLook} />)}
+              {project.sonar && !project.rover && <DistanceSlider look={look} setLook={setLook} />}
+              {project.motionPin !== undefined && <label className="motion-toggle"><input type="checkbox" checked={look.motion} onChange={e => setLook({ ...look, motion: e.target.checked })} /> Someone is walking past</label>}
               {project.env && <EnvSliders look={look} setLook={setLook} />}
-              {project.web && <PiBrowser serving={serving} request={requestPage} />}
+              {project.web && <PiBrowser serving={serving} request={requestPage} host={project.host} />}
               {project.buttonPin !== undefined && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <button
@@ -295,6 +297,7 @@ function ProjectPage({ project }: { project: Project }) {
             <div className="ide-controls row" style={{ gap: 16 }}>
               <p className="hardware-warning">Disconnect all power before changing the wiring. Check the pin labels and polarity before reconnecting.</p>
               {id === 'weather' && <p className="hardware-warning">Use a <a href="https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts" target="_blank" rel="noreferrer">5 V compatible BME280 breakout</a> with level shifting on SDA and SCL. A bare 3.3 V sensor can be damaged on this 5 V bus. Check whether your board uses 0x76 or 0x77.</p>}
+              {project.hardwareNote && <p className="hardware-warning">{project.hardwareNote}</p>}
               <fieldset className="card stack" style={{ flex: '1 1 260px', padding: 18, gap: 8, margin: 0 }}>
                 <legend className="sr-only">Parts checklist</legend>
                 <span className="label" aria-hidden="true">Parts checklist</span>
@@ -315,8 +318,8 @@ function ProjectPage({ project }: { project: Project }) {
                     </>
                   ) : (
                     <>
-                      <li>Plug the Arduino into your laptop by USB.</li>
-                      <li>Choose Arduino Uno and the USB port in the Arduino IDE.</li>
+                      <li>Plug the {project.board ? 'ESP32' : 'Arduino'} into your laptop by USB.</li>
+                      <li>{project.board ? 'Install “esp32 by Espressif” in the Boards Manager, then choose your ESP32 board and its port.' : 'Choose Arduino Uno and the USB port in the Arduino IDE.'}</li>
                       <li>Copy the sketch, paste it in and click Upload.</li>
                     </>
                   )}
@@ -346,7 +349,17 @@ function ProjectPage({ project }: { project: Project }) {
   )
 }
 
-function SensorSlider({ control, look, setLook }: { control: AnalogControl; look: Look; setLook: (v: Look) => void }) {
+function DistanceSlider({ look, setLook }: { look: Look; setLook: (v: Look) => void }) {
+  return (
+    <div className="sensor">
+      <label htmlFor="sensor-distance">Distance to the car</label>
+      <input id="sensor-distance" type="range" min={3} max={150} value={look.distance} onChange={(e) => setLook({ ...look, distance: Number(e.target.value) })} aria-valuetext={`${look.distance} centimetres`} />
+      <output htmlFor="sensor-distance">{look.distance} cm · echo ≈ {Math.round(echoMicros(look.distance))} µs</output>
+    </div>
+  )
+}
+
+function SensorSlider({ control, look, setLook, esp32 }: { control: AnalogControl; look: Look; esp32?: boolean; setLook: (v: Look) => void }) {
   const id = `sensor-${control.kind}`
   const pin = `A${control.pin - 14}`
   if (control.kind === 'pot') {
@@ -374,7 +387,7 @@ function SensorSlider({ control, look, setLook }: { control: AnalogControl; look
     <div className="sensor">
       <label htmlFor={id}>Room temperature</label>
       <input id={id} type="range" min={-10} max={50} value={look.temp} onChange={(e) => setLook({ ...look, temp: Number(e.target.value) })} aria-valuetext={`${look.temp} degrees Celsius`} />
-      <output htmlFor={id}>{look.temp} °C · {pin} ≈ {r} ({((r * 5) / 1023).toFixed(2)} V)</output>
+      <output htmlFor={id}>{look.temp} °C · {esp32 ? `GPIO ${control.pin} ≈ ${Math.round(tmp36Volts(look.temp) * 1000)} mV` : `${pin} ≈ ${r} (${((r * 5) / 1023).toFixed(2)} V)`}</output>
     </div>
   )
 }

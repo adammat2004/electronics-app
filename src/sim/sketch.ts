@@ -4,9 +4,13 @@
 // if / else if / else, while and for, comparisons and && || !, + - * / %,
 // x = …, x += … (and -=, *=, /=), x++ and x--, and the calls pinMode,
 // digitalWrite, digitalRead, analogWrite, analogRead, delay, millis, map,
-// constrain, abs, min, max, random, tone, Serial.begin / print / println, and
-// three libraries: Servo, LiquidCrystal_I2C (a 16x2 LCD) and Adafruit_BME280.
+// constrain, abs, min, max, random, tone, pulseIn, Serial.begin / print / println,
+// String variables joined with +, and the libraries Servo, Stepper,
+// LiquidCrystal_I2C (a 16x2 LCD), Adafruit_SSD1306 (an OLED) and Adafruit_BME280.
+// An ESP32 board adds WiFi, WebServer and analogReadMilliVolts.
 // Comments are ignored.
+import { PixelBuffer, type OledView } from './oled'
+import type { WebResponse } from './python'
 
 export type PinModeValue = 'OUTPUT' | 'INPUT' | 'INPUT_PULLUP'
 
@@ -123,7 +127,7 @@ type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^=' | '<
 const ASSIGN_OPS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>='])
 
 export type Stmt =
-  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number; size?: Expr | null; items?: Expr[] }
+  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number; size?: Expr | null; items?: Expr[]; text?: boolean }
   | { k: 'assign'; name: string; op: AssignOp; e: Expr | null; line: number; index?: Expr }
   | { k: 'call'; call: Extract<Expr, { k: 'call' }>; line: number }
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
@@ -142,13 +146,13 @@ export interface UserFn {
 }
 
 /** Library classes the simulator knows. */
-export type ClassName = 'Servo' | 'LiquidCrystal_I2C' | 'Adafruit_BME280'
+export type ClassName = 'Servo' | 'Stepper' | 'LiquidCrystal_I2C' | 'Adafruit_SSD1306' | 'Adafruit_BME280' | 'WebServer'
 interface Method {
   args: [number, number]
   /** 'either' methods can be used as a statement or for their value. */
   returns: 'none' | 'value' | 'either'
-  /** The first value may be text in quotes. */
-  text?: boolean
+  /** Which values may be text (0 is the first). */
+  text?: number[]
   /** Gives a decimal number. */
   float?: boolean
 }
@@ -166,6 +170,47 @@ const CLASSES: Record<ClassName, { what: string; ctor: [number, number]; example
       attached: { args: [0, 0], returns: 'value' },
     },
   },
+  Stepper: {
+    what: 'Stepper motors',
+    ctor: [3, 5],
+    example: 'Stepper motor(2048, 8, 10, 9, 11);',
+    methods: {
+      setSpeed: { args: [1, 1], returns: 'none' },
+      step: { args: [1, 1], returns: 'none' },
+    },
+  },
+  Adafruit_SSD1306: {
+    what: 'OLED screens',
+    ctor: [2, 4],
+    example: 'Adafruit_SSD1306 display(128, 64, &Wire, -1);',
+    methods: {
+      begin: { args: [1, 2], returns: 'either' },
+      clearDisplay: { args: [0, 0], returns: 'none' },
+      display: { args: [0, 0], returns: 'none' },
+      setTextSize: { args: [1, 1], returns: 'none' },
+      setTextColor: { args: [1, 2], returns: 'none' },
+      setCursor: { args: [2, 2], returns: 'none' },
+      print: { args: [1, 2], returns: 'none', text: [0] },
+      println: { args: [0, 2], returns: 'none', text: [0] },
+      drawPixel: { args: [3, 3], returns: 'none' },
+      drawLine: { args: [5, 5], returns: 'none' },
+      drawRect: { args: [5, 5], returns: 'none' },
+      fillRect: { args: [5, 5], returns: 'none' },
+      drawCircle: { args: [4, 4], returns: 'none' },
+      fillCircle: { args: [4, 4], returns: 'none' },
+    },
+  },
+  WebServer: {
+    what: 'Web servers',
+    ctor: [0, 1],
+    example: 'WebServer server(80);',
+    methods: {
+      on: { args: [2, 2], returns: 'none', text: [0] },
+      begin: { args: [0, 0], returns: 'none' },
+      handleClient: { args: [0, 0], returns: 'none' },
+      send: { args: [1, 3], returns: 'none', text: [1, 2] },
+    },
+  },
   LiquidCrystal_I2C: {
     what: 'LCD screens',
     ctor: [3, 3],
@@ -178,7 +223,7 @@ const CLASSES: Record<ClassName, { what: string; ctor: [number, number]; example
       clear: { args: [0, 0], returns: 'none' },
       home: { args: [0, 0], returns: 'none' },
       setCursor: { args: [2, 2], returns: 'none' },
-      print: { args: [1, 2], returns: 'none', text: true },
+      print: { args: [1, 2], returns: 'none', text: [0] },
     },
   },
   Adafruit_BME280: {
@@ -210,24 +255,32 @@ export interface Program {
   globals: Stmt[]
   setup: Stmt[]
   loop: Stmt[]
+  /** Names of String variables. */
+  strings: Set<string>
 }
 
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
 const TYPES = new Set(['volatile', 'int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
-const STATEMENT_CALLS = new Set(['shiftOut', 'pinMode', 'digitalWrite', 'analogWrite', 'delay', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
-const VALUE_CALLS = new Set(['bitRead', 'digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
-const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS])
+const STATEMENT_CALLS = new Set(['shiftOut', 'pinMode', 'digitalWrite', 'analogWrite', 'delay', 'delayMicroseconds', 'WiFi.mode', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
+const VALUE_CALLS = new Set(['String', 'pulseIn', 'analogReadMilliVolts', 'WiFi.status', 'WiFi.localIP', 'bitRead', 'digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
+/** Calls that give a value you may ignore. */
+const EITHER_CALLS = new Set(['WiFi.begin'])
+/** Calls that give text rather than a number. */
+const TEXT_CALLS = new Set(['String', 'WiFi.localIP'])
+const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS, ...EITHER_CALLS])
 /** How many values each call takes: [fewest, most]. */
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
   'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0], shiftOut: [4, 4], bitRead: [2, 2],
+  delayMicroseconds: [1, 1], pulseIn: [2, 3], String: [1, 2], analogReadMilliVolts: [1, 1],
+  'WiFi.begin': [1, 2], 'WiFi.status': [0, 0], 'WiFi.localIP': [0, 0], 'WiFi.mode': [1, 1],
   attachInterrupt: [3, 3], detachInterrupt: [1, 1], interrupts: [0, 0], noInterrupts: [0, 0], digitalPinToInterrupt: [1, 1],
 }
-const NOT_YET: Record<string, string> = { String: 'String variables (put text straight inside Serial.print instead)', char: 'char variables' }
+const NOT_YET: Record<string, string> = { char: 'char variables (use String for text)' }
 const EDGES = new Set(['RISING', 'FALLING', 'CHANGE', 'LOW'])
-export const CONSTANTS: Record<string, number> = { MSBFIRST: 1, LSBFIRST: 0, RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
+export const CONSTANTS: Record<string, number> = { SSD1306_SWITCHCAPVCC: 2, SSD1306_BLACK: 0, SSD1306_WHITE: 1, SSD1306_INVERSE: 2, WL_CONNECTED: 3, WIFI_STA: 1, MSBFIRST: 1, LSBFIRST: 0, RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
 const PREC: Record<string, number> = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
@@ -239,11 +292,12 @@ const methodOf = (c: CallExpr): Method | undefined => {
   return CLASSES[cls as ClassName].methods[m]
 }
 let userReturns: Record<string, UserFn['returns']> = {}
-const returnsOf = (c: CallExpr): Method['returns'] => (c.user ? (userReturns[c.name] === 'void' ? 'none' : 'either') : (methodOf(c)?.returns ?? (VALUE_CALLS.has(c.name) ? 'value' : 'none')))
+const returnsOf = (c: CallExpr): Method['returns'] => (c.user ? (userReturns[c.name] === 'void' ? 'none' : 'either') : (methodOf(c)?.returns ?? (EITHER_CALLS.has(c.name) ? 'either' : VALUE_CALLS.has(c.name) ? 'value' : 'none')))
 const shownName = (c: CallExpr) => (c.obj ? `${c.obj}.${c.name.split('.')[1]}` : c.name)
 
 class Parser {
   i = 0
+  strings = new Set<string>()
   objects = new Map<string, ClassName>()
   /** The sketch's own functions and how many inputs each takes, found before parsing. */
   fns = new Map<string, { params: number; returns: UserFn['returns'] }>()
@@ -297,7 +351,7 @@ class Parser {
   }
 
   program(): Program {
-    const prog: Program = { objects: [], functions: {}, globals: [], setup: [], loop: [] }
+    const prog: Program = { objects: [], functions: {}, globals: [], setup: [], loop: [], strings: this.strings }
     let sawSetup = false
     let sawLoop = false
     while (this.peek().kind !== 'eof') {
@@ -323,6 +377,8 @@ class Parser {
         }
       } else if (t.kind === 'id' && TYPES.has(t.text)) {
         prog.globals.push(this.decl())
+      } else if (t.text === 'String') {
+        prog.globals.push(this.textDecl())
       } else if (isClass(t.text)) {
         this.next()
         const cls = CLASSES[t.text]
@@ -333,7 +389,11 @@ class Parser {
           if (this.is('(')) {
             this.next()
             while (!this.is(')')) {
-              args.push(this.expr())
+              // Displays take &Wire, the I2C bus to use. There is only one here.
+              if (this.is('&') && this.peek(1).text === 'Wire') {
+                this.i += 2
+                args.push({ k: 'num', v: 0, f: false })
+              } else args.push(this.expr())
               if (this.is(',')) this.next()
               else break
             }
@@ -413,6 +473,33 @@ class Parser {
     return this.is('{') ? this.block() : [this.stmt()]
   }
 
+  /** Text the learner can add to: a String variable, String(x) or a sum that contains one. */
+  isString(e: Expr): boolean {
+    return (e.k === 'var' && this.strings.has(e.name)) || (e.k === 'call' && e.name === 'String') || (e.k === 'bin' && e.op === '+' && (this.isString(e.a) || this.isString(e.b)))
+  }
+  /** Any text, including plain quotes. */
+  isText(e: Expr) {
+    return e.k === 'str' || (e.k === 'call' && TEXT_CALLS.has(e.name)) || this.isString(e)
+  }
+
+  /** String page = "Hello"; */
+  textDecl(): Stmt {
+    const line = this.next().line
+    const name = this.next()
+    if (name.kind !== 'id') throw new ParseError(name.line, 'Expected a name after String, like: String page = "Hello";')
+    if (this.is('(')) throw new ParseError(line, 'The simulator can’t give text back from a function yet. Build the text where you use it.')
+    if (this.is('[')) throw new ParseError(line, 'Lists in the simulator hold numbers, not text.')
+    let init: Expr | null = null
+    if (this.is('=')) {
+      this.next()
+      init = this.expr()
+      if (!this.isText(init)) throw new ParseError(line, `${name.text} holds text. Turn the number into text with String(...).`)
+    }
+    this.expect(';')
+    this.strings.add(name.text)
+    return { k: 'decl', name: name.text, init, float: false, line, text: true }
+  }
+
   decl(semi = true): Stmt {
     const line = this.peek().line
     let float = false
@@ -420,6 +507,7 @@ class Parser {
       const ty = this.next().text
       if (ty === 'float' || ty === 'double') float = true
     }
+    if (this.is('String')) return this.textDecl()
     const nameTok = this.next()
     if (nameTok.kind !== 'id') throw new ParseError(nameTok.line, 'Expected a variable name.')
     if (NOT_YET[nameTok.text]) throw new ParseError(nameTok.line, `The simulator doesn't support ${NOT_YET[nameTok.text]} yet.`)
@@ -440,7 +528,7 @@ class Parser {
         this.expect('}', '"}" to close the list')
       }
       if (!size && !items.length) throw new ParseError(line, `Give ${nameTok.text} a size, like ${nameTok.text}[8], or a list of values.`)
-      if (items.some((x) => x.k === 'str')) throw new ParseError(line, 'Arrays in the simulator hold numbers, not text.')
+      if (items.some((x) => this.isText(x))) throw new ParseError(line, 'Arrays in the simulator hold numbers, not text.')
       if (semi) this.expect(';')
       return { k: 'decl', name: nameTok.text, init: null, float, line, size, items }
     }
@@ -448,7 +536,7 @@ class Parser {
     if (this.is('=')) {
       this.next()
       init = this.expr()
-      if (init.k === 'str') throw new ParseError(line, 'Number variables can’t hold text in quotes.')
+      if (this.isText(init)) throw new ParseError(line, 'Number variables can’t hold text in quotes.')
     }
     if (semi) this.expect(';')
     return { k: 'decl', name: nameTok.text, init, float, line }
@@ -458,6 +546,7 @@ class Parser {
     const t = this.peek()
     if (t.kind === 'id' && NOT_YET[t.text]) throw new ParseError(t.line, `The simulator doesn't support ${NOT_YET[t.text]} yet.`)
     if (t.kind === 'id' && TYPES.has(t.text)) return this.decl()
+    if (t.text === 'String' && this.peek(1).kind === 'id') return this.textDecl()
     if (t.text === 'if') {
       this.next()
       this.expect('(')
@@ -496,6 +585,7 @@ class Parser {
     if (t.text === 'return') {
       this.next()
       const e = this.is(';') ? null : this.expr()
+      if (e && this.isText(e)) throw new ParseError(t.line, 'The simulator can only give numbers back from a function, not text.')
       this.expect(';')
       return { k: 'return', e, line: t.line }
     }
@@ -527,7 +617,11 @@ class Parser {
       stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line, index }
     } else if (ASSIGN_OPS.has(op.text)) {
       const e = this.expr()
-      if (e.k === 'str') throw new ParseError(t.line, 'Number variables can’t hold text in quotes.')
+      const text = this.isText(e)
+      if (this.strings.has(t.text)) {
+        if (op.text !== '=' && op.text !== '+=') throw new ParseError(t.line, `${t.text} holds text, so you can set it with = or add to it with +=.`)
+        if (op.text === '=' && !text) throw new ParseError(t.line, `${t.text} holds text. Turn the number into text with String(...).`)
+      } else if (text) throw new ParseError(t.line, 'Number variables can’t hold text in quotes.')
       stmt = { k: 'assign', name: t.text, op: op.text as AssignOp, e, line: t.line, index }
     } else {
       throw new ParseError(t.line, `The simulator doesn't understand "${t.text} ${op.text}". Check spelling and capital letters.`)
@@ -539,7 +633,7 @@ class Parser {
   /** Is the next thing a call, like foo(…), Serial.print(…) or lcd.print(…)? */
   callAhead() {
     const t = this.peek()
-    return this.peek(1).text === '(' || ((t.text === 'Serial' || t.text === 'Wire' || this.objects.has(t.text)) && this.peek(1).text === '.')
+    return this.peek(1).text === '(' || ((t.text === 'Serial' || t.text === 'Wire' || t.text === 'WiFi' || this.objects.has(t.text)) && this.peek(1).text === '.')
   }
 
   call(): Extract<Expr, { k: 'call' }> {
@@ -564,6 +658,11 @@ class Parser {
       const m = this.next()
       if (m.text !== 'begin') throw new ParseError(name.line, `The simulator only needs Wire.begin(), not Wire.${m.text}. The LCD and sensor libraries do the rest.`)
       name.text = 'Wire.begin'
+    } else if (name.text === 'WiFi') {
+      this.expect('.')
+      const m = this.next()
+      name.text = `WiFi.${m.text}`
+      if (!KNOWN.has(name.text)) throw new ParseError(name.line, `The simulator knows WiFi.begin, WiFi.status, WiFi.localIP and WiFi.mode, but not WiFi.${m.text}.`)
     } else if (name.text === 'Serial') {
       if (!this.is('.')) throw new ParseError(name.line, 'Serial needs a dot and a command, like Serial.println(...).')
       this.next()
@@ -585,7 +684,7 @@ class Parser {
       }
       this.expect(')', '")"')
       if (args.length !== user.params) throw new ParseError(name.line, `${name.text}() takes ${user.params} value${user.params === 1 ? '' : 's'}, but got ${args.length}.`)
-      if (args.some((a) => a.k === 'str')) throw new ParseError(name.line, `${name.text}() takes numbers, not text.`)
+      if (args.some((a) => this.isText(a))) throw new ParseError(name.line, `${name.text}() takes numbers, not text.`)
       return { k: 'call', name: name.text, args, line: name.line, user: true }
     }
     if (!method && !KNOWN.has(name.text)) {
@@ -608,13 +707,22 @@ class Parser {
     }
     if (obj) {
       args.forEach((a, i) => {
-        if (a.k === 'str' && !(method!.text && i === 0)) throw new ParseError(name.line, `${shown}() takes numbers, not text.`)
+        if (this.isText(a) && !method!.text?.includes(i)) throw new ParseError(name.line, `${shown}() takes numbers, not text.`)
       })
+      if (name.text === 'WebServer.on') {
+        const f = args[1]
+        if (args[0].k !== 'str') throw new ParseError(name.line, `The first value of ${shown} is the page’s address in quotes, like "/".`)
+        if (f.k !== 'var' || !this.fns.has(f.name)) throw new ParseError(name.line, `The second value of ${shown} is the name of your function, without brackets: ${shown}("/", handleRoot);`)
+        if (this.fns.get(f.name)!.params !== 0) throw new ParseError(name.line, `The server calls ${f.name}() itself, so it must have empty brackets.`)
+      }
+      if (name.text === 'WebServer.send' && args.length > 1 && !args.slice(1).every((a) => this.isText(a))) throw new ParseError(name.line, `The page sent by ${shown} has to be text. Turn a number into text with String(...).`)
       return { k: 'call', name: name.text, args, line: name.line, obj }
     }
-    const textOk = name.text === 'Serial.print' || name.text === 'Serial.println'
-    args.forEach((a, i) => {
-      if (a.k === 'str' && !(textOk && i === 0)) throw new ParseError(name.line, `Text in quotes can't go inside ${name.text}(). Only Serial.print and Serial.println take text.`)
+    const textOk = name.text === 'Serial.print' || name.text === 'Serial.println' || name.text === 'String'
+    if (name.text === 'WiFi.begin') {
+      if (!args.every((a) => this.isText(a))) throw new ParseError(name.line, 'WiFi.begin needs the network name and password as text: WiFi.begin("MyNetwork", "password");')
+    } else args.forEach((a, i) => {
+      if (this.isText(a) && !(textOk && i === 0)) throw new ParseError(name.line, `Text in quotes can't go inside ${name.text}(). Only Serial.print and Serial.println take text.`)
     })
     if (name.text === 'attachInterrupt') {
       const f = args[1]
@@ -638,7 +746,11 @@ class Parser {
       if (p === undefined || p <= min) return a
       this.next()
       const b = this.expr(p)
-      if (a.k === 'str' || b.k === 'str') throw new ParseError(t.line, 'Text in quotes can’t be used in sums or comparisons. Print the text and the number separately.')
+      if (this.isText(a) || this.isText(b)) {
+        const strings = this.isString(a) || this.isString(b)
+        if (t.text === '+' ? !strings : !(strings && (t.text === '==' || t.text === '!=') && this.isText(a) && this.isText(b)))
+          throw new ParseError(t.line, t.text === '+' ? 'Text in quotes can’t be added like this. Turn one side into a String first, like String("Temp: ") + value, or print them separately.' : 'Text in quotes can’t be used in sums or comparisons. Print the text and the number separately.')
+      }
       a = { k: 'bin', op: t.text, a, b, line: t.line }
     }
   }
@@ -689,7 +801,7 @@ function checkNames(prog: Program) {
   const globals = new Set(Object.keys(CONSTANTS).concat([...MODES]))
   let inFn: UserFn | null = null
   const visitE = (e: Expr, scope: Set<string>) => {
-    if (e.k === 'call' && e.name === 'attachInterrupt') {
+    if (e.k === 'call' && (e.name === 'attachInterrupt' || e.name === 'WebServer.on')) {
       visitE(e.args[0], scope)
       return
     }
@@ -739,8 +851,8 @@ function checkNames(prog: Program) {
       }
     }
   }
-  prog.objects.forEach((o) => o.args.forEach((a) => visitE(a, globals)))
   visit(prog.globals, globals)
+  prog.objects.forEach((o) => o.args.forEach((a) => visitE(a, globals)))
   visit(prog.setup, new Set(globals))
   visit(prog.loop, new Set(globals))
   for (const f of Object.values(prog.functions)) {
@@ -750,7 +862,7 @@ function checkNames(prog: Program) {
   inFn = null
 }
 
-const LIBRARIES = ['Arduino.h', 'Servo.h', 'Wire.h', 'SPI.h', 'LiquidCrystal_I2C.h', 'Adafruit_Sensor.h', 'Adafruit_BME280.h']
+const LIBRARIES = ['Arduino.h', 'Servo.h', 'Wire.h', 'SPI.h', 'LiquidCrystal_I2C.h', 'Adafruit_Sensor.h', 'Adafruit_BME280.h', 'Stepper.h', 'Adafruit_GFX.h', 'Adafruit_SSD1306.h', 'WiFi.h', 'WebServer.h']
 
 /** Handle #include (ignored: the simulator has its libraries built in) and simple #define constants. Keeps line numbers. */
 function preprocess(source: string) {
@@ -761,11 +873,11 @@ function preprocess(source: string) {
       if (!t.startsWith('#')) return line
       const inc = /^#include\s*[<"]([^>"]+)[>"]/.exec(t)
       if (inc) {
-        if (!LIBRARIES.includes(inc[1])) throw new ParseError(i + 1, `The simulator doesn't have the ${inc[1]} library. It has Servo.h, Wire.h, LiquidCrystal_I2C.h and Adafruit_BME280.h built in.`)
+        if (!LIBRARIES.includes(inc[1])) throw new ParseError(i + 1, `The simulator doesn't have the ${inc[1]} library. It has Servo.h, Stepper.h, Wire.h, LiquidCrystal_I2C.h, Adafruit_SSD1306.h, Adafruit_BME280.h, WiFi.h and WebServer.h built in.`)
         return ''
       }
       const def = /^#define\s+([A-Za-z_]\w*)\s+(.+?)\s*(\/\/.*)?$/.exec(t)
-      if (def) return `const ${/\d\.\d/.test(def[2]) ? 'float' : 'int'} ${def[1]} = ${def[2]};`
+      if (def) return `const ${def[2].startsWith('"') ? 'String' : /\d\.\d/.test(def[2]) ? 'float' : 'int'} ${def[1]} = ${def[2]};`
       throw new ParseError(i + 1, 'The simulator only understands #include and #define lines.')
     })
     .join('\n')
@@ -797,6 +909,8 @@ export interface PinState {
   tone?: number
   /** On a shiftOut() data pin: the byte latched into a 74HC595, bit 0 = output Q0. */
   shift?: number
+  /** On a stepper motor's first pin: steps turned so far. */
+  steps?: number
 }
 
 export const PWM_PINS = new Set([3, 5, 6, 9, 10, 11])
@@ -814,6 +928,14 @@ export interface RunnerCallbacks {
   readInput?: (pin: number) => 0 | 1 | null
   /** The reading (0–1023) the outside circuit gives an analog pin (14–19 = A0–A5), or null if nothing is connected. */
   readAnalog?: (pin: number) => number | null
+  /** How long an echo pin stays at a level in µs, given the pins that were just pulsed. Null when nothing answers. */
+  readPulse?: (pin: number, triggered: ReadonlySet<number>) => number | null
+  /** An OLED's display() was called. */
+  onOled?: (view: OledView) => void
+  /** Which board's pins and features to simulate. An Uno unless set. */
+  board?: 'esp32'
+  /** An ESP32's web server started. */
+  onServing?: (on: boolean) => void
   /** Text sent with Serial.print / println. */
   onSerial?: (text: string) => void
   /** Is a device answering at this I2C address? Without this callback, every device is there. */
@@ -862,7 +984,20 @@ class ReturnSignal {
 }
 
 /** Runs a parsed program in real time. Call stop() to end it. */
-export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () => void } {
+export interface SketchRunner {
+  stop: () => void
+  /** Ask the sketch's web server for a page. Null when no server is running. */
+  request: (path: string) => Promise<WebResponse> | null
+}
+
+/** ESP32 pins you can use freely, and the ones that can only read. */
+const ESP32_PINS = new Set([0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39])
+const ESP32_INPUT_ONLY = new Set([34, 35, 36, 39])
+/** How long the pretend router takes to let the board in. */
+const WIFI_JOIN_MS = 1200
+
+export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner {
+  const esp32 = cb.board === 'esp32'
   const pins: Record<number, PinState> = {}
   const vars = new Map<string, number>() // globals
   let local: Map<string, number> | null = null // the running function's variables
@@ -870,6 +1005,24 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   const setVar = (name: string, v: number) => {
     if (local && (local.has(name) || !vars.has(name))) local.set(name, v)
     else vars.set(name, v)
+  }
+  const texts = new Map<string, string>() // global String variables
+  let localTexts: Map<string, string> | null = null
+  const isText = (e: Expr): boolean =>
+    e.k === 'str' || (e.k === 'var' && program.strings.has(e.name)) || (e.k === 'call' && TEXT_CALLS.has(e.name)) || (e.k === 'bin' && e.op === '+' && (isText(e.a) || isText(e.b)))
+  /** Pins that went HIGH then LOW since the last pulseIn(). */
+  const triggered = new Set<number>()
+  const steppers = new Map<string, { perTurn: number; pins: number[]; rpm: number; steps: number }>()
+  const oleds = new Map<string, { addr: number | null; buf: PixelBuffer; text: string }>()
+  // ----- ESP32 Wi-Fi -----
+  let wifiFrom: number | null = null
+  const online = () => wifiFrom !== null && Date.now() - wifiFrom >= WIFI_JOIN_MS
+  const routes = new Map<string, string>()
+  let serverUp = false
+  let reply: WebResponse | null = null
+  const queue: { path: string; done: (r: WebResponse) => void }[] = []
+  const needWifi = (line: number, what: string) => {
+    if (!esp32) throw new RuntimeError(line, `An Arduino Uno has no Wi-Fi, so ${what} doesn’t work here. Use an ESP32 board.`)
   }
   const floats = new Set<string>()
   const arrays = new Map<string, number[]>() // global arrays
@@ -917,7 +1070,12 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     cb.onWarning?.(msg)
   }
 
-  const checkPin = (pin: number, line: number) => {
+  const checkPin = (pin: number, line: number, output = false) => {
+    if (esp32) {
+      if (!ESP32_PINS.has(pin)) throw new RuntimeError(line, `Pin ${pin} isn’t free to use on this ESP32 board. GPIO 6 to 11 run its memory, and some numbers don’t exist.`)
+      if (output && ESP32_INPUT_ONLY.has(pin)) throw new RuntimeError(line, `GPIO ${pin} can only read on an ESP32. Pick another pin for an output, such as 26.`)
+      return
+    }
     if (!Number.isInteger(pin) || pin < 0 || pin > 19) throw new RuntimeError(line, `Pin ${pin} doesn't exist on an Arduino Uno. Digital pins are 0 to 13.`)
   }
 
@@ -935,6 +1093,12 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   }
 
   const analogIn = (raw: number, line: number) => {
+    if (esp32) {
+      if (raw < 32 || raw > 39 || !ESP32_PINS.has(raw)) throw new RuntimeError(line, `While Wi-Fi is on, an ESP32 reads voltages on GPIO 32 to 39, not GPIO ${raw}.`)
+      const v = cb.readAnalog?.(raw) ?? null
+      if (v === null) warn(`afloat${raw}`, `GPIO ${raw} isn’t connected to anything, so its reading drifts at random.`)
+      return Math.max(0, Math.min(4095, Math.round(v ?? 1100 + Math.random() * 400)))
+    }
     const pin = raw >= 0 && raw <= 5 ? raw + 14 : raw
     if (pin < 14 || pin > 19) throw new RuntimeError(line, `analogRead works on the analog pins A0 to A5, not pin ${raw}.`)
     const v = cb.readAnalog?.(pin) ?? null
@@ -944,11 +1108,24 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   }
 
   const fmt = (e: Expr, digits?: number) => {
-    if (e.k === 'str') return e.v
+    if (isText(e)) return textOf(e)
     const v = evalE(e)
     if (Number.isNaN(v)) return 'nan'
     if (isF(e)) return v.toFixed(digits ?? 2)
     return String(Math.trunc(v))
+  }
+
+  /** The value of a text expression. */
+  const textOf = (e: Expr): string => {
+    if (e.k === 'str') return e.v
+    if (e.k === 'var') return localTexts?.get(e.name) ?? texts.get(e.name) ?? ''
+    if (e.k === 'bin') return fmt(e.a) + fmt(e.b)
+    if (e.k === 'call' && e.name === 'WiFi.localIP') {
+      needWifi(e.line, 'WiFi')
+      return online() ? '192.168.1.42' : '0.0.0.0'
+    }
+    if (e.k === 'call') return fmt(e.args[0], e.args[1] ? evalE(e.args[1]) : undefined)
+    return fmt(e)
   }
 
   const read = (pin: number): number => {
@@ -988,6 +1165,24 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           case 'digitalPinToInterrupt': return a[0] === 2 ? 0 : a[0] === 3 ? 1 : -1
           case 'bitRead': return (Math.trunc(a[0]) >> Math.trunc(a[1])) & 1
           case 'analogRead': return analogIn(a[0], e.line)
+          case 'analogReadMilliVolts':
+            if (!esp32) throw new RuntimeError(e.line, 'analogReadMilliVolts() only exists on the ESP32. On an Uno use analogRead() and work out the voltage.')
+            return Math.round(analogIn(a[0], e.line) * 3300 / 4095)
+          case 'pulseIn': {
+            checkPin(a[0], e.line)
+            const us = cb.readPulse?.(a[0], triggered) ?? null
+            const fired = triggered.size > 0
+            triggered.clear()
+            if (us === null) warn(`pulse${a[0]}`, fired ? `Nothing answered on pin ${a[0]}, so pulseIn() gave 0. Check which pins are TRIG and ECHO.` : `pulseIn() gave 0 because nothing sent a ping. Take TRIG HIGH for 10 µs, then LOW, just before you listen.`)
+            return us === null || (a[2] && us > a[2]) ? 0 : Math.round(us)
+          }
+          case 'WiFi.begin':
+            needWifi(e.line, 'WiFi')
+            wifiFrom = Date.now()
+            return 0
+          case 'WiFi.status':
+            needWifi(e.line, 'WiFi')
+            return online() ? 3 : 6
           case 'map':
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
             return Math.trunc(((a[0] - a[1]) * (a[4] - a[3])) / (a[2] - a[1]) + a[3])
@@ -1005,6 +1200,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         }
       }
       case 'bin': {
+        if (isText(e.a) || isText(e.b)) return (textOf(e.a) === textOf(e.b)) === (e.op === '==') ? 1 : 0
         const a = evalE(e.a)
         if (e.op === '&&') return a && evalE(e.b) ? 1 : 0
         if (e.op === '||') return a || evalE(e.b) ? 1 : 0
@@ -1110,6 +1306,84 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       showLcd(obj)
       return 0
     }
+    if (cls === 'Stepper') {
+      const st = steppers.get(obj)!
+      if (m === 'setSpeed') {
+        st.rpm = evalE(args[0])
+        if (st.rpm <= 0) throw new RuntimeError(c.line, `${obj}.setSpeed() needs a speed above 0 turns per minute.`)
+      }
+      return 0
+    }
+    if (cls === 'WebServer') {
+      needWifi(c.line, 'WebServer')
+      if (m === 'on') routes.set(textOf(args[0]), (args[1] as { name: string }).name)
+      else if (m === 'begin') {
+        serverUp = true
+        if (!online()) warn('serverwifi', 'The server started before the board joined the Wi-Fi. Wait until WiFi.status() is WL_CONNECTED first.')
+        cb.onServing?.(true)
+      } else if (m === 'send') reply ??= { status: Math.trunc(evalE(args[0])), body: args[2] ? textOf(args[2]) : '' }
+      else {
+        const job = online() ? queue.shift() : undefined
+        if (job) {
+          reply = null
+          const fn = routes.get(job.path)
+          if (fn) runSync(callUser({ k: 'call', name: fn, args: [], line: c.line, user: true }), 'value')
+          job.done(fn ? reply ?? { status: 500, body: `<p>${fn}() finished without calling ${obj}.send().</p>` } : { status: 404, body: `<p>Not found: nothing is set up for this address. Add a ${obj}.on(...) line.</p>` })
+          reply = null
+        }
+      }
+      return 0
+    }
+    if (cls === 'Adafruit_SSD1306') {
+      const d = oleds.get(obj)!
+      const { buf } = d
+      if (m === 'begin') {
+        const addr = args[1] ? evalE(args[1]) : 0x3c
+        if (present(addr)) {
+          d.addr = addr
+          return 1
+        }
+        warn(`oled${obj}`, `No screen answered at I2C address ${hex(addr)}. This one uses 0x3C: ${obj}.begin(SSD1306_SWITCHCAPVCC, 0x3C).`)
+        return 0
+      }
+      if (d.addr === null) {
+        warn(`oledbegin${obj}`, `Call ${obj}.begin(SSD1306_SWITCHCAPVCC, 0x3C); in setup() before you draw. Until then the screen stays dark.`)
+        return 0
+      }
+      if (m === 'print' || m === 'println') {
+        const text = (args[0] ? fmt(args[0], args[1] ? evalE(args[1]) : undefined) : '') + (m === 'println' ? '\n' : '')
+        buf.print(text)
+        d.text += text
+        return 0
+      }
+      const a = args.map((x) => Math.trunc(evalE(x)))
+      switch (m) {
+        case 'clearDisplay':
+          buf.clear()
+          d.text = ''
+          break
+        case 'display':
+          cb.onOled?.({ w: buf.w, h: buf.h, bits: buf.bits.slice(), text: d.text })
+          break
+        case 'setTextSize': buf.size = Math.max(1, a[0]); break
+        case 'setTextColor':
+          buf.color = a[0]
+          buf.background = a[1] ?? null
+          break
+        case 'setCursor':
+          if (a[0] >= buf.w || a[1] >= buf.h || a[0] < 0 || a[1] < 0) warn(`oledcur${obj}`, `${obj}.setCursor(${a[0]}, ${a[1]}) is off the screen. x goes from 0 to ${buf.w - 1} and y from 0 to ${buf.h - 1}.`)
+          buf.cx = a[0]
+          buf.cy = a[1]
+          break
+        case 'drawPixel': buf.pixel(a[0], a[1], a[2]); break
+        case 'drawLine': buf.line(a[0], a[1], a[2], a[3], a[4]); break
+        case 'drawRect': buf.rect(a[0], a[1], a[2], a[3], a[4]); break
+        case 'fillRect': buf.fillRect(a[0], a[1], a[2], a[3], a[4]); break
+        case 'drawCircle': buf.circle(a[0], a[1], a[2], a[3], false); break
+        case 'fillCircle': buf.circle(a[0], a[1], a[2], a[3], true); break
+      }
+      return 0
+    }
     // Adafruit_BME280
     const b = bmes.get(obj)!
     if (m === 'begin') {
@@ -1129,13 +1403,40 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     return m === 'readTemperature' ? env.temperature : m === 'readHumidity' ? env.humidity : env.pressure
   }
 
+  /** Turn a stepper. Like the real library, this holds up the sketch until the move is done. */
+  function* stepMotor(c: CallExpr): Generator<Yield> {
+    const st = steppers.get(c.obj!)!
+    const total = Math.trunc(evalE(c.args[0]))
+    if (st.rpm <= 0) {
+      warn(`rpm${c.obj}`, `Set a speed first, for example ${c.obj}.setSpeed(10); in setup().`)
+      return
+    }
+    const ascending = st.pins.length === 4 && st.pins.every((p, i) => !i || p > st.pins[i - 1])
+    const tooFast = st.perTurn >= 2000 && st.rpm > 15
+    if (ascending) warn(`order${c.obj}`, `The motor hums but doesn’t turn. This one needs its coils in the order IN1, IN3, IN2, IN4, so list the pins as ${[st.pins[0], st.pins[2], st.pins[1], st.pins[3]].join(', ')}.`)
+    else if (tooFast) warn(`fast${c.obj}`, `At ${st.rpm} turns per minute the pulses come too fast, so the motor buzzes and stays still. A 28BYJ-48 manages about 15.`)
+    const ms = Math.abs(total) * 60000 / (st.perTurn * st.rpm)
+    const from = st.steps
+    for (let t = 0; t < ms;) {
+      const wait = Math.min(40, ms - t)
+      yield { delay: wait }
+      t += wait
+      if (ascending || tooFast) continue
+      st.steps = t >= ms ? from + total : from + Math.trunc(total * t / ms)
+      pins[st.pins[0]] = { ...pins[st.pins[0]], steps: st.steps }
+      cb.onPins({ ...pins })
+    }
+  }
+
   /** Run one of the sketch's own functions with fresh local variables. */
   function* callUser(c: CallExpr): Generator<Yield, number> {
     const f = program.functions[c.name]
     const args = c.args.map(evalE)
     const saved = local
     const savedArrays = localArrays
+    const savedTexts = localTexts
     localArrays = new Map()
+    localTexts = new Map()
     const frame = new Map<string, number>()
     f.params.forEach((p, i) => {
       if (p.float) floats.add(p.name)
@@ -1154,6 +1455,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     } finally {
       local = saved
       localArrays = savedArrays
+      localTexts = savedTexts
       depth--
     }
   }
@@ -1196,7 +1498,14 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
   function* exec(list: Stmt[]): Generator<Yield> {
     for (const s of list) {
       yield { line: s.line }
-      if (s.k === 'decl') {
+      if (s.k === 'decl' && s.text) {
+        ;(localTexts ?? texts).set(s.name, s.init ? textOf(s.init) : '')
+      } else if (s.k === 'assign' && program.strings.has(s.name)) {
+        const store = localTexts?.has(s.name) ? localTexts : texts
+        const next = (s.op === '+=' ? store.get(s.name) ?? '' : '') + fmt(s.e!)
+        if (next.length > 20000) throw new RuntimeError(s.line, `${s.name} keeps growing and has filled the board’s memory. Start it again with = before adding to it.`)
+        store.set(s.name, next)
+      } else if (s.k === 'decl') {
         if (s.float) floats.add(s.name)
         else floats.delete(s.name)
         if (s.size !== undefined || s.items) {
@@ -1270,8 +1579,16 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           isrs.delete(n === 0 ? 2 : n === 1 ? 3 : -1)
         } else if (name === 'interrupts' || name === 'noInterrupts') {
           interruptsOn = name === 'interrupts'
+        } else if (name === 'Stepper.step') {
+          yield* stepMotor(s.call)
         } else if (s.call.obj) {
           objCall(s.call)
+        } else if (name === 'WiFi.begin') {
+          evalE(s.call)
+        } else if (name === 'WiFi.mode') {
+          needWifi(s.line, 'WiFi')
+        } else if (name === 'delayMicroseconds') {
+          if (evalE(args[0]) > 16383) warn('delayus', 'delayMicroseconds() is only accurate up to 16383. Use delay() for longer waits.')
         } else if (name === 'tone') {
           const pin = evalE(args[0])
           checkPin(pin, s.line)
@@ -1307,6 +1624,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           const pin = evalE(args[0])
           checkPin(pin, s.line)
           const mode = (args[1] as { name: PinModeValue }).name
+          checkPin(pin, s.line, mode === 'OUTPUT')
           pins[pin] = { ...pins[pin], high: pins[pin]?.high ?? false, mode }
           cb.onPins({ ...pins })
         } else if (name === 'digitalWrite') {
@@ -1315,6 +1633,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
           const high = evalE(args[1]) !== 0
           if (pins[pin]?.mode !== 'OUTPUT') warn(`out${pin}`, `Pin ${pin} was never set with pinMode(${pin}, OUTPUT), so on a real board an LED on it would be very dim.`)
           ;(high ? passHigh : passLow).add(pin)
+          if (!high && pins[pin]?.high) triggered.add(pin)
           pins[pin] = { ...pins[pin], high, pwm: undefined }
           // A rising latch pin copies the shifted byte to the 74HC595's outputs.
           if (high && pendingShift && pin !== pendingShift.data && pin !== pendingShift.clock) {
@@ -1348,7 +1667,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
             value = Math.max(0, Math.min(255, value))
           }
           if (pins[pin]?.mode !== 'OUTPUT') warn(`out${pin}`, `Pin ${pin} was never set with pinMode(${pin}, OUTPUT). analogWrite still works, but it's good practice to set it.`)
-          if (!PWM_PINS.has(pin)) {
+          if (!esp32 && !PWM_PINS.has(pin)) {
             warn(`nopwm${pin}`, `Pin ${pin} can't do PWM on an Uno (only 3, 5, 6, 9, 10 and 11 can, marked ~). analogWrite on it just switches fully on (128 and above) or off.`)
             pins[pin] = { ...pins[pin], high: value >= 128, pwm: undefined }
           } else {
@@ -1360,25 +1679,40 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
     }
   }
 
-  // Drive the generator in real time. A loop() pass with no delay is paced
-  // at ~10 ms so the page stays responsive (a real Uno runs it far faster).
-  for (const o of program.objects) {
-    if (o.cls === 'LiquidCrystal_I2C') {
-      const [addr, cols, rows] = o.args.map((a) => Math.trunc(evalE(a)))
-      lcds.set(o.name, { addr, cols, rows, ready: false, backlight: false, cx: 0, cy: 0, chars: Array.from({ length: rows }, () => Array(cols).fill(' ')) })
-      showLcd(o.name)
-    } else if (o.cls === 'Adafruit_BME280') bmes.set(o.name, { addr: null })
+  /** Set up library objects once the globals they use have their values. */
+  const createObjects = () => {
+    for (const o of program.objects) {
+      if (o.cls === 'LiquidCrystal_I2C') {
+        const [addr, cols, rows] = o.args.map((a) => Math.trunc(evalE(a)))
+        lcds.set(o.name, { addr, cols, rows, ready: false, backlight: false, cx: 0, cy: 0, chars: Array.from({ length: rows }, () => Array(cols).fill(' ')) })
+        showLcd(o.name)
+      } else if (o.cls === 'Stepper') {
+        const [perTurn, ...motorPins] = o.args.map((a) => Math.trunc(evalE(a)))
+        motorPins.forEach((pin) => (pins[pin] = { ...pins[pin], mode: 'OUTPUT', high: false }))
+        steppers.set(o.name, { perTurn, pins: motorPins, rpm: 0, steps: 0 })
+      } else if (o.cls === 'Adafruit_SSD1306') {
+        const [w, h] = o.args.map((a) => Math.trunc(evalE(a)))
+        if (w < 1 || h < 1 || w > 256 || h > 128) {
+          stopped = true
+          cb.onError?.({ line: o.line, message: `This screen is 128 pixels wide and 64 high: ${CLASSES.Adafruit_SSD1306.example}` })
+        }
+        else oleds.set(o.name, { addr: null, buf: new PixelBuffer(w, h), text: '' })
+      } else if (o.cls === 'Adafruit_BME280') bmes.set(o.name, { addr: null })
+    }
   }
   /** setup() or loop(): its own variables, and "return;" ends it early. */
   function* top(list: Stmt[]): Generator<Yield> {
     local = new Map()
     localArrays = new Map()
+    localTexts = new Map()
     try {
       yield* exec(list)
     } catch (x) {
       if (!(x instanceof ReturnSignal)) throw x
     }
   }
+  // Drive the generator in real time. A loop() pass with no delay is paced
+  // at ~10 ms so the page stays responsive (a real Uno runs it far faster).
   let gen: Generator<Yield> = exec(program.globals)
   let phase: 'globals' | 'setup' | 'loop' = 'globals'
   let passDelay = 0
@@ -1392,6 +1726,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
         const r = gen.next()
         if (r.done) {
           if (phase === 'globals') {
+            createObjects()
+            if (stopped) return
             phase = 'setup'
             gen = top(program.setup)
             continue
@@ -1444,6 +1780,18 @@ export function runProgram(program: Program, cb: RunnerCallbacks): { stop: () =>
       stopped = true
       if (timer) clearTimeout(timer)
       clearInterval(isrTimer)
+      queue.splice(0).forEach((job) => job.done({ status: 503, body: '<p>The board stopped.</p>' }))
+    },
+    request: (path) => {
+      if (!serverUp || stopped) return null
+      return new Promise((resolve) => {
+        const job = { path, done: (r: WebResponse) => { clearTimeout(timeout); resolve(r) } }
+        const timeout = setTimeout(() => {
+          queue.splice(queue.indexOf(job), 1)
+          resolve({ status: 504, body: '<p>The board didn’t answer. Is server.handleClient() running in loop()?</p>' })
+        }, 5000)
+        queue.push(job)
+      })
     },
   }
 }
