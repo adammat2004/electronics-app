@@ -43,6 +43,6 @@ Bottom RIGHT: a beautiful navy blue digital oscilloscope with gray knobs, green 
 Each miniature about the same visual size, substantial and complete, all edges entirely in frame. Each must fit in its own quarter with ample transparent gutter space including along the center lines. Leave at least 8% margin in each cell.
 
 
-## fault-finder, power-supply, portable-power, circuit-analysis
+## fault-finder, power-supply, portable-power, circuit-analysis, launch-countdown, morse-lamp, guessing-game, sensor-log
 
 Drawn as SVG and rendered to WebP. No image generation was used.

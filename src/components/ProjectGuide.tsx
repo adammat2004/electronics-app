@@ -7,7 +7,7 @@ import { useProgress } from '../state/progress'
 import ModeToggle from './ModeToggle'
 import { SaveProject } from './ProjectCard'
 
-export function ProjectBar({ project, children }: { project: CourseProject; children?: ReactNode }) {
+export function ProjectBar({ project, modes = true, children }: { project: CourseProject; modes?: boolean; children?: ReactNode }) {
   const [focus, setFocus] = useState(false)
   const [p] = useProgress()
   const track = activeTrack(p)
@@ -28,7 +28,7 @@ export function ProjectBar({ project, children }: { project: CourseProject; chil
         <SaveProject project={project} />
       </div>
       <div className="ide-actions">
-        <ModeToggle label="Project mode" small />
+        {modes && <ModeToggle label="Project mode" small />}
         {children}
         <button className="focus-workspace" type="button" aria-pressed={focus}
           title={focus ? 'Show navigation (Esc)' : 'Hide navigation'} aria-label="Focus workspace"

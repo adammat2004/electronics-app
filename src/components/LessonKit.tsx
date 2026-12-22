@@ -9,7 +9,7 @@ import '../labs/labs.css'
 import './lessonkit.css'
 
 /** The frame of a hands-on lesson: heading, content, quiz. `goals` is how many experiments it sets. */
-export function Lesson({ id, lead, quiz, goals, children }: { id: string; lead: string; quiz: Question[]; goals: number; children: ReactNode }) {
+export function Lesson({ id, lead, quiz, goals, work, children }: { id: string; lead: string; quiz: Question[]; goals: number; work?: string; children: ReactNode }) {
   return <div className="page narrow">
     <div className="stack" style={{ gap: 10 }}>
       <LevelEyebrow concept={id} />
@@ -17,7 +17,7 @@ export function Lesson({ id, lead, quiz, goals, children }: { id: string; lead: 
       <p className="lead">{lead}</p>
     </div>
     {children}
-    <LessonEnd lessonId={id} questions={quiz} goals={goals} />
+    <LessonEnd lessonId={id} questions={quiz} goals={goals} work={work} />
   </div>
 }
 

@@ -86,6 +86,8 @@ export default function PythonGpio() {
         <p className="lead">The Pi’s 40-pin header is its link to the outside world. Python, with the gpiozero library, makes those pins as easy to use as an Arduino’s.</p>
       </div>
 
+      <p className="tip">New to Python? Start with <Link to="/theory/python-basics">Python basics</Link> and come back when you’ve written a few lines.</p>
+
       <section className="card stack" style={{ gap: 14 }}>
         <h2 style={{ fontSize: 22 }}>Explore the header</h2>
         <p className="muted" style={{ fontSize: 15 }}>Click any pin. Pin 1 is the one in the square outline. Odd numbers run along the inner row, even numbers along the edge.</p>

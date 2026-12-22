@@ -81,7 +81,7 @@ export default function Layout() {
             <details className={`popover resources${concept || ['/theory', '/glossary'].includes(pathname) ? ' current' : ''}`}>
               <summary>Resources <ChevronDown size={14} /></summary>
               <div className="popover-body">
-                <Link to="/theory"><BookOpen size={18} />Theory lessons</Link>
+                <Link to="/theory"><BookOpen size={18} />Lessons</Link>
                 <Link to="/glossary"><CircuitBoard size={18} />Parts & glossary</Link>
               </div>
             </details>

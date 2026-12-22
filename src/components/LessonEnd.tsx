@@ -6,7 +6,7 @@ import { activeTrack, trackHref } from '../content/tracks'
 import NextUp from './NextUp'
 
 /** Quiz plus the "mark complete" footer every lesson ends with. */
-export default function LessonEnd({ lessonId, questions, goals = 0 }: { lessonId: string; questions: Question[]; goals?: number }) {
+export default function LessonEnd({ lessonId, questions, goals = 0, work = 'experiments' }: { lessonId: string; questions: Question[]; goals?: number; work?: string }) {
   const [p, update] = useProgress()
   const done = !!p.done[lessonId]
   const allRight = allCorrect(p.quiz[lessonId], questions)
@@ -21,7 +21,7 @@ export default function LessonEnd({ lessonId, questions, goals = 0 }: { lessonId
           <Link to={trackHref(track)} className="btn btn-primary">{track ? `Back to ${track.title}` : 'Back to all paths'}</Link>
         ) : (
           <button type="button" className="btn btn-primary" disabled={!allRight || !tried} onClick={() => update((s) => ({ ...s, done: { ...s.done, [lessonId]: true } }))}>
-            {!tried ? 'Finish the experiments first' : allRight ? 'Mark lesson complete' : 'Answer the quiz to finish'}
+            {!tried ? `Finish the ${work} first` : allRight ? 'Mark lesson complete' : 'Answer the quiz to finish'}
           </button>
         )}
       </div>
