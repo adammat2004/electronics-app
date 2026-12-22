@@ -27,7 +27,7 @@ export default function ProjectRoute() {
     return (
       <div className="page narrow">
         <h1>Project not found</h1>
-        <Link to="/path">Back to the learning path</Link>
+        <Link to="/projects">See all projects</Link>
       </div>
     )
   }

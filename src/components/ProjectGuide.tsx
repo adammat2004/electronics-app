@@ -2,11 +2,16 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Lock
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { relatedConcepts, type CourseProject } from '../content/path'
+import { activeTrack, trackHref, unitOf } from '../content/tracks'
+import { useProgress } from '../state/progress'
 import ModeToggle from './ModeToggle'
 import { SaveProject } from './ProjectCard'
 
 export function ProjectBar({ project, children }: { project: CourseProject; children?: ReactNode }) {
   const [focus, setFocus] = useState(false)
+  const [p] = useProgress()
+  const track = activeTrack(p)
+  const inTrack = !!unitOf(track, project.id)
   useEffect(() => {
     if (!focus) return
     const exit = (event: KeyboardEvent) => {
@@ -18,7 +23,7 @@ export function ProjectBar({ project, children }: { project: CourseProject; chil
   return (
     <div className="ide-bar">
       <div className="ide-title">
-        <Link to="/projects">Projects</Link><ChevronRight size={15} />
+        {inTrack ? <Link to={trackHref(track)} className="track-crumb">{track!.title}</Link> : <Link to="/projects">Projects</Link>}<ChevronRight size={15} />
         <h1>{project.title}</h1>
         <SaveProject project={project} />
       </div>
@@ -81,7 +86,7 @@ export function StepActions({ step, passed, goTo, finish, done, children }: Omit
   const last = step === passed.length - 1
   return <div className="step-actions">
     <button type="button" className="btn btn-ghost" onClick={() => goTo(step - 1)} disabled={step === 0} aria-label="Previous step"><ArrowLeft size={17} /> Back</button>
-    {!passed[step] ? children : last && done ? <Link to="/path" className="btn btn-primary">Learning path <ArrowRight size={17} /></Link>
+    {!passed[step] ? children : last && done ? <Link to="/path" className="btn btn-primary">Back to path <ArrowRight size={17} /></Link>
       : <button type="button" className="btn btn-primary" onClick={() => last ? finish() : goTo(step + 1)}>{last ? 'Finish project' : 'Next step'} <ArrowRight size={17} /></button>}
   </div>
 }

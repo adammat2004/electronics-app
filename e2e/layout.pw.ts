@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { COURSE, CONCEPTS } from '../src/content/path'
+import { TRACKS, trackHref } from '../src/content/tracks'
 
 const links = [
-  '/', '/path', '/projects', '/theory', '/workbench', '/glossary',
+  '/', '/paths', ...TRACKS.map(trackHref), '/projects', '/theory', '/workbench', '/glossary',
   ...COURSE.map(project => project.href), ...CONCEPTS.map(lesson => lesson.href),
 ]
 test.describe.configure({ mode: 'parallel' })
@@ -38,7 +39,7 @@ for (const width of [320, 390, 768, 1024, 1100, 1366]) {
   })
 }
 
-for (const url of ['/', '/path', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
+for (const url of ['/', '/paths', '/paths/electrical-engineer', '/theory/multimeter', '/theory/bench-safety', '/theory/schematics', '/theory/rectifiers', '/theory/regulators', '/projects/fault-finder', '/projects/power-supply', '/projects/portable-power', '/projects/circuit-analysis', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
   test(`accessibility checks for ${url}`, async ({ page }) => {
     await page.goto('/#' + url)
     await expect(page.locator('main h1')).toBeVisible()

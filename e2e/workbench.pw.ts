@@ -11,6 +11,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
       await page.getByRole('combobox', { name: 'Circuit', exact: true }).selectOption(id)
       await expect(board).toBeVisible()
       await page.evaluate(() => window.scrollTo(0, 0))
+      // The board remounts when the circuit changes, so wait until the new one has a size.
+      await expect.poll(() => board.boundingBox()).not.toBeNull()
       const before = await board.boundingBox()
       await page.mouse.move(before!.x + before!.width / 2, before!.y + 60)
       await page.mouse.wheel(0, 400)

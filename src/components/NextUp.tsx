@@ -1,10 +1,22 @@
 import { Link } from 'react-router-dom'
 import { COURSE, projectsFor } from '../content/path'
+import { activeTrack, nextInTrack, trackHref, unitOf } from '../content/tracks'
 import { useProgress } from '../state/progress'
 
-/** After a concept, apply it in a build. After a project, keep following the path. */
+/** What to do after a lesson or project. Follows the active path when the item belongs to it. */
 export default function NextUp({ after }: { after: string }) {
   const [p] = useProgress()
+  const track = activeTrack(p)
+  if (track && unitOf(track, after)) {
+    const next = nextInTrack(track, p, after)
+    return (
+      <Link to={next?.item.href ?? trackHref()} className="card next-up">
+        <span className="eyebrow">{next ? `Up next · ${next.kind}` : 'Path complete'}</span>
+        <strong>{next?.item.title ?? `You finished ${track.title}`} →</strong>
+        <span className="muted">{next?.item.blurb ?? 'Choose another path. Everything you’ve done already counts towards it.'}</span>
+      </Link>
+    )
+  }
   const index = COURSE.findIndex(project => project.id === after)
   const related = projectsFor(after)
   const next = index < 0

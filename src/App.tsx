@@ -1,10 +1,14 @@
-import { HashRouter, Route, Routes, Link, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom'
 import { lazy, useEffect } from 'react'
 import Layout from './components/Layout'
 import Home from './pages/Home'
+import { activeTrack, trackHref } from './content/tracks'
+import { useProgress } from './state/progress'
 import './workshop.css'
+import './paths.css'
 
-const Path = lazy(() => import('./pages/Path'))
+const Paths = lazy(() => import('./pages/Paths'))
+const TrackRoute = lazy(() => import('./pages/TrackPage'))
 const OhmsLaw = lazy(() => import('./pages/OhmsLaw'))
 const ProjectRoute = lazy(() => import('./pages/ProjectPage'))
 const Glossary = lazy(() => import('./pages/Glossary'))
@@ -31,11 +35,27 @@ const LogicGates = lazy(() => import('./pages/LogicGates'))
 const Millis = lazy(() => import('./pages/Millis'))
 const Power = lazy(() => import('./pages/Power'))
 const Capacitors = lazy(() => import('./pages/Capacitors'))
+const Schematics = lazy(() => import('./pages/Schematics'))
+const Kirchhoff = lazy(() => import('./pages/Kirchhoff'))
+const Thevenin = lazy(() => import('./pages/Thevenin'))
+const Diodes = lazy(() => import('./pages/Diodes'))
+const Zener = lazy(() => import('./pages/Zener'))
+const Rectifiers = lazy(() => import('./pages/Rectifiers'))
+const Batteries = lazy(() => import('./pages/Batteries'))
+const Regulators = lazy(() => import('./pages/Regulators'))
+const Multimeter = lazy(() => import('./pages/Multimeter'))
+const Soldering = lazy(() => import('./pages/Soldering'))
+const FaultFinding = lazy(() => import('./pages/FaultFinding'))
+const BenchSafety = lazy(() => import('./pages/BenchSafety'))
 
 const Flashlight = lazy(() => import('./labs/Flashlight'))
 const FilterLab = lazy(() => import('./labs/FilterLab'))
 const Vision = lazy(() => import('./labs/Vision'))
 const LogicLab = lazy(() => import('./labs/LogicLab'))
+const CircuitAnalysis = lazy(() => import('./labs/CircuitAnalysis'))
+const PowerSupply = lazy(() => import('./labs/PowerSupply'))
+const PortablePower = lazy(() => import('./labs/PortablePower'))
+const FaultFinder = lazy(() => import('./labs/FaultFinder'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -43,6 +63,12 @@ function ScrollToTop() {
     window.scrollTo(0, 0)
   }, [pathname])
   return null
+}
+
+/** The path being followed, or the list if none is chosen yet. */
+function MyPath() {
+  const [p] = useProgress()
+  return <Navigate to={trackHref(activeTrack(p))} replace />
 }
 
 function NotFound() {
@@ -61,7 +87,9 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="path" element={<Path />} />
+          <Route path="path" element={<MyPath />} />
+          <Route path="paths" element={<Paths />} />
+          <Route path="paths/:id" element={<TrackRoute />} />
           <Route path="theory" element={<Library key="lessons" kind="lessons" />} />
           <Route path="projects" element={<Library key="projects" kind="projects" />} />
           <Route path="theory/ohms-law" element={<OhmsLaw />} />
@@ -83,6 +111,18 @@ export default function App() {
           <Route path="theory/millis" element={<Millis />} />
           <Route path="theory/power" element={<Power />} />
           <Route path="theory/capacitors" element={<Capacitors />} />
+          <Route path="theory/schematics" element={<Schematics />} />
+          <Route path="theory/kirchhoff" element={<Kirchhoff />} />
+          <Route path="theory/thevenin" element={<Thevenin />} />
+          <Route path="theory/diodes" element={<Diodes />} />
+          <Route path="theory/zener" element={<Zener />} />
+          <Route path="theory/rectifiers" element={<Rectifiers />} />
+          <Route path="theory/batteries" element={<Batteries />} />
+          <Route path="theory/regulators" element={<Regulators />} />
+          <Route path="theory/multimeter" element={<Multimeter />} />
+          <Route path="theory/soldering" element={<Soldering />} />
+          <Route path="theory/fault-finding" element={<FaultFinding />} />
+          <Route path="theory/bench-safety" element={<BenchSafety />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
           <Route path="pi/serial" element={<PiSerial />} />
@@ -90,6 +130,10 @@ export default function App() {
           <Route path="projects/active-filter" element={<FilterLab />} />
           <Route path="projects/vision-tracker" element={<Vision />} />
           <Route path="projects/logic-lab" element={<LogicLab />} />
+          <Route path="projects/circuit-analysis" element={<CircuitAnalysis />} />
+          <Route path="projects/power-supply" element={<PowerSupply />} />
+          <Route path="projects/portable-power" element={<PortablePower />} />
+          <Route path="projects/fault-finder" element={<FaultFinder />} />
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

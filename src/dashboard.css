@@ -35,7 +35,7 @@ main { outline: 0; }
 .profile summary { gap: 8px; color: var(--body); }
 .avatar { background: #e8e4ff; color: #5433d4; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-weight: 720; }
 .profile .popover-body { width: min(290px, 90vw); padding: 19px; top: calc(100% + 12px); overflow-wrap: anywhere; }
-.profile p, .course-aside .card p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
+.profile p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
 .profile form { padding: 16px 0; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .profile form div { margin-top: 6px; display: flex; gap: 8px; }
 .profile input { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
@@ -53,7 +53,7 @@ main { outline: 0; }
 .search-content a span { color: var(--muted); margin-left: auto; font-size: 12px; }
 .search-content [aria-selected="true"] a { background: var(--teal-soft); color: var(--teal-ink); }
 .page-heading, .section-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-.page-heading h1, .course-aside h1 { font-size: clamp(27px, 3vw, 32px); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.page-heading h1 { font-size: clamp(27px, 3vw, 32px); letter-spacing: -.045em; overflow-wrap: anywhere; }
 .page-heading .stack { gap: 8px; }
 .page.dashboard { padding-top: 27px; gap: 30px; }
 .dashboard .page-heading { margin-bottom: -10px; }
@@ -134,7 +134,7 @@ main { outline: 0; }
 .quick-concepts a > svg { margin-left: auto; }
 .topic-icon { height: 40px; width: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--teal-soft); color: var(--purple); flex-shrink: 0; }
 .topic-icon svg { width: 20px; }
-.quick-concepts small, .path-title small { display: block; color: var(--muted); font-size: 13px; font-weight: 450; margin-top: 5px; }
+.quick-concepts small { display: block; color: var(--muted); font-size: 13px; font-weight: 450; margin-top: 5px; }
 /* Project and concept libraries */
 .catalog { gap: 25px; }
 .filters { display: flex; gap: 12px; }
@@ -151,10 +151,6 @@ main { outline: 0; }
 .concept-meta { font-size: 13px; color: var(--muted); justify-content: flex-start; width: 100%; }
 .concept-meta span { margin-left: auto; }
 .practice-link { text-decoration: none; font-size: 13px; border-top: 1px solid var(--line); padding: 14px 0 16px; margin: 0 22px; display: flex; justify-content: space-between; gap: 10px; }
-.course-page { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 2fr); gap: clamp(24px, 2.6vw, 52px); align-items: start; }
-.course-aside { position: sticky; top: calc(var(--header-h) + 32px); }
-.course-aside .card { margin-top: 12px; }
-.course-aside .card p { margin: 0; }
 .path-count { display: flex; justify-content: space-between; font-size: 14px; }
 .path-count span { color: var(--purple); font-weight: 650; }
 .course-level { padding: 0; }
@@ -168,14 +164,6 @@ main { outline: 0; }
 .level-number { width: 43px; height: 43px; display: grid; place-items: center; font-size: 18px; color: var(--teal-ink); background: var(--teal-soft); border-radius: 13px; }
 .current .level-number { color: white; background: var(--purple); }
 .level-status { color: var(--muted); font-size: 13px; font-weight: 550; }
-.path-item { padding: 20px 24px; border-top: 1px solid var(--line); }
-.path-item > a { display: flex; gap: 18px; align-items: center; text-decoration: none; color: var(--ink); }
-.path-item > a:hover { color: var(--purple); }
-.path-item .cover { width: 80px; aspect-ratio: 1.32; border-radius: 11px; flex-shrink: 0; }
-.path-title { flex: 1; min-width: 0; font-size: 16px; letter-spacing: -.018em; }
-.path-concepts { display: flex; gap: 8px 18px; flex-wrap: wrap; margin: 10px 0 0 98px; }
-.path-concepts a { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--teal-ink); text-decoration: none; }
-.path-concepts a:hover { text-decoration: underline; }
 
 @media (max-width: 1130px) {
   .header-inner { gap: 30px; }
@@ -209,10 +197,6 @@ main { outline: 0; }
   .progress-overview { gap: 13px; }
   .spotlight-copy { width: 52%; }
   .spotlight-art { left: 52%; }
-  .course-page { display: flex; gap: 25px; align-items: stretch; }
-  .course-aside { position: static; }
-  .course-aside .card { margin-top: 0; }
-  .course-aside .card .btn { align-self: flex-start; }
 }
 @media (max-width: 680px) {
   :root { --header-h: 62px; }
@@ -253,13 +237,6 @@ main { outline: 0; }
   .level-description span { font-size: 13px; }
   .level-status { display: none; }
   .level-number { width: 32px; height: 32px; border-radius: 10px; font-size: 15px; }
-  .path-item { padding: 16px; }
-  .path-item > a { gap: 9px; }
-  .path-item .cover { width: 54px; aspect-ratio: 1; }
-  .path-title { font-size: 14px; }
-  .path-title small { font-size: 11.5px; }
-  .path-concepts { margin: 13px 0 0; }
-  .path-item .finished { font-size: 0; gap: 0; }
 }
 @media (max-width: 550px) {
   .spotlight { flex-direction: column-reverse; }
@@ -315,19 +292,10 @@ main { outline: 0; }
 
 /* Use the full window, with a consistent gutter from the header to the last row. */
 .dashboard .project-grid > :nth-child(n+5) { display: none; }
-.path-progress .cover { display: none; }
-.path-next { font: 760 18px var(--display); padding-top: 16px; border-top: 1px solid var(--line); }
-.path-description { display: none; }
 @media (min-width: 981px) {
   .dashboard .cover { aspect-ratio: auto; height: clamp(134px, min(12.5vw, 18.5dvh), 240px); }
-  .path-progress { position: relative; overflow: hidden; }
-  .path-progress .cover { display: block; margin: -24px -24px 6px; aspect-ratio: auto; height: clamp(136px,20dvh,236px); }
-  .path-progress .cover img { inset: 9% 12%; height: 82%; }
   .progress-overview { gap: clamp(16px,1.5vw,32px); }
   .catalog .project-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
-}
-@media (min-width: 1220px) {
-  .path-description { display: block; flex: 1; max-width: 50%; color: var(--body); font-size: 14px; line-height: 1.5; }
 }
 @media (min-width: 1460px) {
   .spotlight h2 { font-size: clamp(44px, 3vw, 55px); }

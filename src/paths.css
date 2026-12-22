@@ -1,0 +1,92 @@
+/* Learning paths */
+.paths-page { gap: 26px; }
+.paths-intro .lead { max-width: 78ch; }
+.track-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.track-card { padding: 0; overflow: hidden; box-shadow: var(--shadow); transition: box-shadow .18s ease, transform .18s ease; }
+.track-card:hover { box-shadow: 0 6px 18px #211e4c10; transform: translateY(-2px); }
+.track-card.active { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple); }
+.track-card > a { display: flex; flex-direction: column; height: 100%; color: var(--ink); text-decoration: none; }
+.track-card .cover { aspect-ratio: 2.35; }
+.track-glyph { position: absolute; left: 16px; top: 16px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: white; color: var(--purple); box-shadow: 0 1px 5px #20214314; }
+.track-copy { padding: 18px 20px 17px; display: flex; flex-direction: column; flex: 1; gap: 7px; }
+.track-copy h3 { font-size: 20px; letter-spacing: -.035em; }
+.track-copy p { font-size: 14.5px; line-height: 1.5; color: var(--body); margin-bottom: 8px; }
+.track-copy .card-bottom { gap: 10px; flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; }
+.track-kicker { font-size: 12.5px; font-weight: 620; color: var(--teal-ink); }
+.track-bar { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 650; color: var(--teal-ink); margin-bottom: 8px; }
+.track-bar .bar { flex: 1; height: 6px; }
+.paths-hint { font-size: 15px; line-height: 1.55; color: var(--body); padding: 18px 22px; }
+.paths-hint strong { color: var(--ink); }
+
+.track-hero h1 { font-size: clamp(31px, 3.2vw, 44px); letter-spacing: -.045em; margin: 12px 0 10px; }
+.track-hero .spotlight-label { text-decoration: none; }
+.track-hero .spotlight-label:hover { color: white; }
+.track-hero .spotlight-copy { width: 58%; }
+.track-hero .spotlight-copy p { max-width: 560px; }
+.track-hero .spotlight-art { left: 60%; }
+.track-hero .spotlight-meta span:first-child svg { color: #bfb9ea; }
+.track-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 380px); gap: 24px; align-items: start; }
+.unit-list { display: grid; gap: 14px; min-width: 0; }
+.unit-list h3 { letter-spacing: normal; }
+.course-level.complete .level-number { background: var(--good-soft); color: #087958; }
+.level-description .unit-mix { font-size: 13px; color: var(--muted); }
+.track-aside { display: grid; gap: 16px; position: sticky; top: calc(var(--header-h) + 22px); }
+.track-aside .card { padding: 20px 22px; }
+.track-aside h2 { font-size: 17px; letter-spacing: -.025em; }
+.track-aside p { font-size: 14px; line-height: 1.55; color: var(--body); }
+.outcomes { list-style: none; padding: 0; margin: 0; display: grid; gap: 11px; font-size: 14.5px; line-height: 1.45; }
+.outcomes li { display: flex; gap: 9px; }
+.outcomes svg { color: #0c7a58; margin-top: 2px; }
+.active-note { display: flex; gap: 7px; align-items: center; font-size: 13.5px; font-weight: 600; color: #087958; }
+
+/* A path's timeline: lessons lead into projects. */
+.track-rows { border-top: 1px solid var(--line); padding: 8px 12px 12px; display: grid; }
+.track-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 12px; border-radius: 12px; color: var(--ink); text-decoration: none; }
+.track-row:hover { background: #f5f4fc; color: var(--ink); }
+.track-row.next { background: var(--teal-soft); }
+.track-row > .cover { width: 72px; height: auto; aspect-ratio: 1.32; border-radius: 11px; }
+.dashboard .track-row > .cover { height: 54px; }
+.track-row > .topic-icon { justify-self: center; background: white; border: 1px solid #ddd7fb; z-index: 1; }
+.track-row:not(:last-child)::after { content: ''; position: absolute; left: 47px; bottom: -13px; height: 26px; width: 2px; background: #ddd7fb; }
+.track-row-copy { display: grid; gap: 3px; min-width: 0; }
+.track-row strong { font-size: 16px; letter-spacing: -.018em; }
+.track-row.project strong { font-family: var(--display); font-weight: 800; }
+.track-kind { font-size: 12.5px; color: var(--muted); font-weight: 550; }
+.track-row.next .track-kind { color: var(--body); }
+.track-row.project .track-kind { color: #96400a; }
+.track-row-blurb { font-size: 14px; line-height: 1.45; color: var(--body); }
+.next-pill { display: inline-flex; align-items: center; gap: 5px; background: var(--purple); color: white; font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 99px; white-space: nowrap; }
+
+/* The path on the dashboard and beside a lesson */
+.upcoming { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; padding: 12px; }
+.upcoming .track-row::after { display: none; }
+.lesson-unit { padding: 18px 12px 12px; }
+.lesson-unit h3 { font: 700 15px/1.35 'Inter Variable', sans-serif; padding: 0 9px 10px; letter-spacing: 0; }
+.lesson-unit h3 a { display: block; font-size: 12.5px; font-weight: 600; text-decoration: none; margin-bottom: 4px; }
+.lesson-unit > a { display: flex; align-items: center; gap: 10px; padding: 8px 9px; border-radius: 9px; font-size: 13.5px; line-height: 1.35; color: var(--body); text-decoration: none; min-height: 36px; }
+.lesson-unit > a:hover, .lesson-unit > a[aria-current='page'] { background: var(--teal-soft); color: var(--teal-ink); }
+.lesson-unit > a[aria-current='page'] { font-weight: 650; }
+.lesson-unit > a svg { color: var(--purple); }
+.lesson-unit > a.done svg { color: #0c7a58; }
+.ide-title .track-crumb { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1130px) { .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } }
+@media (max-width: 980px) {
+  .track-body { display: flex; flex-direction: column; align-items: stretch; }
+  .track-aside { position: static; }
+  .upcoming { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .track-grid { grid-template-columns: minmax(0, 1fr); }
+  .track-rows { padding: 6px; }
+  .track-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 11px; padding: 10px 8px; }
+  .track-row > .cover, .dashboard .track-row > .cover { width: 48px; height: 48px; aspect-ratio: 1; }
+  .track-row:not(:last-child)::after { left: 31px; }
+  .track-row strong { font-size: 15px; }
+  .track-row-blurb { display: none; }
+  .track-row .finished > span { display: none; }
+}
+@media (max-width: 550px) {
+  .track-hero .spotlight-copy { width: 100%; }
+  .track-hero .spotlight-art { left: auto; }
+}
