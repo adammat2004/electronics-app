@@ -43,7 +43,7 @@ export default function Comparators() {
         <Slide label="Threshold" value={threshold} min={.5} max={4.5} step={.1} unit="V" onChange={setThreshold} />
         <Pick label="Hysteresis" value={gap} options={[[0, 'None'], [.1, '0.1 V'], [.5, '0.5 V'], [1, '1 V']] as const} onChange={setGap} />
       </div>
-      <Metrics items={[['Lamp switches', `${switches} times`, switches === 2 ? 'good' : switches > 2 ? 'bad' : undefined], ['On below', `${(threshold - gap / 2).toFixed(2)} V`], ['Off above', `${(threshold + gap / 2).toFixed(2)} V`]]} />
+      <Metrics items={[['Lamp switches', `${switches} ${switches === 1 ? 'time' : 'times'}`, switches === 2 ? 'good' : switches > 2 ? 'bad' : undefined], ['On below', `${(threshold - gap / 2).toFixed(2)} V`], ['Off above', `${(threshold + gap / 2).toFixed(2)} V`]]} />
       <p className="lab-note">The yellow strip at the bottom shows when the lamp is on. {gap === 0 && switches > 2 ? 'Gaps in it are the lamp flickering.' : ''}</p>
     </TryIt>
     <Prose>

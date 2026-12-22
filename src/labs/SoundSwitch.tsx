@@ -69,7 +69,7 @@ export default function SoundSwitch() {
     </ol>
     <p>The diode takes about 0.6 V off the envelope, so set the threshold lower than in the simulator. <a href="https://www.microchip.com/en-us/product/MCP6002" target="_blank" rel="noreferrer">MCP6002 datasheet</a></p>
   </>}>
-    <Plot x={[0, 400]} y={[0, 5]} xTicks={[[0, '0'], [200, '200'], [400, '400 ms']]} yTicks={[[0, '0 V'], [2.5, '2.5 V'], [5, '5 V']]}
+    <div className="plot-pair"><Plot x={[0, 400]} y={[0, 5]} xTicks={[[0, '0'], [200, '200'], [400, '400 ms']]} yTicks={[[0, '0 V'], [2.5, '2.5'], [5, '5 V']]}
       label={`Amplified sound: talking, then a clap that swings ${m.swing.toFixed(2)} volts. Threshold ${s.threshold} volts. The output pulses ${m.speechPulses} times for talking and ${m.clapPulses} times for the clap.`}
       lines={[
         { label: 'Amplified sound', color: s.envelope ? '#6d6a9a' : '#50efc7', points: at(m.amp) },
@@ -81,7 +81,7 @@ export default function SoundSwitch() {
         <g fontSize="15" fontWeight="600" fill="#e6e5f4" textAnchor="middle"><text x={sx(90)} y={sy(.35)}>Talking</text><text x={sx(CLAP_AT * 1000 + 45)} y={sy(.35)}>Clap</text></g>
       </>}
     </Plot>
-    <Plot x={[0, 400]} y={[-.1, 1.2]} xTicks={[[0, '0'], [200, '200'], [400, '400 ms']]} yTicks={[[0, 'Off'], [1, 'On']]} label="Comparator output over time" lines={[{ label: 'Comparator output', color: '#ff8a7d', points: at(m.out.map(Number)) }]} />
+    <Plot x={[0, 400]} y={[-.1, 1.2]} xTicks={[[0, '0'], [200, '200'], [400, '400 ms']]} yTicks={[[0, 'Off'], [1, 'On']]} label="Comparator output over time" lines={[{ label: 'Comparator output', color: '#ff8a7d', points: at(m.out.map(Number)) }]} /></div>
     <div className="lab-controls">
       <Pick label="Bias" value={s.bias} options={[[0, '0 V'], [1, '1 V'], [2.5, '2.5 V'], [4, '4 V']] as const} onChange={bias => change({ bias })} />
       <Pick label="Feedback resistor (RF)" value={s.rf} options={[[10, '10 kΩ'], [47, '47 kΩ'], [100, '100 kΩ'], [1000, '1 MΩ']] as const} onChange={rf => change({ rf })} />

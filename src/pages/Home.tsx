@@ -78,7 +78,7 @@ export default function Home() {
   const next: TrackItem | undefined = track ? nextInTrack(track, p) : suggested && { kind: 'project', id: suggested.id, item: suggested }
   const project = next?.kind === 'project' ? next.item : undefined
   const upcoming = track ? trackItems(track).filter(x => !p.done[x.id] && x.id !== next?.id).slice(0, 4) : []
-  const projects = ['traffic-light', 'guessing-game', 'pi-blink', 'power-supply', 'servo-dial', 'vision-tracker', 'fault-finder', 'weather', 'night-light', 'reaction-timer']
+  const projects = ['traffic-light', 'guessing-game', 'rover', 'power-supply', 'pi-blink', 'circuit-board', 'servo-dial', 'vision-tracker', 'fault-finder', 'weather', 'night-light', 'reaction-timer']
     .filter(id => id !== next?.id).slice(0, 6).map(id => projectById(id)!)
   const concepts = project ? relatedConcepts(project).slice(0, 3) : CONCEPTS.slice(0, 3)
   return (

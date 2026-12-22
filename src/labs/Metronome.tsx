@@ -123,7 +123,7 @@ export default function Metronome() {
       </g>
       <text x="290" y="112" textAnchor="middle" style={{ fill: 'white', fontSize: 22 }}>555</text>
       <text x="106" y="58" textAnchor="end">4.7 kΩ</text><text x="90" y="122" textAnchor="end">{(settings.rb / 1000).toFixed(0)} kΩ</text><text x="106" y="170" textAnchor="end">{s.uF === .022 ? '22 nF' : `${s.uF} µF`}</text>
-      <text x="24" y="14" className="small">9 V</text>
+      <text x="32" y="42" className="small">9 V</text>
       <rect x="400" y="96" width="34" height="16" rx="3" fill="#D9B98A" /><path d="M434 104H470" stroke={WIRE} strokeWidth="3" />
       <g className={m.hz > 12 ? undefined : 'beat'} style={{ animationDuration: `${m.period}s` }}>
         <circle cx="470" cy="152" r="34" fill="#ff6a5f" opacity=".3" className="halo" /><circle cx="470" cy="152" r="20" fill="#ff5548" stroke="#b32b22" strokeWidth="2.5" />

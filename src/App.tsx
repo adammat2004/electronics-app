@@ -47,6 +47,23 @@ const Multimeter = lazy(() => import('./pages/Multimeter'))
 const Soldering = lazy(() => import('./pages/Soldering'))
 const FaultFinding = lazy(() => import('./pages/FaultFinding'))
 const BenchSafety = lazy(() => import('./pages/BenchSafety'))
+const AcSignals = lazy(() => import('./pages/AcSignals'))
+const Inductors = lazy(() => import('./pages/Inductors'))
+const Impedance = lazy(() => import('./pages/Impedance'))
+const Transformers = lazy(() => import('./pages/Transformers'))
+const DistanceSensors = lazy(() => import('./pages/DistanceSensors'))
+const Relays = lazy(() => import('./pages/Relays'))
+const StepperMotors = lazy(() => import('./pages/StepperMotors'))
+const HBridges = lazy(() => import('./pages/HBridges'))
+const PixelDisplays = lazy(() => import('./pages/PixelDisplays'))
+const OpAmps = lazy(() => import('./pages/OpAmps'))
+const Comparators = lazy(() => import('./pages/Comparators'))
+const Timer555Lesson = lazy(() => import('./pages/Timer555Lesson'))
+const FlipFlops = lazy(() => import('./pages/FlipFlops'))
+const Mosfets = lazy(() => import('./pages/Mosfets'))
+const Feedback = lazy(() => import('./pages/Feedback'))
+const PcbDesign = lazy(() => import('./pages/PcbDesign'))
+const WebRequests = lazy(() => import('./pages/WebRequests'))
 
 const CodeLesson = lazy(() => import('./pages/CodeLesson'))
 const CodeProject = lazy(() => import('./pages/CodeProject'))
@@ -58,6 +75,13 @@ const CircuitAnalysis = lazy(() => import('./labs/CircuitAnalysis'))
 const PowerSupply = lazy(() => import('./labs/PowerSupply'))
 const PortablePower = lazy(() => import('./labs/PortablePower'))
 const FaultFinder = lazy(() => import('./labs/FaultFinder'))
+const PowerGrid = lazy(() => import('./labs/PowerGrid'))
+const RadioTuner = lazy(() => import('./labs/RadioTuner'))
+const Metronome = lazy(() => import('./labs/Metronome'))
+const BitMemory = lazy(() => import('./labs/BitMemory'))
+const SoundSwitch = lazy(() => import('./labs/SoundSwitch'))
+const SteadyArm = lazy(() => import('./labs/SteadyArm'))
+const CircuitBoard = lazy(() => import('./labs/CircuitBoard'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -125,6 +149,23 @@ export default function App() {
           <Route path="theory/soldering" element={<Soldering />} />
           <Route path="theory/fault-finding" element={<FaultFinding />} />
           <Route path="theory/bench-safety" element={<BenchSafety />} />
+          <Route path="theory/ac-signals" element={<AcSignals />} />
+          <Route path="theory/inductors" element={<Inductors />} />
+          <Route path="theory/impedance" element={<Impedance />} />
+          <Route path="theory/transformers" element={<Transformers />} />
+          <Route path="theory/distance-sensors" element={<DistanceSensors />} />
+          <Route path="theory/relays" element={<Relays />} />
+          <Route path="theory/stepper-motors" element={<StepperMotors />} />
+          <Route path="theory/h-bridges" element={<HBridges />} />
+          <Route path="theory/pixel-displays" element={<PixelDisplays />} />
+          <Route path="theory/op-amps" element={<OpAmps />} />
+          <Route path="theory/comparators" element={<Comparators />} />
+          <Route path="theory/timer-555" element={<Timer555Lesson />} />
+          <Route path="theory/flip-flops" element={<FlipFlops />} />
+          <Route path="theory/mosfets" element={<Mosfets />} />
+          <Route path="theory/feedback" element={<Feedback />} />
+          <Route path="theory/pcb-design" element={<PcbDesign />} />
+          <Route path="theory/web-requests" element={<WebRequests />} />
           <Route path="theory/:id" element={<CodeLesson />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
@@ -137,6 +178,13 @@ export default function App() {
           <Route path="projects/power-supply" element={<PowerSupply />} />
           <Route path="projects/portable-power" element={<PortablePower />} />
           <Route path="projects/fault-finder" element={<FaultFinder />} />
+          <Route path="projects/power-grid" element={<PowerGrid />} />
+          <Route path="projects/radio-tuner" element={<RadioTuner />} />
+          <Route path="projects/metronome" element={<Metronome />} />
+          <Route path="projects/bit-memory" element={<BitMemory />} />
+          <Route path="projects/sound-switch" element={<SoundSwitch />} />
+          <Route path="projects/steady-arm" element={<SteadyArm />} />
+          <Route path="projects/circuit-board" element={<CircuitBoard />} />
           {['launch-countdown', 'morse-lamp', 'guessing-game', 'sensor-log'].map(id => <Route key={id} path={`projects/${id}`} element={<CodeProject key={id} id={id} />} />)}
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />

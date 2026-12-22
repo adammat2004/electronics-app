@@ -11,9 +11,10 @@ const COPPER: Record<Layer, string> = { top: '#ff6b5e', bottom: '#58a8ff' }
 const S = 30, PAD = 28 // pixels per grid step, margin
 const at = ([c, r]: Pt) => [PAD + c * S, PAD + 22 + r * S] as const
 const same = (a: Pt, b: Pt) => a[0] === b[0] && a[1] === b[1]
-/** The outlines printed on the board: label, then column and row of two corners. */
-const PARTS: [string, number, number, number, number][] = [
-  ['J1 power', .4, 1.4, 1.6, 4.6], ['R1', 5.7, .7, 8.3, 1.3], ['D1', 8.4, 3.4, 11.6, 4.6], ['Q1', 11.4, 7.4, 14.6, 8.6], ['J2 motor', 14.4, 1.4, 15.6, 4.6], ['J3', 10.4, -.6, 12.6, .6],
+/** The outlines printed on the board, in columns and rows, and where each label goes. */
+const PARTS: [name: string, x1: number, y1: number, x2: number, y2: number, labelX: number, labelY: number, anchor: 'start' | 'middle' | 'end'][] = [
+  ['J1 power', .4, 1.4, 1.6, 4.6, .4, 1.15, 'start'], ['R1', 5.7, .7, 8.3, 1.3, 7, 1.15, 'middle'], ['D1', 8.4, 3.4, 11.6, 4.6, 8.2, 4.1, 'end'],
+  ['Q1', 11.4, 7.4, 14.6, 8.6, 11.2, 8.1, 'end'], ['J2 motor', 14.4, 1.4, 15.6, 4.6, 15.8, 1.15, 'end'], ['J3', 10.4, -.6, 12.6, .6, 10.2, .1, 'end'],
 ]
 
 export default function CircuitBoard() {
@@ -150,8 +151,8 @@ export default function CircuitBoard() {
       {draft && <path d={`M${draft.pts.map(p => at(p).join(' ')).join('L')}${draft.pts.length === 1 ? 'l0 .1' : ''}`} fill="none" stroke="#ffd166" strokeWidth={Math.max(4, s.width / 2.54 * S)} strokeLinecap="round" strokeLinejoin="round" />}
       {vias(s.tracks).map(v => { const [x, y] = at(v.at); return <g key={v.at.join()}><circle cx={x} cy={y} r="7" fill="#e3bb4f" /><circle cx={x} cy={y} r="3.2" fill="#0a2d22" /></g> })}
       {PADS.map(p => { const [x, y] = at(p.at); return <g key={p.id}><title>{p.name}: {p.net}</title><circle cx={x} cy={y} r="10" fill="#e3bb4f" /><circle cx={x} cy={y} r="4.2" fill="#0a2d22" />
-        <text x={x} y={p.at[1] === 0 || p.id.startsWith('Q1') && p.id !== 'Q1.G' ? y - 14 : y + 23} textAnchor={p.id === 'Q1.S' ? 'start' : 'middle'} className="pcb-net">{p.net}</text></g> })}
-      {PARTS.map(([name, a, b, , d]) => { const [x, y] = at([a, name === 'J1 power' || name === 'J2 motor' || name === 'R1' ? b : d]); return <text key={name} x={name === 'J2 motor' ? x - 12 : name === 'J3' ? x - 6 : x} y={name === 'R1' ? y + 14 : name.startsWith('J1') || name.startsWith('J2') ? y - 8 : name === 'J3' ? y - 24 : y + (name === 'Q1' ? 16 : 26)} textAnchor={name === 'J3' ? 'end' : 'start'} dx={name === 'R1' ? 28 : 0} className="pcb-part">{name}</text> })}
+        <text x={p.id === 'J3.1' ? x + 7 : p.id === 'J3.2' ? x - 7 : x} y={p.id === 'Q1.G' || p.id === 'Q1.S' ? y - 23 : y + 31} textAnchor="middle" className="pcb-net">{p.net}</text></g> })}
+      {PARTS.map(([name, , , , , dx, dy, anchor]) => { const [x, y] = at([dx, dy]); return <text key={name} x={x} y={y} textAnchor={anchor} className="pcb-part">{name}</text> })}
       {faults.map(f => { const [x, y] = at(f.at); return <circle key={f.text} cx={x} cy={y} r="16" fill="none" stroke="#fff200" strokeWidth="3" /> })}
       <circle cx={at(cursor)[0]} cy={at(cursor)[1]} r="13" fill="none" stroke="white" strokeWidth="1.8" className="pcb-cursor" />
       {Array.from({ length: COLS * ROWS }, (_, i) => { const p: Pt = [i % COLS, Math.floor(i / COLS)]; const [x, y] = at(p); return <rect key={i} data-at={p.join()} x={x - S / 2} y={y - S / 2} width={S} height={S} fill="transparent" style={{ cursor: 'crosshair' }} onClick={() => click(p)} /> })}

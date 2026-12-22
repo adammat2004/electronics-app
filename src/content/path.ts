@@ -58,6 +58,23 @@ export const CONCEPTS = [
   concept('python-lists', 'Lists and dictionaries', 'Store many values, look them up and loop over them.', 18),
   concept('python-errors', 'Python errors and testing', 'Read error messages, survive bad input and check your work.', 12),
   concept('bench-safety', 'Electrical safety', 'Decide what is safe to work on and what to leave alone.', 8),
+  concept('ac-signals', 'AC, frequency and phase', 'Shape a wave and see what 50 Hz and 230 V really mean.', 10),
+  concept('inductors', 'Inductors', 'Watch a coil fight a change in current, and tame its voltage spike.', 10),
+  concept('impedance', 'Impedance and resonance', 'See how coils and capacitors resist some frequencies more than others.', 12),
+  concept('transformers', 'Transformers', 'Turn one AC voltage into another with two coils that never touch.', 10),
+  concept('distance-sensors', 'Distance and motion sensors', 'Time an echo to measure distance, and spot a person by their heat.', 10),
+  concept('relays', 'Relays', 'Use a tiny current to work a switch for a much bigger one.', 10),
+  concept('stepper-motors', 'Stepper motors', 'Turn a motor in exact steps by switching its coils yourself.', 10),
+  concept('h-bridges', 'H-bridges and motor drivers', 'Reverse a motor with four switches, without shorting the battery.', 10),
+  concept('pixel-displays', 'Pixels and OLED displays', 'Light any dot on a screen and see how the picture fits in memory.', 10),
+  concept('op-amps', 'Op-amps', 'Make a tiny sensor signal a hundred times bigger.', 10),
+  concept('comparators', 'Comparators and hysteresis', 'Turn a wobbly voltage into one clean decision.', 10),
+  concept('timer-555', 'The 555 timer', 'Blink, beep and time things with one classic chip and no code.', 10),
+  concept('flip-flops', 'Flip-flops and memory', 'Store a bit, then see how counters and memory are made.', 12),
+  concept('mosfets', 'MOSFETs', 'Switch amps from a pin, and pick a part that stays cool.', 10),
+  concept('feedback', 'Feedback and PID control', 'Measure, compare and correct to hold a temperature steady.', 12),
+  concept('pcb-design', 'Designing a circuit board', 'Go from breadboard to a board you can order.', 12),
+  concept('web-requests', 'Web requests', 'Send HTTP requests to a board and read what it answers.', 10),
 ]
 
 export type Concept = typeof CONCEPTS[number]
@@ -97,11 +114,14 @@ export const LEVELS = [
     project('buzzer-counter', 'Buzzer and 7-segment counter', 'Count button presses on a 7-segment display and beep with tone().', 'Arduino', 30, 5, 'peach', ['binary', 'pullups', 'digital-pins'], 'tone(), arrays, 7-segment display, piezo buzzer'),
     project('crossing', 'Pedestrian crossing', 'Add a WAIT button to the traffic light that answers instantly, using millis() instead of delay().', 'Arduino', 35, 6, 'mint', ['millis', 'pullups', 'capacitors'], 'millis(), debouncing, state machines'),
     project('shift-register', 'Eight LEDs, three pins', 'Use a 74HC595 shift register to drive eight LEDs and count in binary.', 'Arduino', 35, 5, 'sky', ['binary', 'logic-gates'], '74HC595, shiftOut(), bytes, bit maths'),
+    project('metronome', 'Metronome', 'Build a beat you can hear with a 555 timer, then tune it to a musical note.', 'Circuits', 30, 5, 'lemon', ['timer-555', 'capacitors'], '555 timer, duty cycle, frequency, sound'),
+    project('bit-memory', 'One-bit memory', 'Make a circuit that remembers, then grow it into a register and a counter.', 'Circuits', 25, 5, 'pink', ['flip-flops', 'logic-gates', 'binary'], 'Latch, flip-flop, register, counter, clock'),
   ]),
   level('Sensors and analog', 'Intermediate', 'Turn changes in light, heat and position into useful readings.', [
     project('dimmer', 'Potentiometer dimmer', 'Use a dial to control the brightness of an LED.', 'Arduino', 25, 5, 'peach', ['dividers', 'analog-read', 'pwm'], 'Analog input, mapping values'),
     project('night-light', 'Automatic night light', 'Make a light that switches on as the room gets dark.', 'Arduino', 30, 6, 'lemon', ['dividers', 'analog-read', 'pwm'], 'Light sensor, voltage dividers, thresholds'),
     project('thermometer', 'Digital thermometer', 'Convert a sensor voltage into degrees and trigger a warning light.', 'Arduino', 30, 5, 'pink', ['analog-read', 'datasheets'], 'TMP36, temperature, serial data'),
+    project('parking-sensor', 'Parking sensor', 'Measure distance with sound and beep faster as something gets closer.', 'Arduino', 30, 5, 'sky', ['distance-sensors', 'digital-pins'], 'HC-SR04 ultrasonic sensor, pulseIn(), tone()'),
   ]),
   level('Learn Python', 'Beginner', 'Start again from zero in Python, the language of the Raspberry Pi.', [
     project('guessing-game', 'Number guessing game', 'Write a game that picks a secret number and gives you five tries to find it.', 'Programming', 25, 5, 'sky', ['python-basics', 'python-decisions', 'python-loops'], 'Python, learn to code, input, while loops, random, beginner programming'),
@@ -117,15 +137,29 @@ export const LEVELS = [
     project('portable-power', 'Battery-powered sensor', 'Choose a battery and regulator that keep a wireless sensor running for months.', 'Circuits', 30, 5, 'mint', ['power', 'batteries', 'regulators'], 'Battery life, lithium, sleep current, LDO, buck converter'),
     project('servo-dial', 'Servo motor control', 'Turn a dial to control a servo motor’s position in real time.', 'Arduino', 35, 5, 'peach', ['motor-power', 'analog-read', 'dividers'], 'Servo pulses, angles, mapping values'),
     project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 40, 5, 'mint', ['transistors', 'diodes', 'motor-power', 'pwm', 'power'], 'Transistors, flyback diodes, motor control'),
+    project('security-light', 'Security light', 'Switch a 12 V lamp with a relay when someone walks past in the dark.', 'Arduino', 35, 5, 'lemon', ['distance-sensors', 'relays', 'dividers', 'millis'], 'PIR motion sensor, relay module, millis()'),
+    project('turntable', 'Photo turntable', 'Turn an object to eight exact angles with a stepper motor.', 'Arduino', 30, 5, 'lilac', ['stepper-motors', 'motor-power'], '28BYJ-48 stepper, ULN2003, Stepper library'),
+    project('rover', 'Obstacle-avoiding rover', 'Program a two-wheeled robot that explores a room without hitting anything.', 'Arduino', 45, 5, 'pink', ['mosfets', 'h-bridges', 'distance-sensors', 'motor-power', 'pwm'], 'TB6612 motor driver, H-bridge, robot, functions'),
+  ]),
+  level('AC and magnetics', 'Intermediate', 'Work with currents that alternate, and with the magnetic fields they make.', [
+    project('power-grid', 'Power a village', 'Send 100 kW down a long cable and use transformers to waste almost none of it.', 'Circuits', 30, 5, 'mint', ['ac-signals', 'transformers', 'power'], 'AC, transformers, power lines, losses'),
+    project('radio-tuner', 'Radio tuner', 'Tune a coil and capacitor to a station and turn its wave back into sound.', 'Circuits', 35, 5, 'lilac', ['ac-signals', 'inductors', 'impedance', 'capacitors', 'diodes'], 'Resonance, LC circuit, AM radio, Q factor'),
   ]),
   level('Connected devices', 'Advanced', 'Capture precise timings, connect displays and serve live data.', [
     project('reaction-timer', 'Reaction timer', 'Time your reflexes and save your best score with an interrupt.', 'Arduino', 35, 5, 'lemon', ['interrupts', 'pullups'], 'Interrupts, millis, functions'),
     project('weather', 'Weather station', 'Display temperature, humidity and pressure on an LCD.', 'Arduino', 45, 6, 'lilac', ['i2c-spi', 'datasheets'], 'BME280, LCD, I2C bus'),
+    project('oled-gauge', 'OLED gauge', 'Draw a live number and bar on a tiny graphic screen.', 'Arduino', 35, 5, 'sky', ['pixel-displays', 'i2c-spi', 'analog-read'], 'SSD1306 OLED, graphics, frame buffer, I2C'),
+    project('wifi-lamp', 'Wi-Fi lamp', 'Turn an ESP32 into a web server and switch a lamp from any phone at home.', 'Arduino', 40, 5, 'peach', ['wifi-boards', 'web-requests', 'analog-read'], 'ESP32, Wi-Fi, web server, HTTP'),
     project('pi-dashboard', 'Home weather dashboard', 'Build a Python web server to share live readings over Wi-Fi.', 'Raspberry Pi', 50, 6, 'mint', ['wifi-boards', 'i2c-spi', 'pi-serial'], 'Python, Flask, sensor data'),
   ]),
   level('Signals and computer vision', 'Advanced', 'Separate signal from noise in a circuit and in a camera frame.', [
+    project('sound-switch', 'Clap switch', 'Amplify a microphone and get one clean pulse from every clap.', 'Circuits', 35, 5, 'peach', ['op-amps', 'comparators', 'dividers', 'capacitors'], 'Op-amp, comparator, hysteresis, envelope, microphone'),
     project('active-filter', 'Active low-pass filter', 'Design an op-amp circuit to remove noise from a sensor signal.', 'Circuits', 45, 5, 'sky', ['capacitors', 'dividers', 'datasheets', 'analog-read'], 'RC filter, capacitor, op-amp, oscilloscope'),
     project('vision-tracker', 'Object tracking', 'Use computer vision to track a moving ball with a Pi camera.', 'Raspberry Pi', 60, 5, 'lilac', ['python-gpio', 'arduino-vs-pi'], 'Computer vision, OpenCV, Python, HSV, image processing, camera'),
+  ]),
+  level('Control and circuit boards', 'Advanced', 'Make a machine correct itself, then turn a circuit into a real board.', [
+    project('steady-arm', 'Steady robot arm', 'Tune P, I and D until an arm holds its position, even with a weight on it.', 'Circuits', 35, 5, 'sky', ['feedback', 'motor-power'], 'PID, control loop, overshoot, robot arm'),
+    project('circuit-board', 'Design a circuit board', 'Route a two-layer board for a motor switch and pass the design rule check.', 'Circuits', 40, 5, 'mint', ['schematics', 'pcb-design'], 'PCB, KiCad, tracks, vias, ground plane, Gerber'),
   ]),
 ].map((l, i) => ({ ...l, n: i + 1, projects: l.projects.map(p => ({ ...p, level: i + 1, difficulty: l.difficulty })) }))
 

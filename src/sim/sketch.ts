@@ -1080,7 +1080,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
   const oleds = new Map<string, { addr: number | null; buf: PixelBuffer; text: string }>()
   // ----- ESP32 Wi-Fi -----
   let wifiFrom: number | null = null
-  const online = () => wifiFrom !== null && Date.now() - wifiFrom >= WIFI_JOIN_MS
+  const time = cb.clock ?? REAL_TIME
+  const online = () => wifiFrom !== null && time.now() - wifiFrom >= WIFI_JOIN_MS
   const routes = new Map<string, string>()
   let serverUp = false
   let reply: WebResponse | null = null
@@ -1124,8 +1125,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     }
   }
   const warned = new Set<string>()
-  const clock = cb.clock ?? REAL_TIME
-  const start = clock.now()
+  const start = time.now()
   let stopped = false
   let timer: number | undefined
 
@@ -1225,8 +1225,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
         if (e.user) return runSync(callUser(e), 'value')
         const a = e.args.map(evalE)
         switch (e.name) {
-          case 'millis': return clock.now() - start
-          case 'micros': return (clock.now() - start) * 1000
+          case 'millis': return time.now() - start
+          case 'micros': return (time.now() - start) * 1000
           case 'digitalPinToInterrupt': return a[0] === 2 ? 0 : a[0] === 3 ? 1 : -1
           case 'bitRead': return (Math.trunc(a[0]) >> Math.trunc(a[1])) & 1
           case 'analogRead': return analogIn(a[0], e.line)
@@ -1243,7 +1243,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           }
           case 'WiFi.begin':
             needWifi(e.line, 'WiFi')
-            wifiFrom = Date.now()
+            wifiFrom = time.now()
             return 0
           case 'WiFi.status':
             needWifi(e.line, 'WiFi')
@@ -1693,7 +1693,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           cb.onPins({ ...pins })
           if (args[2]) {
             const ms = Math.trunc(evalE(args[2]))
-            clock.later(() => {
+            time.later(() => {
               if (!stopped && pins[pin]?.tone === hz) {
                 pins[pin] = { ...pins[pin], tone: undefined, high: false }
                 cb.onPins({ ...pins })
@@ -1847,7 +1847,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           passDelay = 0
           gen = top(program.loop)
           if (fast) {
-            timer = clock.later(step, 10)
+            timer = time.later(step, 10)
             return
           }
           continue
@@ -1857,11 +1857,11 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           cb.onLine?.(y.line)
         } else {
           passDelay += y.delay
-          timer = clock.later(step, y.delay)
+          timer = time.later(step, y.delay)
           return
         }
       }
-      timer = clock.later(step, 10)
+      timer = time.later(step, 10)
     } catch (e) {
       if (e instanceof RuntimeError) {
         stopped = true
@@ -1874,15 +1874,15 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
   return {
     stop: () => {
       stopped = true
-      if (timer !== undefined) clock.cancel(timer)
+      if (timer !== undefined) time.cancel(timer)
       clearInterval(isrTimer)
       queue.splice(0).forEach((job) => job.done({ status: 503, body: '<p>The board stopped.</p>' }))
     },
     request: (path) => {
       if (!serverUp || stopped) return null
       return new Promise((resolve) => {
-        const job = { path, done: (r: WebResponse) => { clearTimeout(timeout); resolve(r) } }
-        const timeout = setTimeout(() => {
+        const job = { path, done: (r: WebResponse) => { time.cancel(timeout); resolve(r) } }
+        const timeout = time.later(() => {
           queue.splice(queue.indexOf(job), 1)
           resolve({ status: 504, body: '<p>The board didn’t answer. Is server.handleClient() running in loop()?</p>' })
         }, 5000)

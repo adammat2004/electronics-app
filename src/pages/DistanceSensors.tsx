@@ -30,7 +30,7 @@ export default function DistanceSensors() {
     ]}>
       <svg className="lab-diagram" viewBox="0 0 480 190" role="img" aria-label={`Sensor facing a wall ${cm} centimetres away, tilted ${tilt} degrees. ${heard ? `Echo ${echo} microseconds.` : 'No echo returns.'}`}>
         <rect x="22" y="58" width="34" height="74" rx="5" fill="#1d6fb8" /><rect x="54" y="64" width="16" height="26" rx="4" fill="#b9bfc8" /><rect x="54" y="100" width="16" height="26" rx="4" fill="#b9bfc8" />
-        <g fill="none" stroke="#6046e8" strokeWidth="2.5" strokeLinecap="round">{[24, 44, 64].map(r => <path key={r} d={`M${72 + r * .95} ${77 - r * .3}A${r} ${r} 0 0 1 ${72 + r * .95} ${77 + r * .3}`} />)}</g>
+        <g fill="none" stroke="#6046e8" strokeWidth="2.5" strokeLinecap="round">{[24, 44, 64].filter(r => 72 + r * 1.3 < wall - 10).map(r => <path key={r} d={`M${72 + r * .95} ${77 - r * .3}A${r} ${r} 0 0 1 ${72 + r * .95} ${77 + r * .3}`} />)}</g>
         <path d={`M76 78L${wall - 8} 92`} stroke="#6046e8" strokeWidth="2" strokeDasharray="6 6" />
         <path d={tilt <= 25 ? `M${wall - 8} 98L78 112` : `M${wall - 8} 98L${wall - 80} ${98 + tilt * 1.5}`} stroke={heard ? '#0c7a58' : '#c0392b'} strokeWidth="2.5" strokeDasharray="6 6" opacity={cm > 400 ? .3 : 1} />
         <rect x={wall - 8} y="36" width="16" height="118" rx="3" fill="#a8754f" transform={`rotate(${-tilt} ${wall} 95)`} />

@@ -96,3 +96,8 @@
 @media (prefers-reduced-motion: reduce) { .spin, .walker { animation: none; } .walker { transform: translate(300px, 120px); } }
 .request-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font: 15px var(--mono); }
 .request-bar input { flex: 1; min-width: 130px; min-height: 44px; font: inherit; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 9px; }
+.plot-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+@media (min-width: 961px) { .lab-workspace > .lab-bench > .plot svg { max-height: 34dvh; } .lab-workspace > .lab-bench > .lab-diagram:not(.pcb) { max-height: 40dvh; } }
+.prose table { border-collapse: collapse; font-size: 15px; line-height: 1.45; width: 100%; background: white; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 9px 13px; text-align: left; }
+.prose th { background: var(--soft); font-weight: 650; }

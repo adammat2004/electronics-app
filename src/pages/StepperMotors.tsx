@@ -52,7 +52,7 @@ export default function StepperMotors() {
         <circle cx="240" cy="135" r="9" fill="#23263d" />
       </svg>
       <div className="switch-row">{COILS.map((c, i) => <button key={c} type="button" aria-pressed={on[i]} aria-label={`Coil ${c}`} onClick={() => flip(i)}><b>{c}</b>{on[i] ? 'On' : 'Off'}</button>)}
-        <button type="button" onClick={() => { setOn([false, false, false, false]); setTurned(0); setStalled(false) }}><b>0</b>Reset count</button></div>
+        <button type="button" aria-label="Reset count" onClick={() => { setOn([false, false, false, false]); setTurned(0); setStalled(false) }}><b>0</b>Reset count</button></div>
       <Metrics items={[['Position', `${((angle % 360) + 360) % 360}°`], ['Turned so far', `${turned}°`.replace('-', '−'), turned >= 360 ? 'good' : undefined], ['Coils on', `${on.filter(Boolean).length}`]]} />
       <p className="lab-note">{stalled ? 'The pulls are balanced or straight behind the magnet, so it doesn’t move. A real motor buzzes and shakes when the order is wrong.' : 'Two neighbours on together pull it halfway between them. That’s a half step, and it makes the movement smoother.'}</p>
     </TryIt>

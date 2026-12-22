@@ -39,7 +39,7 @@ for (const width of [320, 390, 768, 1024, 1100, 1366]) {
   })
 }
 
-for (const url of ['/', '/paths', '/paths/electrical-engineer', '/theory/multimeter', '/theory/bench-safety', '/theory/schematics', '/theory/rectifiers', '/theory/regulators', '/theory/code-variables', '/theory/python-basics', '/paths/learn-to-code', '/projects/launch-countdown', '/projects/guessing-game', '/projects/fault-finder', '/projects/power-supply', '/projects/portable-power', '/projects/circuit-analysis', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
+for (const url of ['/', '/paths', '/paths/electrical-engineer', '/theory/multimeter', '/theory/bench-safety', '/theory/schematics', '/theory/rectifiers', '/theory/regulators', '/theory/code-variables', '/theory/python-basics', '/paths/learn-to-code', '/projects/launch-countdown', '/projects/guessing-game', '/theory/transformers', '/theory/pixel-displays', '/theory/h-bridges', '/theory/flip-flops', '/theory/feedback', '/theory/web-requests', '/projects/circuit-board', '/projects/steady-arm', '/projects/metronome', '/projects/bit-memory', '/projects/power-grid', '/projects/security-light', '/projects/wifi-lamp', '/projects/rover', '/projects/fault-finder', '/projects/power-supply', '/projects/portable-power', '/projects/circuit-analysis', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
   test(`accessibility checks for ${url}`, async ({ page }) => {
     await page.goto('/#' + url)
     await expect(page.locator('main h1')).toBeVisible()

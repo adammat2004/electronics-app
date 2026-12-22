@@ -22,7 +22,8 @@ export default function SteadyArm() {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     const start = performance.now()
     const tick = (now: number) => {
-      const at = still ? seconds : Math.min(seconds, (now - start) / 1000)
+      // A frame's time can be slightly before `start`.
+      const at = still ? seconds : Math.max(0, Math.min(seconds, (now - start) / 1000))
       setT(at)
       if (at < seconds) frame = requestAnimationFrame(tick)
     }

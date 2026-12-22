@@ -73,7 +73,7 @@ export default function RadioTuner() {
     </ol>
     <p><strong>Never put an aerial wire outside near power lines, and disconnect it before a thunderstorm.</strong> A normal silicon diode won’t work here. The signal is weaker than its 0.6 V turn-on voltage.</p>
   </>}>
-    <Plot x={[500, 1650]} y={[0, 1.15]} xTicks={[[500, '500'], [800, '800'], [1100, '1100'], [1400, '1400'], [1650, '1650 kHz']]} yTicks={[[0, '0'], [.5, '50%'], [1, '100%']]}
+    <div className="plot-pair"><Plot x={[500, 1650]} y={[0, 1.15]} xTicks={[[500, '500'], [900, '900'], [1300, '1300'], [1650, '1650 kHz']]} yTicks={[[0, '0'], [.5, '50%'], [1, '100%']]}
       label={`Response of the tuned circuit. The peak is at ${kHz.toFixed(0)} kilohertz. ${levels.map(l => `${l.name} at ${l.f} kilohertz: ${(l.level * 100).toFixed(0)}%`).join('. ')}.`}
       lines={[{ label: 'What the circuit lets through', color: '#50efc7', points: curve(500, 1650, f => m.response(f * 1000), 500) }]}>
       {(sx, sy) => levels.map(l => <g key={l.name}>
@@ -86,12 +86,12 @@ export default function RadioTuner() {
       lines={[
         { label: s.diode ? 'Output' : 'Radio wave (slowed down)', color: '#8f8bb8', points: d.points.filter(p => p.t >= .001).map(p => [p.t * 1000, p.out]) },
         { label: 'The sound we want', color: '#50efc7', dash: true, points: d.points.filter((p, i) => p.t >= .001 && i % 6 === 0).map(p => [p.t * 1000, p.audio]) },
-      ]} />
+      ]} /></div>
     <svg className="lab-diagram wide-text" viewBox="0 0 520 150" role="img" aria-label="Circuit: aerial, coil and tuning capacitor side by side, then a diode, a smoothing capacitor and an earphone.">
-      <g fill="none" stroke={WIRE} strokeWidth="3" strokeLinejoin="round"><path d="M50 40V14M34 14L50 30L66 14M50 40H260M340 40H470V56M470 100V126H50M110 40V44M110 124V126M200 40V44M200 124V126M390 40V44M390 124V126M50 126V126" /><circle cx="470" cy="78" r="22" fill="#fff" /></g>
-      <Sym kind="inductor" x={110} y={84} rot={90} /><Sym kind="capacitor" x={200} y={84} rot={90} />
+      <g fill="none" stroke={WIRE} strokeWidth="3" strokeLinejoin="round"><path d="M50 40V14M34 14L50 30L66 14M50 40H260M340 40H470V56M470 100V126H50M110 40V44M110 124V126M236 40V44M236 124V126M390 40V44M390 124V126M50 126V126" /><circle cx="470" cy="78" r="22" fill="#fff" /></g>
+      <Sym kind="inductor" x={110} y={84} rot={90} /><Sym kind="capacitor" x={236} y={84} rot={90} />
       <Sym kind="diode" x={300} y={40} color={s.diode ? WIRE : '#b3b9ca'} /><Sym kind="capacitor" x={390} y={84} rot={90} color={s.nF ? WIRE : '#b3b9ca'} />
-      <text x="126" y="90">{s.uH} µH</text><text x="224" y="90">{s.pF} pF</text><text x="414" y="116" className="small">{s.nF ? `${s.nF} nF` : 'none'}</text><text x="470" y="84" textAnchor="middle">Ear</text>
+      <text x="126" y="90">{s.uH} µH</text><text x="260" y="90">{s.pF} pF</text><text x="414" y="116" className="small">{s.nF ? `${s.nF} nF` : 'none'}</text><text x="470" y="84" textAnchor="middle">Ear</text>
     </svg>
     <div className="lab-controls">
       <Slide label="Tuning capacitor" value={s.pF} min={40} max={365} unit="pF" onChange={pF => change({ pF })} />
@@ -101,6 +101,6 @@ export default function RadioTuner() {
       <label className="inline"><input type="checkbox" checked={s.diode} onChange={e => change({ diode: e.target.checked })} />Detector diode</label>
     </div>
     <Metrics items={[['Tuned to', `${kHz.toFixed(0)} kHz`], ['Strongest', best.level > .5 ? best.name : 'Nothing', best.level > .5 ? 'good' : undefined], ['Q', m.Q.toFixed(0)]]} />
-    <p className="lab-note">Coil reactance here: {inductive(m.f0, s.uH * 1e-6).toFixed(0)} Ω. The lower graph draws the radio wave far slower than it really is, so that you can see its shape.</p>
+    <p className="lab-note">Coil reactance here: {inductive(m.f0, s.uH * 1e-6).toFixed(0)} Ω. The second graph draws the radio wave far slower than it really is, so that you can see its shape.</p>
   </Lab>
 }

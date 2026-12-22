@@ -51,7 +51,7 @@ export function RoverScene({ pins, rover = ROVER_START }: CircuitProps) {
   const r = ROVER_R * S
   const block = (x: number, y: number, w: number, h: number, name: string, fill: string) => <><rect x={x} y={y} width={w} height={h} rx="10" fill={fill} /><text x={x + w / 2} y={y + 22} textAnchor="middle" fill="white" fontSize="15" fontWeight="750">{name}</text></>
   const rows: [string, string, string][] = [['5', 'PWMA', C.YELLOW], ['7', 'AIN1', C.BLUE], ['8', 'AIN2', C.BLUE], ['6', 'PWMB', C.YELLOW], ['9', 'BIN1', C.GREEN], ['10', 'BIN2', C.GREEN]]
-  return <svg viewBox={`0 0 ${W} ${H + 236}`} role="img" style={svg} aria-label={`A two-wheeled rover in a room with a sofa, a box and a bag. Left motor ${word(left)}, right motor ${word(right)}.${rover.stuck ? ' It is stuck against something.' : ''} Below: an Arduino drives both motors through a TB6612 board on pins 5 to 10, and reads a distance sensor on pins 12 and 11.`}>
+  return <svg viewBox={`0 0 ${W} ${H + 252}`} role="img" style={svg} aria-label={`A two-wheeled rover in a room with a sofa, a box and a bag. Left motor ${word(left)}, right motor ${word(right)}.${rover.stuck ? ' It is stuck against something.' : ''} Below: an Arduino drives both motors through a TB6612 board on pins 5 to 10, and reads a distance sensor on pins 12 and 11.`}>
     <rect width={W} height={H} rx="12" fill="#EFE6D8" stroke="#8D7B62" strokeWidth="6" />
     <g stroke="#DCCFB9" strokeWidth="2">{Array.from({ length: 8 }, (_, i) => <path key={i} d={`M4 ${(i + 1) * 50}H${W - 4}`} />)}</g>
     {BOXES.map(b => <g key={b.label}>
