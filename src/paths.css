@@ -90,3 +90,13 @@
   .track-hero .spotlight-copy { width: 100%; }
   .track-hero .spotlight-art { left: auto; }
 }
+
+/* The coding path runs across the top of the grid, picture beside the text. */
+@media (min-width: 681px) {
+  .track-card.wide { grid-column: 1 / -1; }
+  .track-card.wide > a { flex-direction: row; }
+  .track-card.wide .cover { flex: 0 0 38%; aspect-ratio: auto; min-height: 212px; }
+  .track-card.wide .track-copy { justify-content: center; padding: 24px 30px; }
+  .track-card.wide .track-copy h3 { font-size: 25px; }
+  .track-card.wide .track-copy p { font-size: 15.5px; }
+}

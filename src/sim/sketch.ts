@@ -1,7 +1,7 @@
 // A small interpreter for the beginner subset of Arduino C++.
 //
 // Supported: global and local int and float variables, setup() and loop(),
-// if / else if / else, while and for, comparisons and && || !, + - * / %,
+// if / else if / else, switch, while, do and for, break and continue, comparisons and && || !, + - * / %,
 // x = …, x += … (and -=, *=, /=), x++ and x--, and the calls pinMode,
 // digitalWrite, digitalRead, analogWrite, analogRead, delay, millis, map,
 // constrain, abs, min, max, random, tone, pulseIn, Serial.begin / print / println,
@@ -11,6 +11,8 @@
 // Comments are ignored.
 import { PixelBuffer, type OledView } from './oled'
 import type { WebResponse } from './python'
+
+import { REAL_TIME, type Clock } from './clock'
 
 export type PinModeValue = 'OUTPUT' | 'INPUT' | 'INPUT_PULLUP'
 
@@ -28,7 +30,7 @@ interface Tok {
   line: number
 }
 
-const OPS = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '<', '>', '=', '!', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '{', '}', '[', ']', ';', ',', '.']
+const OPS = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '<', '>', '=', '!', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.']
 
 class ParseError extends Error {
   line: number
@@ -133,6 +135,9 @@ export type Stmt =
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
   | { k: 'for'; init: Stmt | null; cond: Expr | null; update: Stmt | null; body: Stmt[]; line: number }
+  | { k: 'do'; cond: Expr; body: Stmt[]; line: number }
+  | { k: 'switch'; e: Expr; cases: { test: Expr | null; body: Stmt[] }[]; line: number }
+  | { k: 'break' | 'continue'; line: number }
   | { k: 'nop'; line: number }
   | { k: 'return'; e: Expr | null; line: number }
 
@@ -336,15 +341,17 @@ class Parser {
     return this.toks[this.i++]
   }
   is(text: string) {
-    return this.peek().text === text && this.peek().kind !== 'num'
+    // Text in quotes can look like code: the "-" in Serial.print("-") isn't a minus.
+    return this.peek().text === text && this.peek().kind !== 'num' && this.peek().kind !== 'str'
   }
   expect(text: string, what?: string) {
     const t = this.peek()
-    if (t.text !== text) {
+    if (t.text !== text || t.kind === 'str') {
       if (text === ';') {
         const prev = this.toks[this.i - 1]
         throw new ParseError(prev?.line ?? t.line, 'Missing ; at the end of this line.')
       }
+      if (text === ')' && t.text === '=') throw new ParseError(t.line, 'A single = stores a value. Use == to compare two values.')
       throw new ParseError(t.line, `Expected ${what ?? `"${text}"`} but found ${t.kind === 'eof' ? 'the end of the code' : `"${t.text}"`}.`)
     }
     return this.next()
@@ -567,6 +574,40 @@ class Parser {
       this.expect(')')
       return { k: 'while', cond, body: this.body(), line: t.line }
     }
+    if (t.text === 'do') {
+      this.next()
+      const body = this.body()
+      this.expect('while', '"while" after the do block')
+      this.expect('(')
+      const cond = this.expr()
+      this.expect(')')
+      this.expect(';')
+      return { k: 'do', cond, body, line: t.line }
+    }
+    if (t.text === 'switch') {
+      this.next()
+      this.expect('(')
+      const e = this.expr()
+      this.expect(')')
+      this.expect('{')
+      const cases: { test: Expr | null; body: Stmt[] }[] = []
+      while (!this.is('}')) {
+        const c = this.next()
+        if (c.text !== 'case' && c.text !== 'default') throw new ParseError(c.line, 'Inside switch, start each option with "case 1:" or "default:".')
+        const test = c.text === 'case' ? this.expr() : null
+        this.expect(':', `a colon after ${c.text}`)
+        const body: Stmt[] = []
+        while (!this.is('case') && !this.is('default') && !this.is('}')) body.push(this.stmt())
+        cases.push({ test, body })
+      }
+      this.next()
+      return { k: 'switch', e, cases, line: t.line }
+    }
+    if (t.text === 'break' || t.text === 'continue') {
+      this.next()
+      this.expect(';')
+      return { k: t.text, line: t.line }
+    }
     if (t.text === 'for') {
       this.next()
       this.expect('(')
@@ -598,11 +639,13 @@ class Parser {
       this.expect(';')
       return { k: 'call', call, line: t.line }
     }
-    if (t.kind === 'id') return this.assign(true)
+    if (t.kind === 'id' || t.text === '++' || t.text === '--') return this.assign(true)
     throw new ParseError(t.line, `Unexpected "${t.text}".`)
   }
 
   assign(semi: boolean): Stmt {
+    // ++i does the same as i++ when it stands on its own.
+    const before = this.is('++') || this.is('--') ? this.next() : null
     const t = this.next()
     if (t.kind !== 'id') throw new ParseError(t.line, `Unexpected "${t.text}".`)
     let index: Expr | undefined
@@ -611,7 +654,7 @@ class Parser {
       index = this.expr()
       this.expect(']', '"]"')
     }
-    const op = this.next()
+    const op = before ?? this.next()
     let stmt: Stmt
     if (op.text === '++' || op.text === '--') {
       stmt = { k: 'assign', name: t.text, op: op.text, e: null, line: t.line, index }
@@ -757,11 +800,11 @@ class Parser {
 
   unary(): Expr {
     const t = this.peek()
-    if (t.text === '!' || t.text === '-' || t.text === '~') {
+    if (t.kind === 'op' && (t.text === '!' || t.text === '-' || t.text === '~')) {
       this.next()
       return { k: 'un', op: t.text, e: this.unary() }
     }
-    if (t.text === '(') {
+    if (this.is('(')) {
       this.next()
       const e = this.expr()
       this.expect(')')
@@ -817,8 +860,12 @@ function checkNames(prog: Program) {
       visitE(e.b, scope)
     }
   }
+  let loops = 0
+  let switches = 0
   const visit = (list: Stmt[], scope: Set<string>) => {
     for (const s of list) {
+      if (s.k === 'break' && !loops && !switches) throw new ParseError(s.line, '"break" only works inside a loop or a switch.')
+      if (s.k === 'continue' && !loops) throw new ParseError(s.line, '"continue" only works inside a loop.')
       if (s.k === 'decl') {
         if (s.init) visitE(s.init, scope)
         if (s.size) visitE(s.size, scope)
@@ -839,15 +886,28 @@ function checkNames(prog: Program) {
         visitE(s.cond, scope)
         visit(s.then, new Set(scope))
         if (s.else) visit(s.else, new Set(scope))
-      } else if (s.k === 'while') {
+      } else if (s.k === 'while' || s.k === 'do') {
         visitE(s.cond, scope)
+        loops++
         visit(s.body, new Set(scope))
+        loops--
+      } else if (s.k === 'switch') {
+        visitE(s.e, scope)
+        const inner = new Set(scope)
+        switches++
+        for (const c of s.cases) {
+          if (c.test) visitE(c.test, scope)
+          visit(c.body, inner)
+        }
+        switches--
       } else if (s.k === 'for') {
         const inner = new Set(scope)
         if (s.init) visit([s.init], inner)
         if (s.cond) visitE(s.cond, inner)
         if (s.update) visit([s.update], inner)
+        loops++
         visit(s.body, inner)
+        loops--
       }
     }
   }
@@ -944,6 +1004,8 @@ export interface RunnerCallbacks {
   readEnv?: () => EnvReading
   /** The text on an LCD screen changed. */
   onLcd?: (name: string, lcd: LcdView) => void
+  /** Replaces real time, to run a sketch instantly. */
+  clock?: Clock
 }
 
 export interface EnvReading {
@@ -976,6 +1038,8 @@ class RuntimeError extends Error {
   }
 }
 
+class BreakSignal {}
+class ContinueSignal {}
 class ReturnSignal {
   v: number
   constructor(v: number) {
@@ -1060,9 +1124,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     }
   }
   const warned = new Set<string>()
-  const start = Date.now()
+  const clock = cb.clock ?? REAL_TIME
+  const start = clock.now()
   let stopped = false
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let timer: number | undefined
 
   const warn = (key: string, msg: string) => {
     if (warned.has(key)) return
@@ -1160,8 +1225,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
         if (e.user) return runSync(callUser(e), 'value')
         const a = e.args.map(evalE)
         switch (e.name) {
-          case 'millis': return Date.now() - start
-          case 'micros': return (Date.now() - start) * 1000
+          case 'millis': return clock.now() - start
+          case 'micros': return (clock.now() - start) * 1000
           case 'digitalPinToInterrupt': return a[0] === 2 ? 0 : a[0] === 3 ? 1 : -1
           case 'bitRead': return (Math.trunc(a[0]) >> Math.trunc(a[1])) & 1
           case 'analogRead': return analogIn(a[0], e.line)
@@ -1493,7 +1558,19 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       }
     }
   }
-  const isrTimer = setInterval(pollIsrs, 4)
+  // Interrupts need live inputs, which only a real-time run has.
+  const isrTimer = cb.clock ? undefined : setInterval(pollIsrs, 4)
+
+  /** One pass of a loop. True means a break ended the loop. */
+  function* loopBody(body: Stmt[]): Generator<Yield, boolean> {
+    try {
+      yield* exec(body)
+    } catch (x) {
+      if (x instanceof BreakSignal) return true
+      if (!(x instanceof ContinueSignal)) throw x
+    }
+    return false
+  }
 
   function* exec(list: Stmt[]): Generator<Yield> {
     for (const s of list) {
@@ -1550,13 +1627,32 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
         yield* exec(evalE(s.cond) ? s.then : (s.else ?? []))
       } else if (s.k === 'while') {
         while (evalE(s.cond)) {
-          yield* exec(s.body)
+          if (yield* loopBody(s.body)) break
           yield { line: s.line }
+        }
+      } else if (s.k === 'do') {
+        do {
+          if (yield* loopBody(s.body)) break
+          yield { line: s.line }
+        } while (evalE(s.cond))
+      } else if (s.k === 'break') {
+        throw new BreakSignal()
+      } else if (s.k === 'continue') {
+        throw new ContinueSignal()
+      } else if (s.k === 'switch') {
+        const v = evalE(s.e)
+        let at = s.cases.findIndex((c) => c.test && evalE(c.test) === v)
+        if (at < 0) at = s.cases.findIndex((c) => !c.test)
+        try {
+          // Without a break, the next case runs too.
+          if (at >= 0) for (const c of s.cases.slice(at)) yield* exec(c.body)
+        } catch (x) {
+          if (!(x instanceof BreakSignal)) throw x
         }
       } else if (s.k === 'for') {
         if (s.init) yield* exec([s.init])
         while (!s.cond || evalE(s.cond)) {
-          yield* exec(s.body)
+          if (yield* loopBody(s.body)) break
           if (s.update) yield* exec([s.update])
           yield { line: s.line }
         }
@@ -1597,7 +1693,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           cb.onPins({ ...pins })
           if (args[2]) {
             const ms = Math.trunc(evalE(args[2]))
-            setTimeout(() => {
+            clock.later(() => {
               if (!stopped && pins[pin]?.tone === hz) {
                 pins[pin] = { ...pins[pin], tone: undefined, high: false }
                 cb.onPins({ ...pins })
@@ -1751,7 +1847,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           passDelay = 0
           gen = top(program.loop)
           if (fast) {
-            timer = setTimeout(step, 10)
+            timer = clock.later(step, 10)
             return
           }
           continue
@@ -1761,11 +1857,11 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           cb.onLine?.(y.line)
         } else {
           passDelay += y.delay
-          timer = setTimeout(step, y.delay)
+          timer = clock.later(step, y.delay)
           return
         }
       }
-      timer = setTimeout(step, 10)
+      timer = clock.later(step, 10)
     } catch (e) {
       if (e instanceof RuntimeError) {
         stopped = true
@@ -1778,7 +1874,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
   return {
     stop: () => {
       stopped = true
-      if (timer) clearTimeout(timer)
+      if (timer !== undefined) clock.cancel(timer)
       clearInterval(isrTimer)
       queue.splice(0).forEach((job) => job.done({ status: 503, body: '<p>The board stopped.</p>' }))
     },

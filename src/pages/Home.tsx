@@ -1,11 +1,11 @@
-import { ArrowRight, BookOpen, Check, ChevronRight, CircuitBoard, Clock3, Cpu, Layers3, Zap } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, ChevronRight, Clock3, Layers3, Zap } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CONCEPTS, COURSE, pathProgress, projectById, projectProgress, recommendation, relatedConcepts } from '../content/path'
-import { TRACKS, activeTrack, itemsProgress, nextInTrack, trackHref, trackItems, unitOf, type Track, type TrackItem } from '../content/tracks'
+import { activeTrack, itemsProgress, nextInTrack, trackHref, trackItems, unitOf, type Track, type TrackItem } from '../content/tracks'
 import { useProgress } from '../state/progress'
 import ModeToggle from '../components/ModeToggle'
-import ProjectCard, { DifficultyIcon } from '../components/ProjectCard'
-import { TrackCard, TrackRow } from '../components/TrackParts'
+import ProjectCard, { DifficultyIcon, PlatformIcon } from '../components/ProjectCard'
+import { TrackGrid, TrackRow } from '../components/TrackParts'
 
 function ProgressPanel({ track, next }: { track?: Track; next?: TrackItem }) {
   const [p] = useProgress()
@@ -31,7 +31,7 @@ function ProgressPanel({ track, next }: { track?: Track; next?: TrackItem }) {
       </div>
       <div className="progress-numbers">
         <Link to="/projects"><Layers3 size={17} />Projects completed <strong>{course.finished} <span>/ {COURSE.length}</span></strong></Link>
-        <Link to="/theory"><BookOpen size={17} />Theory lessons <strong>{course.concepts} <span>/ {CONCEPTS.length}</span></strong></Link>
+        <Link to="/theory"><BookOpen size={17} />Lessons <strong>{course.concepts} <span>/ {CONCEPTS.length}</span></strong></Link>
       </div>
       <Link to={trackHref(track)} className="text-link">{track ? 'View your path' : 'Choose a path'} <ArrowRight /></Link>
     </section>
@@ -61,7 +61,7 @@ function Spotlight({ track, next }: { track?: Track; next?: TrackItem }) {
       {next && <div className="spotlight-meta">
         {project ? <><span><DifficultyIcon level={project.difficulty} />{project.difficulty}</span><i /></> : <><span><BookOpen />Lesson</span><i /></>}
         <span><Clock3 />{next.item.minutes} min</span>
-        {project && <><i /><span>{project.platform === 'Circuits' ? <CircuitBoard /> : <Cpu />}{project.platform}</span></>}
+        {project && <><i /><span><PlatformIcon platform={project.platform} />{project.platform}</span></>}
       </div>}
       <Link to={href} className="btn btn-primary">{!next ? 'Open workbench' : lesson ? 'Start lesson' : started ? 'Resume project' : 'Start project'} <ArrowRight size={18} /></Link>
     </div>
@@ -78,7 +78,7 @@ export default function Home() {
   const next: TrackItem | undefined = track ? nextInTrack(track, p) : suggested && { kind: 'project', id: suggested.id, item: suggested }
   const project = next?.kind === 'project' ? next.item : undefined
   const upcoming = track ? trackItems(track).filter(x => !p.done[x.id] && x.id !== next?.id).slice(0, 4) : []
-  const projects = ['traffic-light', 'pi-blink', 'power-supply', 'servo-dial', 'vision-tracker', 'fault-finder', 'weather', 'night-light', 'reaction-timer']
+  const projects = ['traffic-light', 'guessing-game', 'pi-blink', 'power-supply', 'servo-dial', 'vision-tracker', 'fault-finder', 'weather', 'night-light', 'reaction-timer']
     .filter(id => id !== next?.id).slice(0, 6).map(id => projectById(id)!)
   const concepts = project ? relatedConcepts(project).slice(0, 3) : CONCEPTS.slice(0, 3)
   return (
@@ -103,7 +103,7 @@ export default function Home() {
           <h2>Choose a path</h2>
           <Link to="/paths" className="text-link">Compare all paths <ArrowRight /></Link>
         </div>
-        <div className="track-grid">{TRACKS.map(t => <TrackCard key={t.id} track={t} />)}</div>
+        <TrackGrid />
       </section>}
 
       <section className="dashboard-section">

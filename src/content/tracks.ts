@@ -10,7 +10,7 @@ export interface Unit {
   items: TrackItem[]
 }
 
-export type TrackIcon = 'wrench' | 'zap' | 'cpu' | 'bot' | 'wifi' | 'layers'
+export type TrackIcon = 'wrench' | 'zap' | 'cpu' | 'bot' | 'wifi' | 'layers' | 'code'
 
 export interface Track {
   id: string
@@ -55,6 +55,22 @@ function everything(): Unit[] {
 
 export const TRACKS: Track[] = [
   {
+    id: 'learn-to-code', title: 'Learn to code', icon: 'code', art: 'sky', image: 'guessing-game',
+    difficulty: 'Beginner',
+    tagline: 'Never programmed before? Start here, with no wiring and nothing to install.',
+    summary: 'Learn to program from zero. Write real code in your browser from the first minute, first in Arduino C++ and then in Python, and finish by controlling hardware with it.',
+    outcomes: ['Write and fix your own programs in two languages', 'Use variables, decisions, loops and functions', 'Work with lists and dictionaries of data', 'Read an error message and find a bug', 'Control an LED and a button from code'],
+    kit: 'For the last two units, an Arduino Uno and a Raspberry Pi, a breadboard, an LED, a button and resistors.',
+    units: [
+      unit('Think like a computer', 'Instructions, variables, decisions and loops in C++.', 'code-first-program code-variables code-decisions code-loops launch-countdown'),
+      unit('Build bigger programs', 'Split a program into functions, store lists and hunt down bugs.', 'code-functions code-arrays code-debugging morse-lamp'),
+      unit('Python from scratch', 'The same ideas in a language that’s quicker to write.', 'python-basics python-decisions python-loops guessing-game'),
+      unit('Work with data', 'Handle lists, labels and things that go wrong.', 'python-functions python-lists python-errors sensor-log'),
+      unit('Code an Arduino', 'Put your C++ to work on a circuit you wire yourself.', 'ohms-law breadboard digital-pins blink-led pullups button-led'),
+      unit('Code a Raspberry Pi', 'Use your Python to control real pins.', 'arduino-vs-pi python-gpio pi-blink pi-reaction'),
+    ],
+  },
+  {
     id: 'electronics-technician', title: 'Electronics technician', icon: 'wrench', art: 'lemon', image: 'fault-finder',
     difficulty: 'Beginner to Intermediate',
     tagline: 'Build, measure and repair circuits with confidence.',
@@ -89,9 +105,10 @@ export const TRACKS: Track[] = [
     difficulty: 'Beginner to Advanced',
     tagline: 'Write the code that runs inside devices.',
     summary: 'Program an Arduino from a first blinking LED to interrupts, shift registers and sensors on a shared bus, with the hardware knowledge to back it up.',
-    outcomes: ['Write Arduino programs that do several things at once', 'Work in bits and drive more outputs than you have pins', 'Read analog and I2C sensors from their datasheets', 'Handle precise timing with interrupts'],
+    outcomes: ['Write Arduino programs from scratch that do several things at once', 'Work in bits and drive more outputs than you have pins', 'Read analog and I2C sensors from their datasheets', 'Handle precise timing with interrupts'],
     kit: 'An Arduino starter kit covers most of it. The weather station needs a BME280 sensor and an I2C LCD.',
     units: [
+      unit('Learn to code', 'Variables, decisions, loops and functions in C++. Skip it if you already program.', 'code-first-program code-variables code-decisions code-loops launch-countdown code-functions code-arrays code-debugging morse-lamp'),
       unit('First programs', 'Control a light, then read a button.', 'ohms-law breadboard digital-pins blink-led pullups button-led'),
       unit('Timing', 'Fade, sequence and juggle tasks without delay().', 'pwm fader series-parallel traffic-light capacitors millis crossing'),
       unit('Bits and logic', 'Think in binary and use it to drive displays.', 'binary logic-gates logic-lab buzzer-counter shift-register'),
@@ -108,11 +125,13 @@ export const TRACKS: Track[] = [
     outcomes: ['Read light, position and temperature sensors', 'Drive servos and motors without harming the board', 'Size a battery and regulator for a moving build', 'Track an object with a camera and Python'],
     kit: 'An Arduino starter kit with a servo and small motor, then a Raspberry Pi with a camera.',
     units: [
+      unit('Learn to code', 'Variables, decisions, loops and functions in C++. Skip it if you already program.', 'code-first-program code-variables code-decisions code-loops launch-countdown code-functions code-arrays code-debugging morse-lamp'),
       unit('Control basics', 'Switch an output and read an input.', 'ohms-law breadboard digital-pins blink-led pullups button-led'),
       unit('Sense', 'Measure position and light.', 'dividers analog-read pwm dimmer night-light'),
       unit('Move', 'Drive a servo and a motor safely.', 'power diodes transistors motor-power servo-dial fan'),
       unit('Decide', 'React on time while everything else keeps running.', 'capacitors millis crossing interrupts reaction-timer'),
       unit('Go mobile', 'Cut the USB cable.', 'batteries regulators portable-power'),
+      unit('Learn Python', 'The language of the Raspberry Pi, from zero.', 'python-basics python-decisions python-loops guessing-game python-functions python-lists python-errors sensor-log'),
       unit('See', 'Add a Raspberry Pi and a camera.', 'arduino-vs-pi python-gpio pi-blink vision-tracker'),
     ],
   },
@@ -125,6 +144,7 @@ export const TRACKS: Track[] = [
     kit: 'An Arduino Uno and a Raspberry Pi, a BME280 sensor, a button, a buzzer and LEDs.',
     units: [
       unit('Circuit basics', 'Light an LED and read a button.', 'ohms-law breadboard digital-pins blink-led pullups button-led'),
+      unit('Learn Python', 'The language of the Raspberry Pi, from zero.', 'python-basics python-decisions python-loops guessing-game python-functions python-lists python-errors sensor-log'),
       unit('Python on the Pi', 'Swap C++ for Python and respond to events.', 'arduino-vs-pi python-gpio pi-blink pi-reaction capacitors millis pi-alarm'),
       unit('Collect data', 'Read sensors over analog pins and a shared bus.', 'dividers analog-read datasheets thermometer i2c-spi weather'),
       unit('Go online', 'Send readings to a page anyone at home can open.', 'pi-serial wifi-boards pi-dashboard'),
@@ -136,7 +156,7 @@ export const TRACKS: Track[] = [
     difficulty: 'Beginner to Advanced',
     tagline: 'Every lesson and project, in order.',
     summary: 'Not aiming for one job? Work through everything from a blinking light to computer vision, with each lesson placed right before the project that needs it.',
-    outcomes: ['Everything in the five career paths', 'Build with both Arduino and Raspberry Pi', 'Work with analog, digital, power and signals'],
+    outcomes: ['Everything in all the other paths', 'Build with both Arduino and Raspberry Pi', 'Work with analog, digital, power and signals'],
     kit: 'An Arduino starter kit to begin. Add a Raspberry Pi when you reach its unit.',
     units: everything(),
   },

@@ -1,21 +1,21 @@
-import { ArrowRight, BookOpen, Bot, Check, ChevronRight, CircuitBoard, Clock3, Cpu, Layers3, Wifi, Wrench, Zap } from 'lucide-react'
+import { ArrowRight, BookOpen, Bot, Check, ChevronRight, CircuitBoard, Clock3, CodeXml, Cpu, Layers3, Wifi, Wrench, Zap } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { itemsProgress, trackHref, trackItems, trackStats, type Track, type TrackIcon, type TrackItem } from '../content/tracks'
+import { TRACKS, itemsProgress, trackHref, trackItems, trackStats, type Track, type TrackIcon, type TrackItem } from '../content/tracks'
 import { projectProgress } from '../content/path'
 import { useProgress } from '../state/progress'
 
-const ICONS: Record<TrackIcon, typeof Zap> = { wrench: Wrench, zap: Zap, cpu: Cpu, bot: Bot, wifi: Wifi, layers: Layers3 }
+const ICONS: Record<TrackIcon, typeof Zap> = { wrench: Wrench, zap: Zap, cpu: Cpu, bot: Bot, wifi: Wifi, layers: Layers3, code: CodeXml }
 export function TrackGlyph({ icon, size = 20 }: { icon: TrackIcon; size?: number }) {
   const Icon = ICONS[icon]
   return <Icon size={size} />
 }
 
-export function TrackCard({ track }: { track: Track }) {
+export function TrackCard({ track, wide }: { track: Track; wide?: boolean }) {
   const [p] = useProgress()
   const { lessons, projects, hours } = trackStats(track)
   const { pct, complete } = itemsProgress(trackItems(track), p)
   const active = p.track === track.id
-  return <article className={`track-card card${active ? ' active' : ''}`}>
+  return <article className={`track-card card${active ? ' active' : ''}${wide ? ' wide' : ''}`}>
     <Link to={trackHref(track)}>
       <div className={`cover ${track.art}`}><img src={`/art/${track.image}.webp`} alt="" loading="lazy" /><span className="track-glyph"><TrackGlyph icon={track.icon} /></span></div>
       <div className="track-copy">
@@ -27,6 +27,11 @@ export function TrackCard({ track }: { track: Track }) {
       </div>
     </Link>
   </article>
+}
+
+/** Every path, with the beginners' coding path across the top. */
+export function TrackGrid() {
+  return <div className="track-grid">{TRACKS.map(t => <TrackCard key={t.id} track={t} wide={t.id === 'learn-to-code'} />)}</div>
 }
 
 /** One lesson or project in a path. Opening it makes the path the active one. */

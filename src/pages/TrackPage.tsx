@@ -29,7 +29,7 @@ function TrackPage({ track }: { track: Track }) {
   return <div className="page track-page">
     <section className="spotlight track-hero">
       <div className="spotlight-copy">
-        <Link to="/paths" className="spotlight-label"><TrackGlyph icon={track.icon} size={16} />{track.id === 'full-course' ? 'All paths' : 'Career path'}</Link>
+        <Link to="/paths" className="spotlight-label"><TrackGlyph icon={track.icon} size={16} />{track.id === 'full-course' || track.id === 'learn-to-code' ? 'All paths' : 'Career path'}</Link>
         <h1>{track.title}</h1>
         <p>{track.summary}</p>
         <div className="spotlight-meta"><span><BookOpen />{lessons} lessons</span><i /><span><CircuitBoard />{projects} projects</span><i /><span><Clock3 />About {hours} hours</span></div>

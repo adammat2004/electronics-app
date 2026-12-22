@@ -48,6 +48,8 @@ const Soldering = lazy(() => import('./pages/Soldering'))
 const FaultFinding = lazy(() => import('./pages/FaultFinding'))
 const BenchSafety = lazy(() => import('./pages/BenchSafety'))
 
+const CodeLesson = lazy(() => import('./pages/CodeLesson'))
+const CodeProject = lazy(() => import('./pages/CodeProject'))
 const Flashlight = lazy(() => import('./labs/Flashlight'))
 const FilterLab = lazy(() => import('./labs/FilterLab'))
 const Vision = lazy(() => import('./labs/Vision'))
@@ -123,6 +125,7 @@ export default function App() {
           <Route path="theory/soldering" element={<Soldering />} />
           <Route path="theory/fault-finding" element={<FaultFinding />} />
           <Route path="theory/bench-safety" element={<BenchSafety />} />
+          <Route path="theory/:id" element={<CodeLesson />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />
           <Route path="pi/serial" element={<PiSerial />} />
@@ -134,6 +137,7 @@ export default function App() {
           <Route path="projects/power-supply" element={<PowerSupply />} />
           <Route path="projects/portable-power" element={<PortablePower />} />
           <Route path="projects/fault-finder" element={<FaultFinder />} />
+          {['launch-countdown', 'morse-lamp', 'guessing-game', 'sensor-log'].map(id => <Route key={id} path={`projects/${id}`} element={<CodeProject key={id} id={id} />} />)}
           <Route path="projects/:id" element={<ProjectRoute />} />
           <Route path="workbench" element={<WorkbenchPage />} />
           <Route path="glossary" element={<Glossary />} />

@@ -1,0 +1,40 @@
+.code-part { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.code-exercise { gap: 16px; }
+.code-exercise h3 { font-size: 18px; }
+.code-exercise .pill { display: inline-flex; align-items: center; gap: 5px; }
+.code-task { margin: 0; padding-left: 21px; font-size: 15.5px; line-height: 1.55; display: grid; gap: 7px; }
+.code-task li::marker { color: var(--teal-ink); font-weight: 650; }
+.code-exercise .code-colors { min-height: 132px; }
+.code-exercise .code-body { max-height: 520px; }
+.code-actions { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.code-actions .run-btn { min-width: 96px; }
+.use-solution { align-self: flex-start; }
+.code-board { width: 100%; max-width: 620px; margin: 0 auto; }
+.code-exercise .serial pre { height: auto; min-height: 84px; max-height: 260px; }
+.type-line { display: flex; gap: 8px; padding-top: 10px; }
+.type-line input { flex: 1; min-width: 0; font: 500 14px var(--mono); padding: 10px 12px; border: 1px solid var(--purple); border-radius: 10px; color: var(--ink); background: white; }
+.verdict-note { display: flex; gap: 10px; padding: 13px 15px; border-radius: 12px; font-size: 14.5px; line-height: 1.55; min-width: 0; }
+.verdict-note > svg { flex-shrink: 0; margin-top: 2px; }
+.verdict-note > div { min-width: 0; flex: 1; }
+.verdict-note.good { background: var(--good-soft); color: #096142; }
+.verdict-note.bad { background: var(--bad-soft); color: #7a1a12; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.compare div { min-width: 0; }
+.compare span { font-size: 12.5px; font-weight: 650; }
+.compare pre { margin: 4px 0 0; padding: 9px 11px; background: white; border-radius: 8px; color: var(--ink); font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow-y: auto; }
+
+.code-project .ide-body { grid-template-columns: clamp(310px, 29%, 430px) minmax(0, 1.25fr) minmax(300px, 1fr); }
+.code-project .step-card .code-block { font-size: 12.5px; padding: 11px 13px; }
+.code-project .step-card ul { margin: 0; padding-left: 20px; font-size: 14.5px; line-height: 1.6; color: var(--body); }
+.code-project .ide-centre { border-left: 1px solid var(--line); }
+.code-project .ide-stage { flex: 0 0 auto; }
+.code-project .ide-serial { border-top: 0; flex: 1; display: flex; }
+.code-project .code-output { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.code-project .serial { flex: 1; display: flex; flex-direction: column; }
+.code-project .serial pre { flex: 1 1 200px; height: auto; min-height: 160px; }
+.code-project .type-line { padding: 12px; }
+@media (max-width: 1060px) {
+  .code-project .ide-body { grid-template-columns: minmax(295px, 40%) minmax(0, 1fr); }
+  .code-project .ide-code { grid-column: 2; }
+  .code-project .ide-centre { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+}

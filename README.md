@@ -1,8 +1,8 @@
 # Spark Lab
 
-Spark Lab teaches electronics through 26 guided projects and 34 interactive theory lessons. Learners can complete all 136 project steps in a browser.
+Spark Lab teaches electronics and programming through 30 guided projects and 47 interactive lessons. Learners can complete all 155 project steps in a browser.
 
-Career-style paths put lessons and projects in order for a goal: electronics technician, electrical engineer, embedded systems engineer, robotics engineer or IoT developer. A sixth path covers the full course. Paths share lessons, so progress in one counts in the others.
+Career-style paths put lessons and projects in order for a goal: learning to code, electronics technician, electrical engineer, embedded systems engineer, robotics engineer or IoT developer. A seventh path covers the full course. Paths share lessons, so progress in one counts in the others.
 
 ## Run locally
 
@@ -18,6 +18,7 @@ Open the URL Vite prints. The app uses hash routing and can be served as static 
 ## Try it
 
 - Open `#/paths`, choose a path and make it yours. The dashboard then shows your next lesson or project.
+- Never programmed before? Start at `#/theory/code-first-program` for Arduino C++ or `#/theory/python-basics` for Python. Write code in the page, run it and get it checked.
 - Diagnose broken circuits with a virtual multimeter at `#/projects/fault-finder`, or design a supply at `#/projects/power-supply`.
 - Start at `#/projects/blink-led`. Identify LED polarity, follow the wiring guide or use the prepared circuit, run the sketch, then edit its timing. The project toolbar can hide navigation on laptops. Escape restores it.
 - Try `#/projects/flashlight` to investigate parallel branches and current without programming.
@@ -44,11 +45,12 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright builds and previews the app on port 5182. The browser suite covers all project walkthroughs, the learning paths, the circuit, power and bench lessons, layout checks at multiple widths, selected accessibility checks, saved progress, workbench scrolling and measurements.
+Playwright builds and previews the app on port 5182. The browser suite covers all project walkthroughs, the learning paths, the coding, circuit, power and bench lessons, layout checks at multiple widths, selected accessibility checks, saved progress, workbench scrolling and measurements.
 
 - `src/content/path.ts` defines the catalogue and progress calculations.
 - `src/content/tracks.ts` defines the career paths and their units. Add new lessons and projects to at least one path as well as to `path.ts`.
 - `src/components/LessonKit.tsx` contains the shared parts for theory lessons with experiments that must be completed.
+- `src/content/coding/` contains the programming lessons and the projects that are all code. Each exercise has a starter, a solution and hidden checks. `coding.test.ts` proves the starter fails and the solution passes.
 - `src/content/projects.ts`, `tasks.ts`, `builds.ts` and `wiring.ts` define programming projects, checks, circuits and guided placements.
 - `src/labs/` contains the projects with their own simulator, such as the flashlight, active filter, power supply and fault-finding bench.
 - `src/sim/` contains the interpreters, circuit checks, virtual instruments and image processing.
