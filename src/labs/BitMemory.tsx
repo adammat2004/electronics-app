@@ -23,7 +23,7 @@ interface Memory {
   wrapped: number
 }
 const INITIAL: Memory = { circuit: 'latch', latch: false, held: false, forgot: false, d: false, q: false, ignored: false, copied: false, inputs: 0, stored: 0, count: 0, clocks: 0, reset: 'none', wrapped: 0 }
-const ON = '#7C5CFC'
+const ON = '#0b37c4'
 const bits = (n: number) => [3, 2, 1, 0].map(i => n >> i & 1)
 
 function Lamp({ x, y, on, label }: { x: number; y: number; on: boolean; label: string }) {
@@ -63,7 +63,7 @@ function Diagram({ s }: { s: Memory }) {
       const x = 44 + i * 104
       return <g key={i}>
         <path d={`M${x + 36} 80V58`} stroke={lit(!!on)} strokeWidth="3.5" />
-        {register && <><path d={`M${x + 14} 172V152`} stroke={lit(!!bits(s.inputs)[i])} strokeWidth="3.5" /><text x={x + 14} y="186" textAnchor="middle" style={{ fill: '#4c33c8' }}>{bits(s.inputs)[i]}</text></>}
+        {register && <><path d={`M${x + 14} 172V152`} stroke={lit(!!bits(s.inputs)[i])} strokeWidth="3.5" /><text x={x + 14} y="186" textAnchor="middle" style={{ fill: '#082b9c' }}>{bits(s.inputs)[i]}</text></>}
         {!register && i < 3 && <path d={`M${x + 104} 130H${x + 72}`} stroke={lit(!!bits(value)[i + 1])} strokeWidth="3.5" />}
         <Box x={x} y={80} w={72} h={72}><text x="36" y="42" textAnchor="middle">{on}</text></Box>
         <Lamp x={x + 36} y={38} on={!!on} label="" />

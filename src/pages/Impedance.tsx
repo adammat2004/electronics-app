@@ -41,7 +41,7 @@ export default function Impedance() {
       <Plot x={[1, Math.log10(20000)]} y={[0, 4]} xTicks={[[1, '10'], [2, '100'], [3, '1k'], [4, '10k Hz']]} yTicks={[[0, '1'], [1, '10'], [2, '100'], [3, '1k'], [4, '10k']]}
         label={`Impedance against frequency. At ${f} hertz it is ${z.toFixed(0)} ohms.`}
         lines={[{ label: 'Impedance (Ω)', color: '#50efc7', points: curve(1, Math.log10(20000), e => log(Z[part](10 ** e)), 300) }]}>
-        {(sx, sy) => <circle cx={sx(Math.log10(f))} cy={sy(log(z))} r="8" fill="#fbbe68" stroke="#171932" strokeWidth="2.5" />}
+        {(sx, sy) => <circle cx={sx(Math.log10(f))} cy={sy(log(z))} r="8" fill="#fbbe68" stroke="#10131f" strokeWidth="2.5" />}
       </Plot>
       <div className="lab-controls">
         <Pick label="Part" value={part} options={[['r', 'Resistor, 100 Ω'], ['c', 'Capacitor, 1 µF'], ['l', 'Coil, 10 mH'], ['lc', 'Coil + capacitor + 10 Ω']] as const} onChange={setPart} />

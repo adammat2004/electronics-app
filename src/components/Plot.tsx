@@ -20,8 +20,8 @@ export default function Plot({ lines, x, y, xTicks, yTicks, label, children }: {
   const sy = (v: number) => B - (Math.max(y[0], Math.min(y[1], v)) - y[0]) / (y[1] - y[0]) * (B - T)
   return <figure className="plot">
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-      <g stroke="#595676" strokeWidth="1">
-        {yTicks.map(([v]) => <path key={v} d={`M${L} ${sy(v)}H${R}`} stroke={v === 0 ? '#a5a2c8' : undefined} />)}
+      <g stroke="#4b5878" strokeWidth="1">
+        {yTicks.map(([v]) => <path key={v} d={`M${L} ${sy(v)}H${R}`} stroke={v === 0 ? '#a2adc8' : undefined} />)}
         {xTicks.map(([v]) => <path key={v} d={`M${sx(v)} ${T}V${B}`} />)}
       </g>
       <g fontSize="15" fontFamily="var(--mono)" fill="#d2d3e2">

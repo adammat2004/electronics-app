@@ -6,7 +6,7 @@ import { GENERATOR_V, grid, type GridSettings } from '../sim/ac'
 const INITIAL: GridSettings = { supply: 'ac', up: 1, down: 4, kW: 20, ohms: 4 }
 const volts = (v: number) => v >= 1000 ? `${+(v / 1000).toFixed(1)} kV` : `${v.toFixed(0)} V`
 
-const Coils = ({ x, off }: { x: number; off: boolean }) => <g transform={`translate(${x} 118)`} fill="none" stroke={off ? '#a4aabd' : '#6046e8'} strokeWidth="3" strokeLinecap="round" strokeDasharray={off ? '4 5' : undefined}>
+const Coils = ({ x, off }: { x: number; off: boolean }) => <g transform={`translate(${x} 118)`} fill="none" stroke={off ? '#a4aabd' : '#0b37c4'} strokeWidth="3" strokeLinecap="round" strokeDasharray={off ? '4 5' : undefined}>
   <path d="M-8 -27a9 9 0 0 1 0 18a9 9 0 0 1 0 18a9 9 0 0 1 0 18M8 -27a9 9 0 0 0 0 18a9 9 0 0 0 0 18a9 9 0 0 0 0 18M-2 -30V30M2 -30V30" />
 </g>
 

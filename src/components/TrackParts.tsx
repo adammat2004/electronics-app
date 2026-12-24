@@ -1,37 +1,38 @@
-import { ArrowRight, BookOpen, Bot, Check, ChevronRight, CircuitBoard, Clock3, CodeXml, Cpu, Layers3, Wifi, Wrench, Zap } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, ChevronRight, CircuitBoard, Clock3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { TRACKS, itemsProgress, trackHref, trackItems, trackStats, type Track, type TrackIcon, type TrackItem } from '../content/tracks'
+import { TRACKS, itemsProgress, trackHref, trackItems, trackStats, type Track, type TrackItem } from '../content/tracks'
 import { projectProgress } from '../content/path'
+import Cover from './Cover'
 import { useProgress } from '../state/progress'
 
-const ICONS: Record<TrackIcon, typeof Zap> = { wrench: Wrench, zap: Zap, cpu: Cpu, bot: Bot, wifi: Wifi, layers: Layers3, code: CodeXml }
-export function TrackGlyph({ icon, size = 20 }: { icon: TrackIcon; size?: number }) {
-  const Icon = ICONS[icon]
-  return <Icon size={size} />
-}
-
-export function TrackCard({ track, wide }: { track: Track; wide?: boolean }) {
+/** A path as a row: photo, what it leads to, and an arrow. `detailed` adds its size and your progress. */
+function PathRow({ track, detailed }: { track: Track; detailed?: boolean }) {
   const [p] = useProgress()
   const { lessons, projects, hours } = trackStats(track)
   const { pct, complete } = itemsProgress(trackItems(track), p)
   const active = p.track === track.id
-  return <article className={`track-card card${active ? ' active' : ''}${wide ? ' wide' : ''}`}>
+  return <article className="path-row">
     <Link to={trackHref(track)}>
-      <div className={`cover ${track.art}`}><img src={`/art/${track.image}.webp`} alt="" loading="lazy" /><span className="track-glyph"><TrackGlyph icon={track.icon} /></span></div>
-      <div className="track-copy">
-        <span className="track-kicker">{active ? 'Your path' : track.difficulty}</span>
+      <img src={`/photos/${track.id}.webp`} alt="" />
+      <div className="path-copy">
         <h3>{track.title}</h3>
         <p>{track.tagline}</p>
-        {pct > 0 && <div className="track-bar"><div className="bar"><span style={{ width: `${pct}%` }} /></div><span>{complete ? 'Complete' : `${pct}%`}</span></div>}
-        <div className="card-bottom"><span><BookOpen />{lessons} lessons</span><span><CircuitBoard />{projects} projects</span><span><Clock3 />{hours} h</span></div>
+        {detailed && <div className="card-bottom"><span>{track.difficulty}</span><span><BookOpen />{lessons} lessons</span><span><CircuitBoard />{projects} projects</span><span><Clock3 />{hours} h</span></div>}
       </div>
+      {detailed && (pct > 0 || active) && <div className="path-progress">
+        <span>{complete ? 'Complete' : active ? `Your path · ${pct}%` : `${pct}% done`}</span>
+        <div className="bar"><span style={{ width: `${pct}%` }} /></div>
+      </div>}
+      <ArrowRight className="path-arrow" />
     </Link>
   </article>
 }
 
-/** Every path, with the beginners' coding path across the top. */
-export function TrackGrid() {
-  return <div className="track-grid">{TRACKS.map(t => <TrackCard key={t.id} track={t} wide={t.id === 'learn-to-code'} />)}</div>
+export function PathRows({ detailed }: { detailed?: boolean }) {
+  return <div className={`path-rows${detailed ? ' detailed' : ''}`}>
+    {TRACKS.map(t => <PathRow key={t.id} track={t} detailed={detailed} />)}
+    {!detailed && <div className="path-row"><Link to="/paths" className="path-compare"><div className="path-copy"><h3>Not sure yet?</h3><p>Compare what each path covers and how long it takes.</p></div><ArrowRight className="path-arrow" /></Link></div>}
+  </div>
 }
 
 /** One lesson or project in a path. Opening it makes the path the active one. */
@@ -40,7 +41,7 @@ export function TrackRow({ item: x, track, next }: { item: TrackItem; track: Tra
   const done = !!p.done[x.id]
   const state = x.kind === 'project' ? projectProgress(x.item, p) : null
   return <Link to={x.item.href} className={`track-row ${x.kind}${next ? ' next' : ''}`} onClick={() => update(s => ({ ...s, track: track.id }))}>
-    {x.kind === 'project' ? <span className={`cover ${x.item.art}`}><img src={`/art/${x.id}.webp`} alt="" loading="lazy" /></span>
+    {x.kind === 'project' ? <Cover id={x.id} />
       : <span className="topic-icon"><BookOpen /></span>}
     <span className="track-row-copy">
       <span className="track-kind">{x.kind === 'project' ? 'Project' : 'Lesson'} · {x.item.minutes} min{state?.started && ` · Step ${state.step + 1} of ${x.kind === 'project' ? x.item.steps : ''}`}</span>

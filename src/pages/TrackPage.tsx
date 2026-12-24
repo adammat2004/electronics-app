@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, Check, ChevronDown, Clock3, BookOpen, CircuitBoard } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { itemsProgress, nextInTrack, trackById, trackItems, trackStats, unitOf, type Track } from '../content/tracks'
-import { TrackGlyph, TrackRow } from '../components/TrackParts'
+import Cover from '../components/Cover'
+import { TrackRow } from '../components/TrackParts'
 import { useProgress } from '../state/progress'
 
 export default function TrackRoute() {
@@ -28,14 +29,14 @@ function TrackPage({ track }: { track: Track }) {
   }
   return <div className="page track-page">
     <section className="spotlight track-hero">
+      <div className="spotlight-art" aria-hidden="true"><Cover id={track.image} eager /></div>
       <div className="spotlight-copy">
-        <Link to="/paths" className="spotlight-label"><TrackGlyph icon={track.icon} size={16} />{track.id === 'full-course' || track.id === 'learn-to-code' ? 'All paths' : 'Career path'}</Link>
+        <Link to="/paths" className="eyebrow">{track.id === 'full-course' || track.id === 'learn-to-code' ? 'All paths' : 'Career path'}</Link>
         <h1>{track.title}</h1>
+        <div className="spotlight-meta"><span>{lessons} lessons</span><span>{projects} projects</span><span>About {hours} hours</span></div>
         <p>{track.summary}</p>
-        <div className="spotlight-meta"><span><BookOpen />{lessons} lessons</span><i /><span><CircuitBoard />{projects} projects</span><i /><span><Clock3 />About {hours} hours</span></div>
-        <button type="button" className="btn btn-primary" onClick={go}>{complete ? 'Open workbench' : done || (active && p.lastProject) ? 'Continue path' : 'Start path'} <ArrowRight size={18} /></button>
+        <div className="spotlight-actions"><button type="button" className="btn btn-primary" onClick={go}>{complete ? 'Open workbench' : done || (active && p.lastProject) ? 'Continue path' : 'Start path'} <ArrowRight size={20} /></button></div>
       </div>
-      <div className="spotlight-art" aria-hidden="true"><img src={`/art/${track.image}.webp`} alt="" /></div>
     </section>
 
     <div className="track-body">

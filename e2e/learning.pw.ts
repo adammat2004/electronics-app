@@ -85,7 +85,7 @@ test('personalise, search, save and return from a concept', async ({ page }) => 
   await page.getByLabel('Learner profile').click()
   await page.getByLabel('Display name').fill('Casey')
   await button(page, 'Save').click()
-  await expect(page.getByRole('heading', { name: 'Welcome, Casey' })).toBeVisible()
+  await expect(page.locator('.profile .avatar')).toHaveText('C')
   await page.getByRole('link', { name: 'View all projects' }).click()
   await page.getByLabel('Platform').selectOption('Raspberry Pi')
   await page.getByLabel('Difficulty').selectOption('Advanced')

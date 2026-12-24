@@ -108,7 +108,7 @@ export default function CircuitAnalysis() {
       {!connected && <circle cx="454" cy="60" r="5" fill="white" stroke="#343d61" strokeWidth="2.5" />}
       <text x="130" y="160">9 V</text><text x="220" y="95" textAnchor="middle">R₁ {ohmsText(r1)}</text><text x="334" y="160" textAnchor="end">R₂ {ohmsText(r2)}</text>
       {connected && <text x="494" y="160" textAnchor="end">Load 2 kΩ</text>}
-      <text x="360" y="38" textAnchor="middle" style={{ fill: '#4c33c8' }}>Output {hidden(`${out.volts.toFixed(2)} V`)}</text>
+      <text x="360" y="38" textAnchor="middle" style={{ fill: '#082b9c' }}>Output {hidden(`${out.volts.toFixed(2)} V`)}</text>
     </svg>
     <div className="lab-controls">
       {step === 0 && <Answer label="Output voltage" unit="V" value={s.open} onChange={open => change({ open })} />}

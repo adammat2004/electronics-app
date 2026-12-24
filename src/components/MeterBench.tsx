@@ -47,7 +47,7 @@ export default function MeterBench({ fault = 'none', state, change }: { fault?: 
       {probe('black')}{probe('red')}
       {POINTS.map(point => {
         const [x, y] = AT[point]
-        const color = state.red === point ? '#d62839' : state.black === point ? '#20222f' : '#6046e8'
+        const color = state.red === point ? '#d62839' : state.black === point ? '#20222f' : '#0b37c4'
         return <g key={point} className="test-point" role="button" tabIndex={0} transform={`translate(${x} ${y})`} aria-label={`Put the ${next} probe on point ${point}`}
           onClick={() => place(point)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(point) } }}>
           <circle r="26" fill="transparent" stroke="none" />

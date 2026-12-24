@@ -39,7 +39,7 @@ export default function Thevenin() {
       ['With a 10 kΩ load, change the divider so at least 90% of Vth survives.', load === 10000 && kept >= .9],
     ]}>
       <svg className="lab-diagram" viewBox="0 0 700 300" role="img" aria-label={`A divider and its equivalent, ${eq.volts.toFixed(2)} volts behind ${ohmsText(eq.ohms)}. With a ${ohmsText(load)} load both give ${out.volts.toFixed(2)} volts.`}>
-        <text x="170" y="28" textAnchor="middle">Real circuit</text><text x="525" y="28" textAnchor="middle" style={{ fill: '#4c33c8' }}>Thévenin equivalent</text>
+        <text x="170" y="28" textAnchor="middle">Real circuit</text><text x="525" y="28" textAnchor="middle" style={{ fill: '#082b9c' }}>Thévenin equivalent</text>
         <path d="M350 18V282" stroke="#cbd0df" strokeDasharray="5 6" />
         <Wire d="M52 110V52H165M165 132H270V165M270 245V262H52V190M165 212V262M165 132V136" />
         <Sym kind="battery" x={52} y={150} rot={90} /><Sym kind="resistor" x={165} y={92} rot={90} /><Sym kind="resistor" x={165} y={174} rot={90} /><Sym kind="resistor" x={270} y={205} rot={90} color="#b35a00" />
@@ -47,7 +47,7 @@ export default function Thevenin() {
         <text x="82" y="155">10 V</text><text x="185" y="93">R₁ {ohmsText(r1)}</text><text x="150" y="196" textAnchor="end">{ohmsText(r2)}</text>
         <text x="288" y="122" textAnchor="middle">{out.volts.toFixed(2)} V</text><text x="290" y="210">Load</text>
         <Wire d="M430 110V72H480M560 72H620V125M620 205V262H430V190" />
-        <Sym kind="battery" x={430} y={150} rot={90} color="#6046e8" /><Sym kind="resistor" x={520} y={72} color="#6046e8" /><Sym kind="resistor" x={620} y={165} rot={90} color="#b35a00" />
+        <Sym kind="battery" x={430} y={150} rot={90} color="#0b37c4" /><Sym kind="resistor" x={520} y={72} color="#0b37c4" /><Sym kind="resistor" x={620} y={165} rot={90} color="#b35a00" />
         <text x="460" y="155">{eq.volts.toFixed(2)} V</text><text x="520" y="106" textAnchor="middle">{ohmsText(eq.ohms)}</text>
         <text x="620" y="58" textAnchor="middle">{out.volts.toFixed(2)} V</text><text x="640" y="170">Load</text>
       </svg>

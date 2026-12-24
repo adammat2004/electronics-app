@@ -78,7 +78,7 @@ export default function SoundSwitch() {
       ]}>
       {(sx, sy) => <>
         {s.gap > 0 && <path d={`M${sx(0)} ${sy(s.threshold - s.gap / 2)}H${sx(400)}`} stroke="#fbbe68" strokeWidth="2.6" strokeDasharray="7 6" />}
-        <g fontSize="15" fontWeight="600" fill="#e6e5f4" textAnchor="middle"><text x={sx(90)} y={sy(.35)}>Talking</text><text x={sx(CLAP_AT * 1000 + 45)} y={sy(.35)}>Clap</text></g>
+        <g fontSize="15" fontWeight="600" fill="#e5e9f4" textAnchor="middle"><text x={sx(90)} y={sy(.35)}>Talking</text><text x={sx(CLAP_AT * 1000 + 45)} y={sy(.35)}>Clap</text></g>
       </>}
     </Plot>
     <Plot x={[0, 400]} y={[-.1, 1.2]} xTicks={[[0, '0'], [200, '200'], [400, '400 ms']]} yTicks={[[0, 'Off'], [1, 'On']]} label="Comparator output over time" lines={[{ label: 'Comparator output', color: '#ff8a7d', points: at(m.out.map(Number)) }]} /></div>

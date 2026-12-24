@@ -19,7 +19,7 @@ function Diagram({ s, m }: { s: PortableSettings; m: ReturnType<typeof portable>
     <rect x="460" y="50" width="140" height="110" rx="12" fill={live ? '#16785f' : '#7a8395'} /><rect x="498" y="74" width="64" height="40" rx="5" fill="#1d2230" />
     <circle cx="482" cy="140" r="6" fill={live ? '#6dff9f' : '#4d5463'} />
     <text x="540" y="145" textAnchor="middle" style={{ fill: 'white', fontSize: 13 }}>{live ? 'Running' : 'Off'}</text>
-    {live && <path d="M522 38q8-10 16 0M514 30q16-18 32 0" stroke="#6046e8" strokeWidth="3" fill="none" strokeLinecap="round" />}
+    {live && <path d="M522 38q8-10 16 0M514 30q16-18 32 0" stroke="#0b37c4" strokeWidth="3" fill="none" strokeLinecap="round" />}
     <text x="110" y="182" textAnchor="middle">{m.battery.name}</text><text x="325" y="182" textAnchor="middle">Regulator</text><text x="530" y="182" textAnchor="middle">Wireless sensor</text>
   </svg>
 }

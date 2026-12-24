@@ -34,7 +34,7 @@ export function TurntableScene({ pins }: CircuitProps) {
     <circle cx={disc.x} cy={disc.y} r="120" fill="#F7F3EA" stroke="#CFC7B4" strokeWidth="3" />
     {Array.from({ length: 8 }, (_, i) => <path key={i} d="M0 -118V-106" transform={`translate(${disc.x} ${disc.y}) rotate(${i * 45})`} stroke="#A79F8B" strokeWidth="3" />)}
     <g transform={`translate(${disc.x} ${disc.y}) rotate(${angle})`}>
-      <path d="M0 -100L-9 -84H9Z" fill="#6046E8" />
+      <path d="M0 -100L-9 -84H9Z" fill="#0b37c4" />
       <circle r="42" fill="#C8663E" stroke="#9E4B2A" strokeWidth="4" /><circle r="34" fill="#5A3A28" />
       {[0, 72, 144, 216, 288].map(a => <ellipse key={a} rx="13" ry="32" cy="-26" fill={a ? '#2E9E62' : '#58C487'} stroke="#1F7848" transform={`rotate(${a})`} />)}
     </g>
@@ -60,7 +60,7 @@ export function RoverScene({ pins, rover = ROVER_START }: CircuitProps) {
       <text x={(b.x + b.w / 2) * S} y={(b.y + b.h / 2) * S + 5} fontSize="16" fontWeight="700" fill="white" textAnchor="middle">{b.label}</text>
     </g>)}
     <g transform={`translate(${rover.x * S} ${rover.y * S}) rotate(${rover.heading * 180 / Math.PI})`}>
-      {pins && <path d="M24 0L130 -17A132 132 0 0 1 130 17Z" fill="#6046E8" opacity=".15" />}
+      {pins && <path d="M24 0L130 -17A132 132 0 0 1 130 17Z" fill="#0b37c4" opacity=".15" />}
       {[-1, 1].map(side => {
         const v = side < 0 ? left : right
         return <g key={side}><rect x="-17" y={side * r - 6} width="34" height="12" rx="4" fill="#23263D" />
@@ -73,7 +73,7 @@ export function RoverScene({ pins, rover = ROVER_START }: CircuitProps) {
     <g transform={`translate(0 ${H + 14})`}>
       {rows.map(([pin, , color], i) => <path key={pin} d={`M300 ${46 + i * 22}H400`} stroke={color} strokeWidth="3" />)}
       <path d="M170 90H130M170 116H130" stroke={C.BLUE} strokeWidth="3" />
-      {block(170, 4, 130, 206, 'Arduino Uno', '#087A82')}{block(400, 4, 130, 206, 'TB6612', '#5244A2')}{block(4, 54, 126, 80, 'HC-SR04', '#1D6FB8')}
+      {block(170, 4, 130, 206, 'Arduino Uno', '#087A82')}{block(400, 4, 130, 206, 'TB6612', '#0a31b0')}{block(4, 54, 126, 80, 'HC-SR04', '#1D6FB8')}
       {([[0, 'Left motor', left], [118, 'Right motor', right]] as const).map(([y, name, v]) => <g key={name}>
         <path d={`M530 ${y + 32}H580M530 ${y + 54}H580`} stroke="#33384c" strokeWidth="3" />
         {block(580, y + 4, 136, 78, name, '#3C465E')}
@@ -95,7 +95,7 @@ export function WifiLampCircuit({ brightness, look, serving }: CircuitProps) {
   const b = brightness(26)
   return <svg viewBox="0 0 774 360" role="img" style={svg} aria-label={`An ESP32 with an LED on GPIO 26 through a 220 ohm resistor and a TMP36 temperature sensor on GPIO 34. The room is ${look.temp} degrees and the LED is ${describeLight(b)}.${serving ? ' The web server is running.' : ''}`}>
     <Esp32Board at={at} online={!!serving} />
-    {serving && <g fill="none" stroke="#6046E8" strokeWidth="5" strokeLinecap="round">{[16, 30, 44].map(k => <path key={k} d={`M${262 - k} ${112 - k * .55}Q262 ${112 - k * 1.25} ${262 + k} ${112 - k * .55}`} />)}</g>}
+    {serving && <g fill="none" stroke="#0b37c4" strokeWidth="5" strokeLinecap="round">{[16, 30, 44].map(k => <path key={k} d={`M${262 - k} ${112 - k * .55}Q262 ${112 - k * 1.25} ${262 + k} ${112 - k * .55}`} />)}</g>}
     <Breadboard x={bb.x} y={bb.y} />
     <Resistor from={hole('c', 5)} to={hole('c', 9)} ohms={220} />
     <Led anode={hole('e', 9)} cathode={hole('e', 10)} brightness={b} color="#FFC21A" />

@@ -33,7 +33,7 @@ export default function Regulators() {
       ['Deliver 5 V at 500 mA from 12 V or more, with the chip under 60 °C.', !out && load === 500 && input >= 12 && r.chip < 60],
     ]}>
       <svg className="lab-diagram" viewBox="0 0 600 190" role="img" aria-label={`${input} volts at ${r.inputMilliamps.toFixed(0)} milliamps in, ${r.output.toFixed(1)} volts at ${load} milliamps out, chip at ${r.chip.toFixed(0)} degrees.`}>
-        <path d="M40 85H225" stroke="#6046e8" strokeWidth={4 + input * 1.3} /><path d="M375 85H560" stroke={out ? '#e5484d' : '#0c9a70'} strokeWidth={4 + r.output * 1.3} />
+        <path d="M40 85H225" stroke="#0b37c4" strokeWidth={4 + input * 1.3} /><path d="M375 85H560" stroke={out ? '#e5484d' : '#0c9a70'} strokeWidth={4 + r.output * 1.3} />
         <text x="130" y="55" textAnchor="middle">{input} V in</text><text x="130" y="125" textAnchor="middle">{r.inputMilliamps.toFixed(0)} mA</text>
         <text x="470" y="55" textAnchor="middle">{r.output.toFixed(1)} V out</text><text x="470" y="125" textAnchor="middle">{load} mA</text>
         <rect x="225" y="20" width="150" height="28" rx="5" fill="#a9afbf" />
