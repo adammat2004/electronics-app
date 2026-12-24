@@ -99,7 +99,7 @@ export const MIX = {
   yaw: [-1, 1, 1, -1],
 }
 
-/** Satellites on a flat map, in thousands of kilometres, and the place to find. */
-export const SATELLITES = [[2, 17], [15, 18], [18, 6]] as const
+/** Satellites on a simplified flat map, in thousands of kilometres, and the place to find. */
+export const SATELLITES = [[3, 11], [17, 13], [24, 4]] as const
 export const PLACE = [9, 5] as const
 export const distanceTo = ([x, y]: readonly [number, number], n: number) => Math.hypot(x - SATELLITES[n][0], y - SATELLITES[n][1])
