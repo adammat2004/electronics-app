@@ -7,8 +7,8 @@ export default function Scope({ traces, min, max, step = 5, seconds, label }: { 
   const y = (v: number) => 20 + (max - v) / (max - min) * H
   const lines = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step)
   return <svg viewBox="0 0 640 262" className="scope-screen" role="img" aria-label={label}>
-    <g stroke="#595676" strokeWidth="1">
-      {lines.map(v => <line key={v} x1="50" x2={50 + W} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#a5a2c8' : undefined} />)}
+    <g stroke="#4b5878" strokeWidth="1">
+      {lines.map(v => <line key={v} x1="50" x2={50 + W} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#a2adc8' : undefined} />)}
       {Array.from({ length: 9 }, (_, i) => <line key={i} x1={50 + i * W / 8} x2={50 + i * W / 8} y1="20" y2={20 + H} />)}
     </g>
     <g fontSize="13" fontFamily="var(--mono)" fill="#d2d3e2">

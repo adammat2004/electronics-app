@@ -88,7 +88,7 @@ export default function SteadyArm() {
   </>}>
     <div className="arm-view">
       <svg className="lab-diagram wide-text" viewBox="0 0 300 260" role="img" aria-label={`The arm ends at ${m.final.toFixed(0)} degrees. The target is 90.`}>
-        <path d="M110 120H270" stroke="#6046e8" strokeWidth="2.5" strokeDasharray="7 6" /><text x="268" y="110" textAnchor="end" className="small" style={{ fill: '#4c33c8' }}>Target 90°</text>
+        <path d="M110 120H270" stroke="#0b37c4" strokeWidth="2.5" strokeDasharray="7 6" /><text x="268" y="110" textAnchor="end" className="small" style={{ fill: '#082b9c' }}>Target 90°</text>
         <rect x="82" y="116" width="56" height="130" rx="8" fill="#3c465e" />
         <g transform={`rotate(${-angle} 110 120)`}>
           <rect x="101" y="112" width="18" height="128" rx="9" fill="#0f8f84" />
@@ -100,7 +100,7 @@ export default function SteadyArm() {
       </svg>
       <Plot x={[0, seconds]} y={[0, 140]} xTicks={Array.from({ length: seconds / (load ? 2 : 1) + 1 }, (_, k) => { const v = k * (load ? 2 : 1); return [v, v === seconds ? `${v} s` : `${v}`] as const })} yTicks={[[0, '0°'], [45, '45°'], [90, '90°'], [135, '135°']]}
         label={`Angle over time. Overshoot ${m.overshoot.toFixed(0)}%. It ends at ${m.final.toFixed(1)} degrees.`}
-        lines={[{ label: 'Target', color: '#a99bff', dash: true, points: [[0, TARGET], [seconds, TARGET]] }, { label: 'Arm angle', color: '#50efc7', points: m.points.map(q => [q.t, q.angle]) }]}>
+        lines={[{ label: 'Target', color: '#7fa0ff', dash: true, points: [[0, TARGET], [seconds, TARGET]] }, { label: 'Arm angle', color: '#50efc7', points: m.points.map(q => [q.t, q.angle]) }]}>
         {(sx) => <path d={`M${sx(t)} 14V200`} stroke="#fbbe68" strokeWidth="2" />}
       </Plot>
     </div>

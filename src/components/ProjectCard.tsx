@@ -2,6 +2,7 @@ import { Bookmark, Check, CircuitBoard, Clock3, CodeXml, Cpu } from 'lucide-reac
 import { Link } from 'react-router-dom'
 import { projectProgress, type CourseProject, type Difficulty, type Platform } from '../content/path'
 import { useProgress } from '../state/progress'
+import Cover from './Cover'
 
 export function DifficultyIcon({ level }: { level: Difficulty }) {
   const count = level === 'Beginner' ? 1 : level === 'Intermediate' ? 2 : 3
@@ -29,11 +30,9 @@ export default function ProjectCard({ project }: { project: CourseProject }) {
   const [p] = useProgress()
   const { done, started, count } = projectProgress(project, p)
   return (
-    <article className="project-card card">
+    <article className="project-card">
       <Link to={project.href} aria-label={project.title}>
-        <div className={`cover ${project.art}`}>
-          <img alt="" src={`/art/${project.id}.webp`} loading="lazy" />
-        </div>
+        <Cover id={project.id} />
         <div className="project-copy">
           <div className="card-kicker">
             <span className={`difficulty ${project.difficulty.toLowerCase()}`}><DifficultyIcon level={project.difficulty} />{project.difficulty}</span>

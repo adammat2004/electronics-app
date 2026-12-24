@@ -67,7 +67,7 @@ export default function Library({ kind }: { kind: 'lessons' | 'projects' }) {
           const examples = projectsFor(c.id)
           const project = examples.find(item => (!board || item.platform === board) && !p.done[item.id]) ?? examples.find(item => !board || item.platform === board)!
           return (
-            <article key={c.id} className="card concept">
+            <article key={c.id} className="concept">
               <Link to={c.href}>
                 <span className="concept-meta"><Clock3 size={15} />{c.minutes} min {p.done[c.id] && <span className="finished"><Check size={14} />Complete</span>}</span>
                 <h2>{c.title}</h2><p>{c.blurb}</p>

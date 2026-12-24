@@ -69,7 +69,7 @@ export function MotorWiring({ fan }: { fan: boolean }) {
       <g fill="#26293c"><circle cx="200" cy="121" r="5" /><circle cx="200" cy="206" r="5" /></g>
       <rect x="10" y="12" width="130" height="164" rx="12" fill="#087a82" />
       <rect x="340" y="12" width="130" height="122" rx="12" fill="#3c465e" />
-      <rect x="340" y="140" width="130" height={fan ? 98 : 82} rx="10" fill="#5244a2" />
+      <rect x="340" y="140" width="130" height={fan ? 98 : 82} rx="10" fill="#0a31b0" />
       <rect x="10" y="266" width="142" height="88" rx="12" fill="#242942" />
       {fan && <rect x="340" y="279" width="130" height="75" rx="12" fill="#3c465e" />}
       <g fill="white" fontSize="14" fontWeight="600">

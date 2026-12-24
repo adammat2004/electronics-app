@@ -12,8 +12,8 @@
 .code-board { width: 100%; max-width: 620px; margin: 0 auto; }
 .code-exercise .serial pre { height: auto; min-height: 84px; max-height: 260px; }
 .type-line { display: flex; gap: 8px; padding-top: 10px; }
-.type-line input { flex: 1; min-width: 0; font: 500 14px var(--mono); padding: 10px 12px; border: 1px solid var(--purple); border-radius: 10px; color: var(--ink); background: white; }
-.verdict-note { display: flex; gap: 10px; padding: 13px 15px; border-radius: 12px; font-size: 14.5px; line-height: 1.55; min-width: 0; }
+.type-line input { flex: 1; min-width: 0; font: 500 14px var(--mono); padding: 10px 12px; border: 1px solid var(--purple); border-radius: 5px; color: var(--ink); background: white; }
+.verdict-note { display: flex; gap: 10px; padding: 13px 15px; border-radius: 5px; font-size: 14.5px; line-height: 1.55; min-width: 0; }
 .verdict-note > svg { flex-shrink: 0; margin-top: 2px; }
 .verdict-note > div { min-width: 0; flex: 1; }
 .verdict-note.good { background: var(--good-soft); color: #096142; }
@@ -21,7 +21,7 @@
 .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
 .compare div { min-width: 0; }
 .compare span { font-size: 12.5px; font-weight: 650; }
-.compare pre { margin: 4px 0 0; padding: 9px 11px; background: white; border-radius: 8px; color: var(--ink); font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow-y: auto; }
+.compare pre { margin: 4px 0 0; padding: 9px 11px; background: white; border-radius: 5px; color: var(--ink); font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow-y: auto; }
 
 .code-project .ide-body { grid-template-columns: clamp(310px, 29%, 430px) minmax(0, 1.25fr) minmax(300px, 1fr); }
 .code-project .step-card .code-block { font-size: 12.5px; padding: 11px 13px; }

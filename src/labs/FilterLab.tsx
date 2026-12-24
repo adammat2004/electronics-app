@@ -14,9 +14,9 @@ function Schematic({ values }: { values: FilterSettings }) {
         <circle cx="218" cy="78" r="4" fill="#424c6a" />
       </>}
       {buffer ? <>
-        <path d="M267 78H313M313 47L313 148L411 98Z" stroke="#6747df" fill="#efeaff" />
+        <path d="M267 78H313M313 47L313 148L411 98Z" stroke="#0b37c4" fill="#e8eefd" />
         <path d="M411 98H448V78H480M448 98V173H279V118H313" />
-        <path d="M323 78h12m-6 -6v12M323 118h12" stroke="#6747df" />
+        <path d="M323 78h12m-6 -6v12M323 118h12" stroke="#0b37c4" />
         <circle cx="448" cy="98" r="4" fill="#424c6a" />
       </> : <path d="M267 78H480" />}
       <path d="M480 78H598" />
@@ -39,7 +39,7 @@ function Scope({ model }: { model: ReturnType<typeof response> }) {
   const samples = Array.from({ length: 1001 }, (_,i) => sample(model, i * .0001))
   const path = (key: 'input' | 'output') => samples.map((s, i) => `${i ? 'L' : 'M'}${(48 + i * .57).toFixed(2)} ${(214 - s[key] * 38).toFixed(2)}`).join('')
   return <svg viewBox="0 0 640 248" style={{ width:'100%', background: 'var(--dark)', borderRadius: 12 }} role="img" aria-label="Oscilloscope, 100 milliseconds of input in amber and filtered output in green">
-    <defs><pattern id="grid" x="48" y="24" width="57" height="38" patternUnits="userSpaceOnUse"><path d="M0 38V0H57" fill="none" stroke="#595676" strokeWidth="1.25" /></pattern></defs>
+    <defs><pattern id="grid" x="48" y="24" width="57" height="38" patternUnits="userSpaceOnUse"><path d="M0 38V0H57" fill="none" stroke="#4b5878" strokeWidth="1.25" /></pattern></defs>
     <rect x="48" y="24" width="570" height="190" fill="url(#grid)" stroke="#505170" />
     <g fontSize="13" fontFamily="var(--mono)" fill="#d2d3e2">
       {[0,1,2,3,4,5].map(v => <text key={v} x="10" y={218 - v*38}>{v} V</text>)}

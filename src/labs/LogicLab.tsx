@@ -22,7 +22,7 @@ const GATE_PATH: Record<Exclude<Gate, 'ADDER'>, string> = {
 }
 const BUBBLE: Partial<Record<Gate, number>> = { NOT: 87, NAND: 107 }
 
-const ON = '#7C5CFC'
+const ON = '#0b37c4'
 const OFF = '#343d61'
 
 function Switch({ x, y, on, label, onToggle }: { x: number; y: number; on: boolean; label: string; onToggle: () => void }) {

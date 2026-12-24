@@ -401,7 +401,7 @@ export function Piezo({ plus, minus, sounding = false }: { plus: Point; minus: P
       <title>Piezo buzzer (+ leg to the pin, − leg to GND){sounding ? ': beeping' : ''}</title>
       {[plus, minus].map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2" fill="#8A9099" />)}
       {sounding && [0, 1].map((i) => (
-        <circle key={i} cx={cx} cy={cy} r="34" fill="none" stroke="#7C5CFC" strokeWidth="2" opacity="0.6">
+        <circle key={i} cx={cx} cy={cy} r="34" fill="none" stroke="#0b37c4" strokeWidth="2" opacity="0.6">
           <animate attributeName="r" from="32" to="54" dur="0.8s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
           <animate attributeName="opacity" from="0.6" to="0" dur="0.8s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
         </circle>
