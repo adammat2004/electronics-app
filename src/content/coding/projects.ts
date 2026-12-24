@@ -1,3 +1,4 @@
+import { PULSE_MONITOR } from './pulse'
 import type { CodeProjectContent } from './types'
 
 const COUNT_1 = `void setup() {
@@ -597,4 +598,5 @@ export const CODE_PROJECTS: CodeProjectContent[] = [
       },
     ],
   },
+  PULSE_MONITOR,
 ]
