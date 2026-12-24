@@ -1,9 +1,10 @@
-import LevelEyebrow from '../components/LevelEyebrow'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import { Lesson, Prose, Sort, TryIt } from '../components/LessonKit'
+import { sorted, type SortCase } from '../content/sort'
 import type { Question } from '../components/Quiz'
 
-const LESSON_ID = 'arduino-vs-pi'
+const ID = 'arduino-vs-pi'
 
 const QUIZ: Question[] = [
   { text: 'You want a plant-watering timer that runs for months on batteries. Which board?', opts: ['Arduino', 'Raspberry Pi'], right: 0, why: 'An Arduino starts instantly, uses a tiny amount of power and has nothing to crash or corrupt.' },
@@ -23,48 +24,54 @@ const ROWS: [string, string, string][] = [
   ['Good at', 'Reading sensors, driving motors and LEDs, real-time control', 'Networking, cameras, screens, files, heavy maths, running several programs'],
 ]
 
+const JOBS: SortCase[] = [
+  ['A bike light that flashes, running from a coin cell.', 'Arduino', 'One tiny job and very little power. Booting Linux for it would flatten the battery.'],
+  ['A digital photo frame that downloads pictures over Wi-Fi.', 'Raspberry Pi', 'It needs a network, storage and a proper screen, which is a computer’s job.'],
+  ['A balancing robot that must react every 5 ms without fail.', 'Arduino', 'Exact timing. On a Pi, Linux might pause your code at the wrong moment.'],
+  ['A camera that spots birds and saves a photo of each one.', 'Raspberry Pi', 'Image processing needs memory and speed that an Uno doesn’t have.'],
+  ['A greenhouse with ten analog sensors and motors, and a web page of graphs.', 'Both', 'The Arduino reads the sensors and drives the motors. The Pi stores the data and serves the page.'],
+  ['A doorbell that plays a tune when you press a button.', 'Arduino', 'A button, a buzzer and tone(). It starts the moment it gets power.'],
+]
+const WIRES: SortCase[] = [
+  ['An LED with a 330 Ω resistor, from a Pi GPIO pin to GND.', 'Fine', 'The resistor keeps the current to a few milliamps.'],
+  ['An Arduino output pin straight to a Pi GPIO pin.', 'Don’t', 'The Arduino puts out 5 V, and Pi pins can only take 3.3 V. Use a voltage divider or the USB cable.'],
+  ['The Arduino’s USB cable plugged into the Pi.', 'Fine', 'This is the easy way to link them. The cable carries power and data.'],
+  ['A small motor straight across a Pi GPIO pin and GND.', 'Don’t', 'A pin can give only a few milliamps. Use a driver and a separate supply, just as on an Arduino.'],
+  ['A potentiometer from 3.3 V to GND, with its middle leg on a Pi GPIO pin, to read its position.', 'Don’t', 'It won’t break anything, but it can’t work. The Pi has no analog inputs, so it only sees HIGH or LOW.'],
+]
+
 export default function ArduinoVsPi() {
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Arduino vs Raspberry Pi</h1>
-        <p className="lead">Both have pins you can wire LEDs and buttons to, but they’re very different machines. Knowing which to reach for saves a lot of frustration.</p>
-      </div>
-
-      <section className="row" style={{ gap: 20 }}>
-        <div className="card stack" style={{ flex: '1 1 300px', gap: 10 }}>
-          <span className="pill teal" style={{ alignSelf: 'flex-start' }}>Microcontroller</span>
-          <h2 style={{ fontSize: 22 }}>Arduino Uno</h2>
-          <p style={{ lineHeight: 1.6 }}>One chip, one job. Your sketch is the only thing it runs, from the moment it gets power until you unplug it. That makes it simple, tough and very precise.</p>
-        </div>
-        <div className="card stack" style={{ flex: '1 1 300px', gap: 10 }}>
-          <span className="pill amber" style={{ alignSelf: 'flex-start' }}>Single-board computer</span>
-          <h2 style={{ fontSize: 22 }}>Raspberry Pi</h2>
-          <p style={{ lineHeight: 1.6 }}>A whole computer the size of a credit card. It runs Linux, connects to Wi-Fi, plays video and runs Python, and it still has 26 GPIO pins for electronics.</p>
-        </div>
-      </section>
-
-      <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table className="compare">
-          <thead>
-            <tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Arduino Uno</th><th scope="col">Raspberry Pi 4</th></tr>
-          </thead>
-          <tbody>
-            {ROWS.map(([k, a, b]) => (
-              <tr key={k}><th scope="row">{k}</th><td>{a}</td><td>{b}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Better together</h2>
-        <p>Lots of real projects use both. The Arduino does the fast, exact work with sensors and motors; the Pi does the thinking, logging and networking, and the two talk over a USB cable. You’ll build exactly that in <Link to="/pi/serial">Pi talks to Arduino over serial</Link>.</p>
-        <div className="tip">Everything in Levels 1–3 still applies on a Pi: Ohm’s law, resistors for LEDs, pull-ups for buttons. Only the code and the pin voltage change.</div>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
+  const [jobs, setJobs] = useState<Record<number, string>>({})
+  const [wires, setWires] = useState<Record<number, string>>({})
+  return <Lesson id={ID} goals={2} quiz={QUIZ} work="tasks" lead="Both have pins you can wire LEDs and buttons to, but they’re very different machines. Knowing which to reach for saves a lot of frustration.">
+    <Prose>
+      <h2>Arduino Uno: a microcontroller</h2>
+      <p>One chip, one job. Your sketch is the only thing it runs, from the moment it gets power until you unplug it. That makes it simple, tough and very precise.</p>
+      <h2>Raspberry Pi: a computer</h2>
+      <p>A whole computer the size of a credit card. It runs Linux, connects to Wi-Fi, plays video and runs Python, and it still has 26 GPIO pins for electronics.</p>
+    </Prose>
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Arduino Uno and Raspberry Pi compared">
+      <table className="compare">
+        <thead>
+          <tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Arduino Uno</th><th scope="col">Raspberry Pi 4</th></tr>
+        </thead>
+        <tbody>
+          {ROWS.map(([k, a, b]) => (
+            <tr key={k}><th scope="row">{k}</th><td>{a}</td><td>{b}</td></tr>
+          ))}
+        </tbody>
+      </table>
     </div>
-  )
+    <TryIt lesson={ID} title="Which board would you use?" goals={[[`Choose the best board for all ${JOBS.length} projects.`, sorted(JOBS, jobs)]]}>
+      <Sort cases={JOBS} options={['Arduino', 'Raspberry Pi', 'Both']} answers={jobs} onAnswer={setJobs} />
+    </TryIt>
+    <Prose>
+      <h2>Better together</h2>
+      <p>Lots of real projects use both. The Arduino does the fast, exact work with sensors and motors; the Pi does the thinking, logging and networking, and the two talk over a USB cable. You’ll run exactly that in <Link to="/pi/serial">Serial communication</Link>.</p>
+      <div className="tip">Everything you’ve learned about circuits still applies on a Pi: Ohm’s law, resistors for LEDs, pull-ups for buttons. Only the code and the pin voltage change.</div>
+    </Prose>
+    <TryIt lesson={ID} first={1} title="Would you connect it?" goals={[[`Judge all ${WIRES.length} connections.`, sorted(WIRES, wires)]]}>
+      <Sort cases={WIRES} options={['Fine', 'Don’t']} answers={wires} onAnswer={setWires} />
+    </TryIt>
+  </Lesson>
 }

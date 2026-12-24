@@ -112,6 +112,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByLabel('Pull-down resistor').check()
   },
   feedback: async page => {
+    await pick(page, 'Controller', 'onoff')
     await pick(page, 'Controller', 'p')
     await slide(page, 'P', '20')
     await slide(page, 'P', '3')
@@ -121,6 +122,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await slide(page, 'Current', '2')
     await slide(page, 'Track width', '1')
     await pick(page, 'Layer', 'inner')
+    await slide(page, 'Distance from the chip', '40')
     await slide(page, 'Distance from the chip', '2')
   },
   'web-requests': async page => {

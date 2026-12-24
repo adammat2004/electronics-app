@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type KeyboardEvent, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { conceptById } from '../content/path'
+import type { SortCase } from '../content/sort'
 import { useProgress } from '../state/progress'
 import LevelEyebrow from './LevelEyebrow'
 import LessonEnd from './LessonEnd'
@@ -9,8 +10,8 @@ import '../labs/labs.css'
 import './lessonkit.css'
 
 /** The frame of a hands-on lesson: heading, content, quiz. `goals` is how many experiments it sets. */
-export function Lesson({ id, lead, quiz, goals, work, children }: { id: string; lead: string; quiz: Question[]; goals: number; work?: string; children: ReactNode }) {
-  return <div className="page narrow">
+export function Lesson({ id, lead, quiz, goals, work, wide = false, children }: { id: string; lead: string; quiz: Question[]; goals: number; work?: string; wide?: boolean; children: ReactNode }) {
+  return <div className={`page ${wide ? 'wide' : 'narrow'}`}>
     <div className="stack" style={{ gap: 10 }}>
       <LevelEyebrow concept={id} />
       <h1>{conceptById(id)!.title}</h1>
@@ -62,8 +63,48 @@ export function Pick<T extends string | number>({ label, value, options, onChang
   </label>
 }
 
-export function Slide({ label, value, min, max, step = 1, unit, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit: string; onChange: (v: number) => void }) {
-  return <label className="slide"><span>{label} <output>{value} {unit}</output></span>
-    <input type="range" aria-label={label} aria-valuetext={`${value} ${unit}`} {...{ min, max, step, value }} onChange={e => onChange(Number(e.target.value))} />
+/** `text` replaces the number and unit where the raw value would mean little. */
+export function Slide({ label, value, min, max, step = 1, unit = '', text = `${value} ${unit}`, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; text?: string; onChange: (v: number) => void }) {
+  return <label className="slide"><span>{label} <output>{text}</output></span>
+    <input type="range" aria-label={label} aria-valuetext={text} {...{ min, max, step, value }} onChange={e => onChange(Number(e.target.value))} />
   </label>
+}
+
+/** A row of buttons where one is chosen. */
+export function Choice<T extends string | number | boolean>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return <div className="choice">
+    <span aria-hidden="true">{label}</span>
+    <div className="choice-row" role="group" aria-label={label}>
+      {options.map(([v, text]) => <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
+  </div>
+}
+
+/** A button that counts as pressed only while it is held, by mouse, touch or keyboard. */
+export function HoldButton({ pressed, onPress }: { pressed: boolean; onPress: (down: boolean) => void }) {
+  return <button type="button" className="btn btn-ghost hold-button" aria-pressed={pressed}
+    onPointerDown={() => onPress(true)} onPointerUp={() => onPress(false)} onPointerLeave={() => onPress(false)} onPointerCancel={() => onPress(false)}
+    onBlur={() => onPress(false)} onContextMenu={e => e.preventDefault()}
+    onKeyDown={(e: KeyboardEvent) => {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+        e.preventDefault()
+        onPress(true)
+      }
+    }} onKeyUp={() => onPress(false)}>{pressed ? 'Holding the button' : 'Hold to press the button'}</button>
+}
+
+/** Situations to sort into categories, each explained once it has been answered. */
+export function Sort({ cases, options, answers, onAnswer }: { cases: SortCase[]; options: readonly string[]; answers: Record<number, string>; onAnswer: (v: Record<number, string>) => void }) {
+  return <ul className="triage">
+    {cases.map(([text, right, why], i) => {
+      const answer = answers[i]
+      return <li key={text} className={answer === undefined ? undefined : answer === right ? 'right' : 'wrong'}>
+        <span>{text}</span>
+        <span className="choice-row" role="group" aria-label={text}>
+          {options.map(o => <button key={o} type="button" aria-pressed={answer === o} onClick={() => onAnswer({ ...answers, [i]: o })}>{o}</button>)}
+        </span>
+        {answer !== undefined && <p role="status"><strong>{answer === right ? 'Yes.' : 'Think again.'}</strong> {why}</p>}
+      </li>
+    })}
+  </ul>
 }

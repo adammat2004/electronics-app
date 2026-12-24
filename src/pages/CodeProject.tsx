@@ -70,7 +70,7 @@ export default function CodeProject({ id }: { id: string }) {
           actions={<button type="button" onClick={copy}><Copy size={14} />{copied ? 'Copied' : 'Copy'}</button>} />
       </section>
       <section className="ide-centre" aria-label="Output" ref={output} tabIndex={-1}>
-        {led && <div className="ide-stage"><Board lit={sim.lit} /></div>}
+        {led && <div className="ide-stage"><Board sim={sim} /></div>}
         <div className="ide-serial"><Output lang={lang} sim={sim} /></div>
       </section>
       <div className="mobile-related"><ConceptLinks project={project} /></div>

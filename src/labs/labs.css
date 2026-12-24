@@ -121,7 +121,7 @@
 .truth-table th, .truth-table td { border: 1px solid var(--line); padding: 6px 16px; text-align: center; }
 .truth-table th { background: var(--soft); font-weight: 650; }
 .truth-table tr.current td { background: #eef2fe; font-weight: 700; }
-.truth-table td:last-child { color: var(--good); }
+.truth-table td:last-child { color: #096142; }
 .lab-logic-lab .lab-diagram { max-height: 320px; }
 
 @media (max-width: 480px) { .truth-table th, .truth-table td { padding: 6px 8px; } }

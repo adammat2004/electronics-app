@@ -51,8 +51,8 @@ Playwright builds and previews the app on port 5182. The browser suite covers al
 
 - `src/content/path.ts` defines the catalogue and progress calculations.
 - `src/content/tracks.ts` defines the career paths and their units. Add new lessons and projects to at least one path as well as to `path.ts`.
-- `src/components/LessonKit.tsx` contains the shared parts for theory lessons with experiments that must be completed.
-- `src/content/coding/` contains the programming lessons and the projects that are all code. Each exercise has a starter, a solution and hidden checks. `coding.test.ts` proves the starter fails and the solution passes.
+- `src/components/LessonKit.tsx` contains the shared parts for theory lessons with experiments that must be completed. Every theory lesson uses it. `goals` is the number of experiments, and `e2e/handson.pw.ts` checks that none start ticked off.
+- `src/content/coding/` contains the programming lessons and the projects that are all code. Each exercise has a starter, a solution and hidden checks. `coding.test.ts` proves the starter fails and the solution passes. `theory.ts` holds the exercises that sit inside theory lessons.
 - `src/content/projects.ts`, `tasks.ts`, `builds.ts` and `wiring.ts` define programming projects, checks, circuits and guided placements. The projects that use extra kit parts, such as a relay or an OLED, are in `kitprojects.tsx`, `kitsketches.ts` and `kittasks.ts`.
 - `src/content/challenges/` contains the coding challenges added to those projects. `src/sim/marker.ts` runs an answer on the project’s circuit, faster than real time, through scripted scenes of button presses, sensor readings and page visits, and looks only at what the pins, screens and messages did. `tasks.test.ts` proves each starter fails and each solution passes.
 - `src/labs/` contains the projects with their own simulator, such as the flashlight, power supply, radio tuner and circuit board.

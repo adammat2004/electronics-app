@@ -1745,10 +1745,12 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     }
   }
   const isrTimer = cb.clock ? undefined : setInterval(pollIsrs, 4)
-  /** On a replaced clock, only sketches that use interrupts pay for checking them. */
-  const watchIsrs = () => {
+  /** With a replacement clock, the pins are only watched while a sketch has an interrupt attached. */
+  let watching = false
+  const watchPins = () => {
     pollIsrs()
-    if (!stopped) time.later(watchIsrs, 4)
+    watching = !stopped && isrs.size > 0
+    if (watching) time.later(watchPins, 4)
   }
 
   /** One pass of a loop. True means a break ended the loop. */
@@ -1865,7 +1867,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           const fn = (args[1] as { name: string }).name
           const mode = CONSTANTS[(args[2] as { name: string }).name]
           if (pins[pin]?.mode !== 'INPUT_PULLUP' && pins[pin]?.mode !== 'INPUT') warn(`isrmode${pin}`, `Set pinMode(${pin}, INPUT_PULLUP) before attaching the interrupt, or the pin floats and fires at random.`)
-          if (cb.clock && !isrs.size) time.later(watchIsrs, 4)
+          if (cb.clock && !watching) {
+            watching = true
+            time.later(watchPins, 4)
+          }
           isrs.set(pin, { fn, mode, last: read(pin) })
         } else if (name === 'detachInterrupt') {
           const n = evalE(args[0])

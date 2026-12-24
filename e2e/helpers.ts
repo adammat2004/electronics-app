@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { conceptById } from '../src/content/path'
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 export const pick = (page: Page, name: string, value: string) => page.getByRole('combobox', { name, exact: true }).selectOption(value)
@@ -8,8 +9,8 @@ export const slide = (page: Page, name: string, value: string) => page.getByRole
 export async function completeLesson(page: Page, id: string, experiments: (page: Page) => Promise<void>) {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.goto('/#/theory/' + id)
-  await expect(button(page, 'Finish the experiments first')).toBeDisabled()
+  await page.goto('/#' + conceptById(id)!.href)
+  await expect(page.getByRole('button', { name: /^Finish the .* first$/ })).toBeDisabled()
   await experiments(page)
   await expect(page.locator('.try-goals li:not(.met)')).toHaveCount(0)
   const questions = page.locator('fieldset')
@@ -23,6 +24,20 @@ export async function completeLesson(page: Page, id: string, experiments: (page:
   await button(page, 'Mark lesson complete').click()
   await expect(page.locator('.next-up')).toBeVisible()
   expect(errors).toEqual([])
+}
+
+/** Run a lesson's coding exercise with its solution, after its starting code has failed. */
+export async function solve(page: Page) {
+  const card = page.locator('.code-exercise')
+  await card.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(card.locator('.verdict-note.bad')).toBeVisible()
+  const stop = card.getByRole('button', { name: 'Stop', exact: true })
+  if (await stop.isVisible()) await stop.click()
+  await card.getByRole('button', { name: 'Show solution' }).click()
+  await card.getByRole('button', { name: 'Replace my code' }).click()
+  await card.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(card.locator('.verdict-note.good')).toBeVisible()
+  await expect(card.getByText('Done', { exact: true })).toBeVisible()
 }
 
 export async function check(page: Page) { await page.locator('.step-actions').getByText('Check result').click() }

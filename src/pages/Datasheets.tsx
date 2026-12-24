@@ -1,10 +1,9 @@
-import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import { Choice, Lesson, Prose, Slide, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
-const LESSON_ID = 'datasheets'
+const ID = 'datasheets'
 
 const QUIZ: Question[] = [
   { text: 'A part’s absolute maximum supply is 7 V. Is it fine to run it at 6.9 V?', opts: ['No: absolute maximum is the edge of damage, not a target', 'Yes, it’s under the limit', 'Only for a short time'], right: 0, why: 'Stay inside the recommended operating conditions (2.7–5.5 V here). Near the absolute maximum, parts wear out or fail.' },
@@ -46,7 +45,7 @@ function Pinout({ view }: { view: 'top' | 'bottom' }) {
           {[80, 110, 140].map((x, i) => (
             <g key={x}>
               <rect x={x - 2.5} y="70" width="5" height="44" fill="#A9AEB5" />
-              <text x={x} y="132" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">{legs[i]}</text>
+              <text x={110 + (x - 110) * 1.7} y="130" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">{legs[i]}</text>
             </g>
           ))}
           <text x="110" y="146" textAnchor="middle" fontSize="10" fill="#7A8592">flat side facing you</text>
@@ -57,7 +56,8 @@ function Pinout({ view }: { view: 'top' | 'bottom' }) {
           {[80, 110, 140].map((x, i) => (
             <g key={x}>
               <circle cx={x} cy="58" r="5" fill="#A9AEB5" />
-              <text x={x} y="100" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">{legs[i]}</text>
+              <path d={`M${x} 74L${110 + (x - 110) * 1.8} 88`} stroke="#7A8592" />
+              <text x={110 + (x - 110) * 1.8} y="102" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">{legs[i]}</text>
             </g>
           ))}
           <text x="110" y="130" textAnchor="middle" fontSize="10" fill="#7A8592">bottom view: looking at the legs</text>
@@ -70,20 +70,13 @@ function Pinout({ view }: { view: 'top' | 'bottom' }) {
 export default function Datasheets() {
   const [hunt, setHunt] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
-  const [view, setView] = useState<'top' | 'bottom'>('top')
+  const [leg, setLeg] = useState<'left' | 'middle' | 'right' | null>(null)
   const [volts, setVolts] = useState(0.75)
   const cur = HUNTS[hunt]
   const right = picked === cur?.answer
   const finished = hunt >= HUNTS.length
-
-  const pick = (id: string) => {
-    if (finished || right) return
-    setPicked(id)
-  }
-  const next = () => {
-    setHunt(hunt + 1)
-    setPicked(null)
-  }
+  const temp = Math.round((volts - 0.5) * 100)
+  const pick = (id: string) => { if (!finished && !right) setPicked(id) }
 
   const row = (r: Row) => {
     const isPicked = picked === r.id
@@ -110,88 +103,69 @@ export default function Datasheets() {
       <tr><th scope="col" style={{ textAlign: 'left' }}>Parameter</th><th scope="col">Min</th><th scope="col">Typ</th><th scope="col">Max</th><th scope="col">Unit</th><th scope="col">Conditions</th></tr>
     </thead>
   )
-  const temp = (volts - 0.5) * 100
 
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Reading a datasheet</h1>
-        <p className="lead">Every part has a datasheet: the maker’s manual, often 20 pages of tables. You rarely need all of it. Learn where the five useful things live and you can use parts nobody has written a tutorial for.</p>
+  return <Lesson id={ID} goals={4} quiz={QUIZ} lead="Every part has a datasheet: the maker’s manual, often 20 pages of tables. You rarely need all of it. Learn where the five useful things live and you can use parts nobody has written a tutorial for.">
+    <Prose>
+      <p>Search for the part number plus “datasheet” (for example “TMP36 datasheet”) and open the PDF from the manufacturer. Then look for:</p>
+      <ol>
+        <li><strong>Features</strong> on page 1: what the part does, in one list.</li>
+        <li><strong>Pin configuration</strong>: which leg is which. Check whether it’s drawn from the top or the bottom.</li>
+        <li><strong>Absolute maximum ratings</strong>: the limits beyond which the part may be damaged. Never a target.</li>
+        <li><strong>Specifications</strong> (or electrical characteristics): what it does in normal use, with min, typical and max values.</li>
+        <li><strong>Typical application</strong>: a ready-made example circuit, often exactly what you need.</li>
+      </ol>
+    </Prose>
+    <TryIt lesson={ID} title="Datasheet hunt" goals={[[`Click the row that answers each of the ${HUNTS.length} questions.`, finished]]}>
+      <p>Here are the key tables for the TMP36 temperature sensor, simplified.</p>
+      <div className={`verdict ${finished || right ? 'good' : picked ? 'bad' : ''}`} role="status">
+        {finished ? <strong>All {HUNTS.length} found. That’s most of what you’ll ever need from a datasheet.</strong> : <>
+          <strong>Question {hunt + 1} of {HUNTS.length}:</strong> {cur.q}
+          {picked && <div style={{ marginTop: 6 }}>{right ? `Right. ${cur.why}` : 'Not that row. Have another look.'}</div>}
+        </>}
       </div>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <p>Search for the part number plus “datasheet” (for example “TMP36 datasheet”) and open the PDF from the manufacturer. Then look for:</p>
-        <ol style={{ margin: 0, paddingLeft: 22 }}>
-          <li><strong>Features</strong> on page 1: what the part does, in one list.</li>
-          <li><strong>Pin configuration</strong>: which leg is which. Check whether it’s drawn from the top or the bottom.</li>
-          <li><strong>Absolute maximum ratings</strong>: the limits beyond which the part may be damaged. Never a target.</li>
-          <li><strong>Specifications</strong> (or electrical characteristics): what it does in normal use, with min, typical and max values.</li>
-          <li><strong>Typical application</strong>: a ready-made example circuit, often exactly what you need.</li>
-        </ol>
-      </section>
-
-      <section className="card stack" style={{ gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>Datasheet hunt</h2>
-        <p className="muted" style={{ fontSize: 15 }}>Here are the key tables for the TMP36 temperature sensor, simplified. Click the row that answers each question.</p>
-        <div className="tip" aria-live="polite" style={{ fontSize: 15.5 }}>
-          {finished ? (
-            <strong>All five found. That’s most of what you’ll ever need from a datasheet.</strong>
-          ) : (
-            <>
-              <strong>Question {hunt + 1} of {HUNTS.length}:</strong> {cur.q}
-              {picked && <div style={{ marginTop: 6 }}>{right ? `Right. ${cur.why}` : 'Not that row. Have another look.'}</div>}
-            </>
-          )}
+      {right && !finished && <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => { setHunt(hunt + 1); setPicked(null) }}>{hunt === HUNTS.length - 1 ? 'Finish' : 'Next question'}</button>}
+      <div style={{ background: '#FDFDFB', border: '1px solid var(--line)', borderRadius: 5, padding: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '3px solid #0F172A', paddingBottom: 6, marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: 18 }}>TMP36</strong>
+          <span className="muted" style={{ fontSize: 14 }}>Low-voltage analog temperature sensor</span>
         </div>
-        {right && !finished && <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={next}>{hunt === HUNTS.length - 1 ? 'Finish' : 'Next question'}</button>}
-        <div style={{ background: '#FDFDFB', border: '1px solid var(--line)', borderRadius: 10, padding: 16, boxShadow: '0 1px 3px rgba(0,0,0,.06)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '3px solid #0F172A', paddingBottom: 6, marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 18 }}>TMP36</strong>
-            <span className="muted" style={{ fontSize: 14 }}>Low-voltage analog temperature sensor</span>
-          </div>
-          <h3 style={{ fontSize: 14, textTransform: 'uppercase', letterSpacing: '.04em', margin: '4px 0 6px' }}>Absolute maximum ratings</h3>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="compare sheet">{head}<tbody>{ROWS.filter((r) => r.section === 'abs').map(row)}</tbody></table>
-          </div>
-          <p className="muted" style={{ fontSize: 13, margin: '6px 0 14px' }}>Stresses above these ratings may cause permanent damage. Operation at these limits is not implied.</p>
-          <h3 style={{ fontSize: 14, textTransform: 'uppercase', letterSpacing: '.04em', margin: '4px 0 6px' }}>Specifications (+Vs = 2.7 V to 5.5 V)</h3>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="compare sheet">{head}<tbody>{ROWS.filter((r) => r.section === 'op').map(row)}</tbody></table>
-          </div>
+        <h3 style={{ fontSize: 14, textTransform: 'uppercase', letterSpacing: '.04em', margin: '4px 0 6px' }}>Absolute maximum ratings</h3>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="compare sheet">{head}<tbody>{ROWS.filter((r) => r.section === 'abs').map(row)}</tbody></table>
         </div>
-      </section>
-
-      <section className="card stack" style={{ gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>Top view or bottom view?</h2>
-        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Pinout view={view} />
-          <div className="stack" style={{ flex: '1 1 260px', gap: 10 }}>
-            <div role="group" aria-label="Pinout view" className="segmented small">
-              <button type="button" aria-pressed={view === 'top'} onClick={() => setView('top')}>Flat side facing you</button>
-              <button type="button" aria-pressed={view === 'bottom'} onClick={() => setView('bottom')}>Bottom view</button>
-            </div>
-            <p style={{ fontSize: 15.5, lineHeight: 1.6, margin: 0 }}>Same part, same pins, but left and right swap depending on where you look from. Datasheets for sensors in this package usually draw the <strong>bottom view</strong>. Wire it from the wrong picture and +Vs and GND swap: the sensor gets hot and reads nonsense.</p>
-          </div>
+        <p className="muted" style={{ fontSize: 13, margin: '6px 0 14px' }}>Stresses above these ratings may cause permanent damage. Operation at these limits is not implied.</p>
+        <h3 style={{ fontSize: 14, textTransform: 'uppercase', letterSpacing: '.04em', margin: '4px 0 6px' }}>Specifications (+Vs = 2.7 V to 5.5 V)</h3>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="compare sheet">{head}<tbody>{ROWS.filter((r) => r.section === 'op').map(row)}</tbody></table>
         </div>
-      </section>
-
-      <section className="card stack" style={{ gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>From numbers to code</h2>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, margin: 0 }}>The two specification rows <em>scale factor</em> (10 mV/°C) and <em>output at 25 °C</em> (750 mV) are all you need to write the conversion. 25 °C is 750 mV, so 0 °C is 750 − 25 × 10 = 500 mV. That gives <code className="code-inline">temp = (volts − 0.5) × 100</code>, exactly what the <Link to="/projects/thermometer">Thermometer</Link> project uses.</p>
-        <div className="sensor">
-          <label htmlFor="ds-v">Sensor output</label>
-          <input id="ds-v" type="range" min={0.1} max={1.75} step={0.01} value={volts} onChange={(e) => setVolts(Number(e.target.value))} aria-valuetext={`${volts.toFixed(2)} volts`} />
-          <output htmlFor="ds-v">{volts.toFixed(2)} V → ({volts.toFixed(2)} − 0.5) × 100 = {temp.toFixed(0)} °C</output>
-        </div>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Breakout boards</h2>
-        <p>The BME280 chip uses a 1.71–3.6 V supply. Some breakout boards add a regulator and level shifting for a 5 V bus. Others need 3.3 V throughout. Check the exact board’s power and signal ratings before wiring. A regulator alone does nothing to protect the data lines.</p>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
-    </div>
-  )
+      </div>
+    </TryIt>
+    <Prose>
+      <h2>Top view or bottom view?</h2>
+      <p>Datasheets for sensors in this package usually draw the <strong>bottom view</strong>: what you’d see looking at the ends of the legs. Turn the part over in your hand and left and right swap.</p>
+    </Prose>
+    <TryIt lesson={ID} first={1} title="Find the power leg" goals={[['You’re holding the sensor with its flat side facing you and its legs down. Choose the leg that goes to 5 V.', leg === 'left']]}>
+      <div className="side-by-side">
+        <div style={{ display: 'grid', placeItems: 'center' }}><Pinout view={leg === 'left' ? 'top' : 'bottom'} /></div>
+        <Choice label="Which leg is +Vs?" value={leg} options={[['left', 'Left'], ['middle', 'Middle'], ['right', 'Right']] as const} onChange={setLeg} />
+      </div>
+      {leg && <p className={`verdict ${leg === 'left' ? 'good' : 'bad'}`} role="status">{leg === 'left' ? 'Yes. From the front, pin 1 is on the left. The drawing now shows your view.'
+        : leg === 'right' ? 'That matches the drawing, but the drawing is from underneath. From the front, that leg is GND. Swapping +Vs and GND makes the sensor hot and its readings nonsense.' : 'The middle leg is Vout from either side.'}</p>}
+    </TryIt>
+    <Prose>
+      <h2>From numbers to code</h2>
+      <p>The two specification rows <em>scale factor</em> (10 mV/°C) and <em>output at 25 °C</em> (750 mV) are all you need to write the conversion. 25 °C is 750 mV, so 0 °C is 750 − 25 × 10 = 500 mV. That gives <code className="code-inline">temp = (volts − 0.5) × 100</code>, exactly what the <Link to="/projects/thermometer">Thermometer</Link> project uses.</p>
+    </Prose>
+    <TryIt lesson={ID} first={2} title="Predict the output" goals={[
+      ['The sensor is held in a warm hand at 37 °C. Set the voltage it gives.', temp === 37],
+      ['It goes in a freezer at −18 °C. Set the voltage again.', temp === -18],
+    ]}>
+      <div className="lab-controls"><Slide label="Sensor output" value={volts} min={0.1} max={1.75} step={0.01} text={`${volts.toFixed(2)} V`} onChange={setVolts} /></div>
+      <div className="formula" role="status">({volts.toFixed(2)} − 0.5) × 100 = {temp} °C</div>
+    </TryIt>
+    <Prose>
+      <h2>Breakout boards</h2>
+      <p>The BME280 chip uses a 1.71–3.6 V supply. Some breakout boards add a regulator and level shifting for a 5 V bus. Others need 3.3 V throughout. Check the exact board’s power and signal ratings before wiring. A regulator alone does nothing to protect the data lines.</p>
+    </Prose>
+  </Lesson>
 }

@@ -3,8 +3,13 @@ import { CheckCircle2, CornerDownLeft, Play, RotateCcw, Square, XCircle } from '
 import type { Lang, Verdict } from '../sim/coding'
 import type { MarkedRun } from '../sim/useMarkedRun'
 import CodeEditor from './CodeEditor'
-import BlinkCircuit from './BlinkCircuit'
+import BlinkCircuit, { FaderCircuit } from './BlinkCircuit'
+import ButtonCircuit from './ButtonCircuit'
+import { DimmerCircuit } from './AnalogCircuits'
+import { PiButtonCircuit } from './PiCircuits'
+import type { Rig } from '../content/coding/types'
 import SerialMonitor from './SerialMonitor'
+import { HoldButton, Slide } from './LessonKit'
 
 /** What the program prints, and a box for answering input(). */
 export function Output({ lang, sim }: { lang: Lang; sim: MarkedRun }) {
@@ -24,7 +29,19 @@ export function Output({ lang, sim }: { lang: Lang; sim: MarkedRun }) {
   </div>
 }
 
-export const Board = ({ lit }: { lit: boolean }) => <div className="code-board"><BlinkCircuit brightness={() => (lit ? 1 : 0)} /></div>
+/** The circuit the code controls. */
+export function Board({ sim, rig }: { sim: MarkedRun; rig?: Rig }) {
+  const { brightness, pressed, press, dial, setDial } = sim
+  return <div className="code-board">
+    {rig === 'fade' ? <FaderCircuit brightness={brightness} />
+      : rig === 'button' ? <ButtonCircuit {...{ brightness, pressed }} onPress={press} />
+      : rig === 'pi' ? <PiButtonCircuit {...{ brightness, pressed }} onPress={press} />
+      : rig === 'dial' ? <DimmerCircuit brightness={brightness} look={{ pot: dial / 100, light: 0, temp: 0, humidity: 0, pressure: 0, distance: 0, motion: false }} />
+      : <BlinkCircuit brightness={brightness} />}
+    {rig === 'dial' && <div className="lab-controls"><Slide label="Knob on A0" value={dial} min={0} max={100} unit="%" onChange={setDial} /></div>}
+    {(rig === 'button' || rig === 'pi') && <HoldButton pressed={pressed} onPress={press} />}
+  </div>
+}
 
 export function VerdictNote({ verdict, well }: { verdict: Verdict; well: string }) {
   if (verdict.ok) return <div className="verdict-note good" role="status"><CheckCircle2 size={19} /><p><strong>That works.</strong> {well}</p></div>
