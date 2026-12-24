@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, Check, ChevronRight, CircuitBoard, Clock3 } from 
 import { CONCEPTS, projectProgress, projectsFor, relatedConcepts, type Concept } from '../content/path'
 import { activeTrack, trackHref, unitOf } from '../content/tracks'
 import { PlatformIcon } from './ProjectCard'
+import Cover from './Cover'
 import { useProgress } from '../state/progress'
 
 export default function LessonSpace({ concept, children }: { concept: Concept; children: ReactNode }) {
@@ -39,7 +40,7 @@ export default function LessonSpace({ concept, children }: { concept: Concept; c
           </Link>)}
         </nav>}
         <div className="card lesson-application">
-          <div className={`cover ${project.art}`}><img src={`/art/${project.id}.webp`} alt="" /></div>
+          <Cover id={project.id} />
           <div className="stack">
             <span className="eyebrow">{done ? 'Completed project' : started ? `Project · Step ${step + 1} of ${project.steps}` : 'Put it into practice'}</span>
             <h2>{project.title}</h2>

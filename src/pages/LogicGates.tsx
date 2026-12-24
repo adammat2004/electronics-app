@@ -89,7 +89,7 @@ export default function LogicGates() {
             const out = gateOut(g, a, b)
             return (
               <tr key={g} className={out ? 'current' : undefined}>
-                <td>{g}</td><td style={{ fontFamily: 'Inter Variable, sans-serif' }}>{STORY[g]}</td><td>{CODE[g]}</td>
+                <td>{g}</td><td style={{ fontFamily: 'Figtree Variable, sans-serif' }}>{STORY[g]}</td><td>{CODE[g]}</td>
                 <td aria-label={out ? '1' : '0'}>{out ? '● 1' : '○ 0'}</td>
               </tr>
             )

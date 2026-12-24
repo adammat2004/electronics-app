@@ -131,14 +131,14 @@ export default function PiSerial() {
         {running ? <button type="button" className="btn btn-ghost" onClick={stop}>Stop</button> : <button type="button" className="btn btn-primary" onClick={run} disabled={!pInfo.ok || !pPy.ok}>Run</button>}
         <span className="muted" style={{ fontSize: 14 }} aria-live="polite">{running ? 'Running' : pInfo.ok && pPy.ok ? 'Stopped' : 'Fix the code to run'}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${PI_H + 70}`} role="img" aria-label={`A Raspberry Pi connected by USB cable to an Arduino Uno. The LED on the Pi's GPIO17 is ${led ? 'on' : 'off'}.`} style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10 }}>
+      <svg viewBox={`0 0 ${W} ${PI_H + 70}`} role="img" aria-label={`A Raspberry Pi connected by USB cable to an Arduino Uno. The LED on the Pi's GPIO17 is ${led ? 'on' : 'off'}.`} style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 5 }}>
         <RaspberryPi x={40} y={40} labels={false} act={running} />
         <ArduinoUno x={40 + PI_W + 120} y={40} ledL={false} />
         <path d={`M${40 + PI_W + 6} ${40 + 137} C${40 + PI_W + 70} ${40 + 137}, ${40 + PI_W + 60} ${40 + 113}, ${40 + PI_W + 102} ${40 + 113}`} fill="none" stroke="#5B6068" strokeWidth="7" strokeLinecap="round" />
-        <text x={40 + PI_W + 60} y={40 + 175} textAnchor="middle" fontSize="12" fontFamily="Inter, Arial, sans-serif" fill="#4A5361">USB cable</text>
-        <text x={40 + PI_W + 60} y={40 + 190} textAnchor="middle" fontSize="12" fontFamily="Inter, Arial, sans-serif" fill="#4A5361">power + data</text>
+        <text x={40 + PI_W + 60} y={40 + 175} textAnchor="middle" fontSize="12" fontFamily="Figtree Variable, Arial, sans-serif" fill="#4A5361">USB cable</text>
+        <text x={40 + PI_W + 60} y={40 + 190} textAnchor="middle" fontSize="12" fontFamily="Figtree Variable, Arial, sans-serif" fill="#4A5361">power + data</text>
         <Led anode={{ x: 40 + PI_W + 54, y: 70 }} cathode={{ x: 40 + PI_W + 67, y: 70 }} brightness={led ? 1 : 0} />
-        <text x={40 + PI_W + 60} y={88} textAnchor="middle" fontSize="11" fontFamily="Inter, Arial, sans-serif" fill="#4A5361">GPIO17 LED</text>
+        <text x={40 + PI_W + 60} y={88} textAnchor="middle" fontSize="11" fontFamily="Figtree Variable, Arial, sans-serif" fill="#4A5361">GPIO17 LED</text>
       </svg>
       <div className="sensor">
         <label htmlFor="ps-temp">Temperature at the Arduino</label>

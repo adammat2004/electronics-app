@@ -78,7 +78,7 @@ export default function Transistors() {
       </div>
       <div className="side-by-side">
         <svg viewBox="0 0 400 330" role="img" aria-label={`NPN switch. Pin is ${pinHigh ? 'HIGH' : 'LOW'}, base current ${ib.toFixed(2)} milliamps, load current ${ic.toFixed(1)} milliamps.`} style={{ width: '100%', maxWidth: 420, height: 'auto' }}>
-          <g fontFamily="Inter, Arial, sans-serif" fontSize="13" fill="#0F172A">
+          <g fontFamily="Figtree Variable, Arial, sans-serif" fontSize="13" fill="#0F172A">
             <text x={x + 12} y="22" fontWeight="700" fill="#D93A30">5 V</text>
             <line x1={x + 12} y1="30" x2={x + 12} y2="60" stroke="#0F172A" strokeWidth="2" />
             <rect x={x - 28} y="60" width="80" height="44" rx="6" fill={load === 'motor' ? '#EEF1F4' : '#FEF3DF'} stroke="#0F172A" strokeWidth="2" />
@@ -101,7 +101,7 @@ export default function Transistors() {
             <text x={x + 30} y={y - 30} fontSize="11" fill="#4A5361">collector</text>
             <text x={x + 30} y={y + 40} fontSize="11" fill="#4A5361">emitter</text>
             {/* current flow */}
-            {ib > 0 && <path className="flow" d={`M40 ${y} H${x - 8}`} stroke="#6046e8" strokeWidth="4" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ib)}s` }} />}
+            {ib > 0 && <path className="flow" d={`M40 ${y} H${x - 8}`} stroke="#0b37c4" strokeWidth="4" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ib)}s` }} />}
             {ic > 0.05 && <path className="flow" d={`M${x + 12} 30 V60 M${x + 12} 104 V${y - 22} L${x + 12} ${y + 22} V290`} stroke="#F5A524" strokeWidth="5" strokeDasharray="4 14" strokeLinecap="round" fill="none" style={{ animationDuration: `${flowDur(ic)}s` }} />}
           </g>
         </svg>

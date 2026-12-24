@@ -27,12 +27,12 @@ function Wave({ duty }: { duty: number }) {
   const avgY = low - (low - high) * (duty / 255)
   return (
     <svg viewBox="-34 0 450 124" role="img" aria-label={`Square wave: on ${Math.round((duty / 255) * 100)} percent of each cycle.`} style={{ width: '100%', height: 'auto' }}>
-      <text x="-6" y={high + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Inter, sans-serif">5 V</text>
-      <text x="-6" y={low + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Inter, sans-serif">0 V</text>
+      <text x="-6" y={high + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Figtree Variable, sans-serif">5 V</text>
+      <text x="-6" y={low + 4} fontSize="11" textAnchor="end" fill="#4A5361" fontFamily="Figtree Variable, sans-serif">0 V</text>
       <line x1="0" x2={w} y1={low} y2={low} stroke="#D9DEE4" />
-      <path d={d} fill="none" stroke="#6046e8" strokeWidth="3" strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="#0b37c4" strokeWidth="3" strokeLinejoin="round" />
       <line x1="0" x2={w} y1={avgY} y2={avgY} stroke="#F5A524" strokeWidth="2" strokeDasharray="6 4" />
-      <text x={w} y={low + 24} fontSize="11" textAnchor="end" fill="#9A5B00" fontWeight="700" fontFamily="Inter, sans-serif">average {((5 * duty) / 255).toFixed(2)} V</text>
+      <text x={w} y={low + 24} fontSize="11" textAnchor="end" fill="#9A5B00" fontWeight="700" fontFamily="Figtree Variable, sans-serif">average {((5 * duty) / 255).toFixed(2)} V</text>
     </svg>
   )
 }

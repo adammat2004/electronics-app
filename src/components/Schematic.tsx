@@ -30,7 +30,7 @@ function Flow({ d, mA }: { d: string; mA: number }) {
 
 function Label({ x, y, title, lines, anchor = 'middle' }: { x: number; y: number; title: string; lines: string[]; anchor?: 'start' | 'middle' | 'end' }) {
   return (
-    <text x={x} y={y} textAnchor={anchor} fontFamily="Inter, sans-serif" fontSize="13" fill="#0F172A">
+    <text x={x} y={y} textAnchor={anchor} fontFamily="Figtree Variable, sans-serif" fontSize="13" fill="#0F172A">
       <tspan fontWeight="700">{title}</tspan>
       {lines.map((l, i) => (
         <tspan key={i} x={x} dy="16" fill="#4A5361">{l}</tspan>
@@ -44,7 +44,7 @@ function Battery({ volts }: { volts: number }) {
     <g>
       <line x1="38" y1="144" x2="82" y2="144" stroke="#0F172A" strokeWidth="3" />
       <line x1="49" y1="160" x2="71" y2="160" stroke="#0F172A" strokeWidth="6" />
-      <text x="88" y="142" fontFamily="Inter, sans-serif" fontSize="12" fill="#D93A30" fontWeight="700">+</text>
+      <text x="88" y="142" fontFamily="Figtree Variable, sans-serif" fontSize="12" fill="#D93A30" fontWeight="700">+</text>
       <Label x={30} y={150} title={`${volts.toFixed(1)} V`} lines={['battery']} anchor="end" />
     </g>
   )

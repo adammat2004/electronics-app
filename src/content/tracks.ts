@@ -10,7 +10,6 @@ export interface Unit {
   items: TrackItem[]
 }
 
-export type TrackIcon = 'wrench' | 'zap' | 'cpu' | 'bot' | 'wifi' | 'layers' | 'code'
 
 export interface Track {
   id: string
@@ -18,7 +17,6 @@ export interface Track {
   /** One line for the path card. */
   tagline: string
   summary: string
-  icon: TrackIcon
   /** Cover tint and the project illustration on it. */
   art: string
   image: string
@@ -55,7 +53,7 @@ function everything(): Unit[] {
 
 export const TRACKS: Track[] = [
   {
-    id: 'learn-to-code', title: 'Learn to code', icon: 'code', art: 'sky', image: 'guessing-game',
+    id: 'learn-to-code', title: 'Learn to code', art: 'sky', image: 'guessing-game',
     difficulty: 'Beginner',
     tagline: 'Never programmed before? Start here, with no wiring and nothing to install.',
     summary: 'Learn to program from zero. Write real code in your browser from the first minute, first in Arduino C++ and then in Python, and finish by controlling hardware with it.',
@@ -71,7 +69,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'electronics-technician', title: 'Electronics technician', icon: 'wrench', art: 'lemon', image: 'fault-finder',
+    id: 'electronics-technician', title: 'Electronics technician', art: 'lemon', image: 'fault-finder',
     difficulty: 'Beginner to Intermediate',
     tagline: 'Build, measure and repair circuits with confidence.',
     summary: 'Learn how circuits work by building them, then learn to measure, solder and track down faults like someone who fixes things for a living.',
@@ -87,7 +85,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'electrical-engineer', title: 'Electrical engineer', icon: 'zap', art: 'lilac', image: 'power-supply',
+    id: 'electrical-engineer', title: 'Electrical engineer', art: 'lilac', image: 'power-supply',
     difficulty: 'Beginner to Advanced',
     tagline: 'Analyse circuits, design power supplies and shape signals.',
     summary: 'Go deeper into the theory. Predict what a circuit will do before you power it, then work with AC, amplifiers, digital chips and control loops, and finish with your own circuit board.',
@@ -106,7 +104,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'embedded-engineer', title: 'Embedded systems engineer', icon: 'cpu', art: 'sky', image: 'blink-led',
+    id: 'embedded-engineer', title: 'Embedded systems engineer', art: 'sky', image: 'blink-led',
     difficulty: 'Beginner to Advanced',
     tagline: 'Write the code that runs inside devices.',
     summary: 'Program an Arduino from a first blinking LED to interrupts, shift registers and sensors on a shared bus, with the hardware knowledge to back it up.',
@@ -124,7 +122,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'robotics-engineer', title: 'Robotics engineer', icon: 'bot', art: 'peach', image: 'servo-dial',
+    id: 'robotics-engineer', title: 'Robotics engineer', art: 'peach', image: 'servo-dial',
     difficulty: 'Beginner to Advanced',
     tagline: 'Sense the world, decide what to do and move.',
     summary: 'Build up the pieces of a robot one at a time: sensors, motors, power, decisions, and a camera that tracks a moving target.',
@@ -142,7 +140,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'iot-developer', title: 'IoT developer', icon: 'wifi', art: 'mint', image: 'pi-dashboard',
+    id: 'iot-developer', title: 'IoT developer', art: 'mint', image: 'pi-dashboard',
     difficulty: 'Beginner to Advanced',
     tagline: 'Put sensors online with an ESP32 and a Raspberry Pi.',
     summary: 'Start with one LED, move to Python on a Raspberry Pi, then collect sensor readings and serve them on your own live dashboard.',
@@ -158,7 +156,7 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'full-course', title: 'The full course', icon: 'layers', art: 'pink', image: 'scope',
+    id: 'full-course', title: 'The full course', art: 'pink', image: 'scope',
     difficulty: 'Beginner to Advanced',
     tagline: 'Every lesson and project, in order.',
     summary: 'Not aiming for one job? Work through everything from a blinking light to computer vision, with each lesson placed right before the project that needs it.',

@@ -39,7 +39,7 @@ export default function Transformers() {
     ]}>
       <svg className="lab-diagram" viewBox="0 0 480 220" role="img" aria-label={`Transformer with ${NP} turns in and ${ns} turns out. ${VP} volts ${supply.toUpperCase()} in, ${out.toFixed(1)} volts out.`}>
         <rect x="160" y="26" width="160" height="168" rx="8" fill="#8f96a8" /><rect x="200" y="62" width="80" height="96" rx="3" fill="#f7f8fc" />
-        {supply === 'ac' && <rect x="180" y="44" width="120" height="132" rx="8" fill="none" stroke="#6046e8" strokeWidth="3" strokeDasharray="9 8" className="flow" style={{ animationDirection: 'alternate' }} />}
+        {supply === 'ac' && <rect x="180" y="44" width="120" height="132" rx="8" fill="none" stroke="#0b37c4" strokeWidth="3" strokeDasharray="9 8" className="flow" style={{ animationDirection: 'alternate' }} />}
         <path d="M70 56H172M70 164H172M308 56H404M308 164H404" stroke={WIRE} strokeWidth="3" />
         <rect x="160" y="50" width="40" height="120" fill="#e9c9a3" opacity=".55" /><rect x="280" y="50" width="40" height="120" fill="#e9c9a3" opacity=".55" />
         <Winding x={172} turns={14} /><Winding x={308} turns={ns / NP * 14} flip />

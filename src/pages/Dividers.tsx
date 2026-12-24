@@ -29,7 +29,7 @@ function DividerSchematic({ r1, r2, vout, ldr }: { r1: number; r2: number; vout:
   const x = 120
   return (
     <svg viewBox="0 0 360 300" role="img" aria-label={`Voltage divider: 5 volts, R1 ${formatOhms(r1)}, R2 ${formatOhms(r2)}, Vout ${vout.toFixed(2)} volts.`} style={{ width: '100%', maxWidth: 420, height: 'auto', display: 'block', margin: '0 auto' }}>
-      <g fontFamily="Inter, Arial, sans-serif" fontSize="14" fill="#0F172A">
+      <g fontFamily="Figtree Variable, Arial, sans-serif" fontSize="14" fill="#0F172A">
         <text x={x} y="20" textAnchor="middle" fontWeight="700" fill="#D93A30">5 V</text>
         <line x1={x} y1="28" x2={x} y2="50" stroke="#0F172A" strokeWidth="2" />
         <path d={zigzag(x, 50, 120)} fill="none" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
@@ -41,9 +41,9 @@ function DividerSchematic({ r1, r2, vout, ldr }: { r1: number; r2: number; vout:
         )}
         <text x={x + 22} y="90">{ldr ? 'Light sensor' : 'R1'} <tspan fontWeight="700" fontFamily="JetBrains Mono, monospace">{formatOhms(r1)}</tspan></text>
         <line x1={x} y1="120" x2={x} y2="180" stroke="#0F172A" strokeWidth="2" />
-        <circle cx={x} cy="150" r="4.5" fill="#6046e8" />
-        <line x1={x} y1="150" x2="230" y2="150" stroke="#6046e8" strokeWidth="2" strokeDasharray="5 4" />
-        <rect x="230" y="128" width="112" height="44" rx="8" fill="#6046e8" />
+        <circle cx={x} cy="150" r="4.5" fill="#0b37c4" />
+        <line x1={x} y1="150" x2="230" y2="150" stroke="#0b37c4" strokeWidth="2" strokeDasharray="5 4" />
+        <rect x="230" y="128" width="112" height="44" rx="8" fill="#0b37c4" />
         <text x="286" y="146" textAnchor="middle" fill="#fff" fontSize="11.5">Vout → A0</text>
         <text x="286" y="164" textAnchor="middle" fill="#fff" fontWeight="700" fontFamily="JetBrains Mono, monospace">{vout.toFixed(2)} V</text>
         <path d={zigzag(x, 180, 250)} fill="none" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
@@ -55,7 +55,7 @@ function DividerSchematic({ r1, r2, vout, ldr }: { r1: number; r2: number; vout:
         <text x={x - 30} y="277" textAnchor="end" fontWeight="700" fill="#2F6FD0">GND</text>
         {/* voltage bar */}
         <rect x="24" y="50" width="16" height="200" rx="4" fill="#EEF1F4" />
-        <rect x="24" y={50 + 200 * (1 - vout / 5)} width="16" height={200 * (vout / 5)} rx="4" fill="#6046e8" opacity="0.85" />
+        <rect x="24" y={50 + 200 * (1 - vout / 5)} width="16" height={200 * (vout / 5)} rx="4" fill="#0b37c4" opacity="0.85" />
         <text x="32" y="44" textAnchor="middle" fontSize="10" fill="#4A5361">5 V</text>
         <text x="32" y="264" textAnchor="middle" fontSize="10" fill="#4A5361">0 V</text>
       </g>

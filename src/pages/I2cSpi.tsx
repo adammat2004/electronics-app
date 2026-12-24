@@ -62,7 +62,7 @@ function BusExplorer({ plugged, setPlugged }: { plugged: Record<number, boolean>
       ['Make a scan come back empty, as it would with a loose SDA wire.', log.includes('No I2C')],
     ]}>
       <p>The scanner knocks on every address from 0x08 to 0x77 and lists who answers.</p>
-      <svg viewBox={`0 0 ${W} 230`} role="img" aria-label={`An Arduino with SDA and SCL wires running to ${DEVICES.filter((d) => plugged[d.addr]).map((d) => `${d.name} at ${hex(d.addr)}`).join(', ') || 'no devices'}.${addr !== null ? ` Now asking address ${hex(addr)}.` : ''}`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
+      <svg viewBox={`0 0 ${W} 230`} role="img" aria-label={`An Arduino with SDA and SCL wires running to ${DEVICES.filter((d) => plugged[d.addr]).map((d) => `${d.name} at ${hex(d.addr)}`).join(', ') || 'no devices'}.${addr !== null ? ` Now asking address ${hex(addr)}.` : ''}`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
         <rect x="20" y="40" width="130" height="90" rx="8" fill="#0F7C8A" />
         <text x="85" y="78" textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff">Arduino</text>
         <text x="85" y="98" textAnchor="middle" fontSize="11" fill="#D5EFF2">A4 = SDA · A5 = SCL</text>
@@ -89,7 +89,7 @@ function BusExplorer({ plugged, setPlugged }: { plugged: Record<number, boolean>
               {on && <line x1={x + 8} y1={busY.scl} x2={x + 8} y2="150" stroke="#F0B90B" strokeWidth="3" />}
               <rect x={x - 55} y="150" width="110" height="56" rx="8" fill={d.color} stroke={asked && on ? '#F5A524' : 'none'} strokeWidth="4" strokeDasharray={on ? undefined : '5 4'} />
               <text x={x} y="174" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#fff">{d.name}</text>
-              <text x={x} y="194" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="#E9E6F5">{hex(d.addr)}</text>
+              <text x={x} y="194" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="#e3eafb">{hex(d.addr)}</text>
             </g>
           )
         })}

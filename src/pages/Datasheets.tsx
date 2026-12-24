@@ -124,7 +124,7 @@ export default function Datasheets() {
         </>}
       </div>
       {right && !finished && <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => { setHunt(hunt + 1); setPicked(null) }}>{hunt === HUNTS.length - 1 ? 'Finish' : 'Next question'}</button>}
-      <div style={{ background: '#FDFDFB', border: '1px solid var(--line)', borderRadius: 10, padding: 16, boxShadow: '0 1px 3px rgba(0,0,0,.06)' }}>
+      <div style={{ background: '#FDFDFB', border: '1px solid var(--line)', borderRadius: 5, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '3px solid #0F172A', paddingBottom: 6, marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
           <strong style={{ fontSize: 18 }}>TMP36</strong>
           <span className="muted" style={{ fontSize: 14 }}>Low-voltage analog temperature sensor</span>

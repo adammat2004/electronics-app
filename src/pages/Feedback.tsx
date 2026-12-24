@@ -38,7 +38,7 @@ export default function Feedback() {
     ]}>
       <Plot x={[0, 40]} y={[20, 60]} xTicks={[[0, '0'], [10, '10'], [20, '20'], [30, '30'], [40, '40 min']]} yTicks={[[20, '20°'], [30, '30°'], [40, '40°'], [50, '50°'], [60, '60°']]}
         label={`Temperature over 40 minutes. It ends at an average of ${m.average.toFixed(1)} degrees and swings by ${m.swing.toFixed(1)}.`}
-        lines={[{ label: 'Target', color: '#a99bff', dash: true, points: [[0, TARGET], [40, TARGET]] }, { label: 'Heater power', color: '#7a5a3a', points: m.points.map(q => [q.t, 20 + q.power * 12]) }, { label: 'Temperature', color: '#50efc7', points: m.points.map(q => [q.t, q.temp]) }]} />
+        lines={[{ label: 'Target', color: '#7fa0ff', dash: true, points: [[0, TARGET], [40, TARGET]] }, { label: 'Heater power', color: '#7a5a3a', points: m.points.map(q => [q.t, 20 + q.power * 12]) }, { label: 'Temperature', color: '#50efc7', points: m.points.map(q => [q.t, q.temp]) }]} />
       <div className="lab-controls">
         <Pick label="Controller" value={mode} options={[['off', 'Heater off'], ['onoff', 'On and off'], ['p', 'P only'], ['pi', 'P and I']] as const} onChange={setMode} />
         <Slide label="P" value={p} min={1} max={20} unit="% per °C" onChange={setP} />

@@ -43,7 +43,7 @@ export default function SeriesParallel() {
         <Choice label="Circuit type" value={mode} options={[['series', 'Series'], ['parallel', 'Parallel']] as const} onChange={setMode} />
         <label className="inline"><input type="checkbox" checked={removed} onChange={e => setRemoved(e.target.checked)} />Remove R2</label>
       </div>
-      <div style={{ background: 'var(--bg)', borderRadius: 12, padding: 12 }}>
+      <div style={{ background: 'var(--bg)', borderRadius: 5, padding: 12 }}>
         <Schematic {...{ mode, r1, r2, result }} volts={v} open={removed} />
       </div>
       <div className="lab-controls">

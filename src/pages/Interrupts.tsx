@@ -73,7 +73,7 @@ function Timeline() {
     ['Turn on debouncing and tap three times or more. The interrupt should count each tap once.', bouncy && debounce && settled >= 3],
   ]}>
     <p>Both sketches spend most of their time in delay(1000). Tap quickly and compare what each one notices.</p>
-    <svg viewBox={`0 0 ${W} 180`} role="img" aria-label={`Timeline. Polling has caught ${pollCaught} of ${settled} taps. The interrupt has run ${isrTotal} times for ${presses.length} taps.`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
+    <svg viewBox={`0 0 ${W} 180`} role="img" aria-label={`Timeline. Polling has caught ${pollCaught} of ${settled} taps. The interrupt has run ${isrTotal} times for ${presses.length} taps.`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
       <text x="12" y={rowY.poll + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Polling</text>
       <text x="12" y={rowY.poll + 20} fontSize="11" fill="#7A8592">digitalRead, delay</text>
       <text x="12" y={rowY.isr + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Interrupt</text>

@@ -84,7 +84,7 @@ export default function RadioTuner() {
     <Plot x={[1, 3]} y={[-1.8, 1.8]} xTicks={[[1, '0'], [2, '1 ms'], [3, '2 ms']]} yTicks={[[-1, '−1'], [0, '0'], [1, '1']]}
       label={`The signal after the detector. ${!s.diode ? 'No diode: a fast wave with a changing height.' : !s.nF ? 'Diode only: pulses.' : clear ? 'It follows the sound closely.' : 'It follows the sound badly.'}`}
       lines={[
-        { label: s.diode ? 'Output' : 'Radio wave (slowed down)', color: '#8f8bb8', points: d.points.filter(p => p.t >= .001).map(p => [p.t * 1000, p.out]) },
+        { label: s.diode ? 'Output' : 'Radio wave (slowed down)', color: '#9fb4e8', points: d.points.filter(p => p.t >= .001).map(p => [p.t * 1000, p.out]) },
         { label: 'The sound we want', color: '#50efc7', dash: true, points: d.points.filter((p, i) => p.t >= .001 && i % 6 === 0).map(p => [p.t * 1000, p.audio]) },
       ]} /></div>
     <svg className="lab-diagram wide-text" viewBox="0 0 520 150" role="img" aria-label="Circuit: aerial, coil and tuning capacitor side by side, then a diode, a smoothing capacitor and an earphone.">

@@ -24,33 +24,33 @@ function Diagram({ setup, pressed, value }: { setup: Setup; pressed: boolean; va
   const pull = setup !== 'none'
   return (
     <svg viewBox="0 0 420 260" role="img" aria-label={`Pin 2 ${pull ? 'with a pull-up resistor to 5 volts' : 'with no resistor'}, and a button to ground that is ${pressed ? 'pressed' : 'not pressed'}. The pin reads ${value ? 'HIGH' : 'LOW'}.`} style={{ width: '100%', maxWidth: 460, height: 'auto' }}>
-      <text x="200" y="22" fontFamily="Inter, sans-serif" fontSize="13" fontWeight="700" fill="#D93A30" textAnchor="middle">5 V</text>
+      <text x="200" y="22" fontFamily="Figtree Variable, sans-serif" fontSize="13" fontWeight="700" fill="#D93A30" textAnchor="middle">5 V</text>
       <line x1="150" y1="30" x2="250" y2="30" stroke={ink} strokeWidth="3" />
       {pull ? (
         <>
           <path d="M200 30 V54 L191 60 L209 70 L191 80 L209 90 L191 100 L209 110 L200 116 V130" fill="none" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-          <text x="218" y="88" fontFamily="Inter, sans-serif" fontSize="12" fill="#4A5361">{setup === 'internal' ? 'built-in pull-up (inside the chip)' : '10 kΩ pull-up'}</text>
-          {setup === 'internal' && <rect x="160" y="40" width="250" height="84" rx="8" fill="none" stroke="#6046e8" strokeDasharray="5 4" />}
+          <text x="218" y="88" fontFamily="Figtree Variable, sans-serif" fontSize="12" fill="#4A5361">{setup === 'internal' ? 'built-in pull-up (inside the chip)' : '10 kΩ pull-up'}</text>
+          {setup === 'internal' && <rect x="160" y="40" width="250" height="84" rx="8" fill="none" stroke="#0b37c4" strokeDasharray="5 4" />}
         </>
       ) : (
-        <text x="200" y="88" fontFamily="Inter, sans-serif" fontSize="12" fill="#B42318" textAnchor="middle">no connection to 5 V</text>
+        <text x="200" y="88" fontFamily="Figtree Variable, sans-serif" fontSize="12" fill="#B42318" textAnchor="middle">no connection to 5 V</text>
       )}
       <line x1="60" y1="130" x2="200" y2="130" stroke={ink} strokeWidth="3" />
       {pull && <circle cx="200" cy="130" r="4" fill={ink} />}
-      <rect x="10" y="114" width="50" height="32" rx="6" fill={value ? '#6046e8' : '#4A5361'} />
-      <text x="35" y="134" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="700" fill="#fff" textAnchor="middle">pin 2</text>
+      <rect x="10" y="114" width="50" height="32" rx="6" fill={value ? '#0b37c4' : '#4A5361'} />
+      <text x="35" y="134" fontFamily="Figtree Variable, sans-serif" fontSize="12" fontWeight="700" fill="#fff" textAnchor="middle">pin 2</text>
       <line x1="200" y1="130" x2="200" y2="164" stroke={ink} strokeWidth="3" />
       {/* push button symbol */}
       <circle cx="200" cy="168" r="4" fill="none" stroke={ink} strokeWidth="2.5" />
       <circle cx="200" cy="210" r="4" fill="none" stroke={ink} strokeWidth="2.5" />
       <line x1={pressed ? 204 : 214} y1="166" x2={pressed ? 204 : 214} y2="212" stroke={ink} strokeWidth="3" style={{ transition: 'all 0.1s' }} />
       <line x1={pressed ? 204 : 214} y1="189" x2={pressed ? 222 : 232} y2="189" stroke={ink} strokeWidth="3" />
-      <text x="244" y="193" fontFamily="Inter, sans-serif" fontSize="12" fill="#4A5361">button</text>
+      <text x="244" y="193" fontFamily="Figtree Variable, sans-serif" fontSize="12" fill="#4A5361">button</text>
       <line x1="200" y1="214" x2="200" y2="232" stroke={ink} strokeWidth="3" />
       <line x1="180" y1="232" x2="220" y2="232" stroke={ink} strokeWidth="3" />
       <line x1="187" y1="239" x2="213" y2="239" stroke={ink} strokeWidth="3" />
       <line x1="194" y1="246" x2="206" y2="246" stroke={ink} strokeWidth="3" />
-      <text x="230" y="244" fontFamily="Inter, sans-serif" fontSize="12" fill="#4A5361">GND (0 V)</text>
+      <text x="230" y="244" fontFamily="Figtree Variable, sans-serif" fontSize="12" fill="#4A5361">GND (0 V)</text>
     </svg>
   )
 }

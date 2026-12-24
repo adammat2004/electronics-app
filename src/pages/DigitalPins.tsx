@@ -25,7 +25,7 @@ function Meter({ volts }: { volts: number }) {
         return (
           <g key={v}>
             <line x1={100 + Math.sin(a) * 50} y1={80 - Math.cos(a) * 50} x2={100 + Math.sin(a) * 58} y2={80 - Math.cos(a) * 58} stroke="#4A5361" strokeWidth="2" />
-            <text x={100 + Math.sin(a) * 40} y={83 - Math.cos(a) * 40} fontSize="9" textAnchor="middle" fill="#0F172A" fontFamily="Inter, sans-serif">{v}</text>
+            <text x={100 + Math.sin(a) * 40} y={83 - Math.cos(a) * 40} fontSize="9" textAnchor="middle" fill="#0F172A" fontFamily="Figtree Variable, sans-serif">{v}</text>
           </g>
         )
       })}

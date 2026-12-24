@@ -42,7 +42,7 @@ function Journey() {
     <line x1={a + 72} y1="90" x2={b - 72} y2="90" stroke={on(k1) && on(k2) ? '#F5A524' : '#C9CED5'} strokeWidth="4" strokeDasharray="8 6" />
   )
   return <TryIt lesson={ID} title="How your phone reaches the board" goals={[['Put the five steps in order, from switching the board on to seeing the page.', placed === STEPS.length]]}>
-    <svg viewBox="0 0 640 190" role="img" aria-label={placed ? `Step ${placed}: ${step.title}. ${step.text}` : 'A phone, a Wi-Fi router and an ESP32 with a sensor.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
+    <svg viewBox="0 0 640 190" role="img" aria-label={placed ? `Step ${placed}: ${step.title}. ${step.text}` : 'A phone, a Wi-Fi router and an ESP32 with a sensor.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
       {link(100, 320, 'phone', 'router')}
       {link(320, 540, 'router', 'board')}
       {box('phone', 100, 'Your phone', 'browser', '#2F6FD0')}

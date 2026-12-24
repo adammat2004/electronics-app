@@ -95,7 +95,7 @@ function StateMachine() {
         return (
           <g key={s}>
             <circle cx={x} cy="70" r="46" fill={active ? COLORS[s] : 'white'} stroke={COLORS[s]} strokeWidth="4" />
-            <text x={x} y="76" textAnchor="middle" fontWeight="700" fontSize="15" fill={active ? '#1d1b2e' : '#4a5361'}>{s}</text>
+            <text x={x} y="76" textAnchor="middle" fontWeight="700" fontSize="15" fill={active ? '#10131f' : '#4a5361'}>{s}</text>
             {i < 2 && <>
               <path d={`M${x + 50} 70H${x + 140}`} stroke="#5b6478" strokeWidth="2.5" markerEnd="url(#arrow)" />
               <text x={x + 95} y="58" textAnchor="middle" fontSize="12" fill="#4a5361">{NEXT[s].why}</text>

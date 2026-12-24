@@ -92,7 +92,7 @@ export default function PythonGpio() {
       ['Find a ground pin.', label === 'GND'],
       ['Find a pin that must never touch a GPIO pin, because its voltage is too high.', label === '5V'],
     ]}>
-      <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label="Raspberry Pi GPIO header" style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10 }}>
+      <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label="Raspberry Pi GPIO header" style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 5 }}>
         <RaspberryPi x={0} y={0} />
         {PI_HEADER.map((label, i) => {
           const n = i + 1

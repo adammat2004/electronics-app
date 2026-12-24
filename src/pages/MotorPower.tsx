@@ -81,8 +81,8 @@ export default function MotorPower() {
     ]}>
       <p>This illustrative model shows the voltage at the transistor’s collector. Only ever leave the diode out in a simulation. Actual spike heights vary with the motor and wiring.</p>
       <Choice label="Flyback diode" value={diode} options={[[false, 'No diode'], [true, 'With diode']] as const} onChange={v => { setDiode(v); setSwitched(false) }} />
-      <svg viewBox={`-44 -14 ${W + 60} ${H + 44}`} role="img" aria-label={switched ? (diode ? 'With the diode, the collector voltage rises to about 5.7 volts and settles at 5 volts.' : 'Without a diode, the collector voltage spikes to about 60 volts.') : 'The motor is running and the collector sits near 0 volts.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
-        <g fontFamily="Inter, Arial, sans-serif" fontSize="11" fill="#4A5361">
+      <svg viewBox={`-44 -14 ${W + 60} ${H + 44}`} role="img" aria-label={switched ? (diode ? 'With the diode, the collector voltage rises to about 5.7 volts and settles at 5 volts.' : 'Without a diode, the collector voltage spikes to about 60 volts.') : 'The motor is running and the collector sits near 0 volts.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
+        <g fontFamily="Figtree Variable, Arial, sans-serif" fontSize="11" fill="#4A5361">
           {[0, 5, 20, 40, 60].map((v) => {
             const y = H - (v / vmax) * H
             return (
@@ -95,7 +95,7 @@ export default function MotorPower() {
           <text x={W - 4} y={H - (40 / vmax) * H - 6} textAnchor="end" fill="#B42318">Example limit 40 V</text>
           <line x1={0.4 * W} x2={0.4 * W} y1="0" y2={H} stroke="#8E949B" strokeDasharray="3 3" />
           <text x={0.4 * W + 6} y="10">switch off</text>
-          <path d={switched ? spikePath(diode, W, H, vmax) : spikePath(diode, 0.4 * W / 0.4, H, vmax).split(' L').slice(0, 81).join(' L')} fill="none" stroke={switched && !diode ? '#B42318' : '#6046e8'} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d={switched ? spikePath(diode, W, H, vmax) : spikePath(diode, 0.4 * W / 0.4, H, vmax).split(' L').slice(0, 81).join(' L')} fill="none" stroke={switched && !diode ? '#B42318' : '#0b37c4'} strokeWidth="2.5" strokeLinejoin="round" />
           <text x={W / 2} y={H + 26} textAnchor="middle">time →</text>
         </g>
       </svg>

@@ -43,7 +43,7 @@ export default function Mosfets() {
       <svg className="lab-diagram" viewBox="0 0 480 250" role="img" aria-label={`${PARTS[part].name} with ${boot ? 'its gate floating' : `${gate} volts on the gate`}. The motor gets ${amps.toFixed(1)} amps and the MOSFET reaches ${temp.toFixed(0)} degrees.`}>
         <g fill="none" stroke={WIRE} strokeWidth="3" strokeLinejoin="round"><path d="M280 20H320M280 20V24M280 104V110M280 206V224M262 224H298M280 190V206M90 150H226M190 224H262" />{pull && <><path d="M190 150V162" /><rect x="179" y="162" width="22" height="42" fill="#fff" /><path d="M190 204V224" /></>}</g>
         <Sym kind="motor" x={280} y={64} rot={90} /><Sym kind="nmos" x={266} y={150} />
-        <circle cx="272" cy="150" r="33" fill={temp > 100 ? '#e5484d' : temp > 60 ? '#f49719' : '#6046e8'} opacity=".16" />
+        <circle cx="272" cy="150" r="33" fill={temp > 100 ? '#e5484d' : temp > 60 ? '#f49719' : '#0b37c4'} opacity=".16" />
         <text x="328" y="26">+12 V</text><text x="312" y="70">{amps.toFixed(1)} A</text><text x="316" y="146">{PARTS[part].name}</text><text x="316" y="168" style={{ fill: temp > 100 ? '#b42318' : undefined }}>{temp > 175 ? 'Over 175 °C' : `${temp.toFixed(0)} °C`}</text>
         <text x="84" y="146" textAnchor="end">Pin</text><text x="84" y="168" textAnchor="end">{boot ? 'floating' : `${gate} V`}</text>{pull && <text x="170" y="190" textAnchor="end">10 kΩ</text>}
       </svg>

@@ -39,7 +39,7 @@ export default function Relays() {
         {Array.from({ length: 8 }, (_, i) => <path key={i} d={`M78 ${88 + i * 10}Q99 ${96 + i * 10} 120 ${86 + i * 10}`} fill="none" stroke={coil ? '#f08a24' : '#c8752d'} strokeWidth="4" />)}
         <text x="98" y="196" textAnchor="middle">Coil {coil ? 'on' : 'off'}</text><text x="26" y="72">5 V</text>
         <path d={`M170 106L262 ${armY + 4}`} stroke="#5b6479" strokeWidth="7" strokeLinecap="round" /><circle cx="170" cy="106" r="7" fill={WIRE} />
-        {coil && <path d="M124 122h32" stroke="#6046e8" strokeWidth="3" strokeDasharray="4 5" />}
+        {coil && <path d="M124 122h32" stroke="#0b37c4" strokeWidth="3" strokeDasharray="4 5" />}
         <circle cx="270" cy="62" r="8" fill={coil ? '#fff' : '#ffb02e'} stroke={WIRE} strokeWidth="3" /><circle cx="270" cy="138" r="8" fill={coil ? '#ffb02e' : '#fff'} stroke={WIRE} strokeWidth="3" />
         <text x="282" y="54">NC</text><text x="282" y="162">NO</text><text x="170" y="92" textAnchor="middle">COM</text>
         <path d={contact === 'nc' ? 'M278 62H400V84' : 'M278 138H330V62H400V84'} fill="none" stroke={lit ? '#e5484d' : WIRE} strokeWidth="3.5" />
