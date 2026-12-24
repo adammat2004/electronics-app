@@ -1,3 +1,4 @@
+import { DELIVERY_ROBOT } from './delivery'
 import { PULSE_MONITOR } from './pulse'
 import type { CodeProjectContent } from './types'
 
@@ -599,4 +600,5 @@ export const CODE_PROJECTS: CodeProjectContent[] = [
     ],
   },
   PULSE_MONITOR,
+  DELIVERY_ROBOT,
 ]
