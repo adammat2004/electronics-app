@@ -135,3 +135,19 @@
 .pixel-row figcaption { font-size: 14px; font-weight: 600; margin-top: 8px; }
 .kernel { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; font: 650 16px/44px var(--mono); text-align: center; }
 .kernel span { background: var(--teal-soft); color: var(--teal-ink); border-radius: 4px; }
+
+.lut { width: auto; min-width: 180px; }
+.lut td, .lut th { padding: 4px 12px; text-align: center; }
+.lut button {
+  min-width: 40px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: inherit;
+  font: 600 15px var(--mono);
+  cursor: pointer;
+}
+.lut button[aria-pressed='true'] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.lut-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.can-table td, .can-table th { white-space: nowrap; padding: 6px 10px; font-family: var(--mono); }
