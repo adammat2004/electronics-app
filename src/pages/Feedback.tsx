@@ -14,7 +14,7 @@ const QUIZ: Question[] = [
 const TARGET = 50
 
 export default function Feedback() {
-  const [mode, setMode] = useState<HeatMode>('onoff')
+  const [mode, setMode] = useState<HeatMode>('off')
   const [p, setP] = useState(2)
   const m = useMemo(() => simulateHeater(mode, p, TARGET), [mode, p])
   const off = TARGET - m.average
@@ -40,11 +40,11 @@ export default function Feedback() {
         label={`Temperature over 40 minutes. It ends at an average of ${m.average.toFixed(1)} degrees and swings by ${m.swing.toFixed(1)}.`}
         lines={[{ label: 'Target', color: '#a99bff', dash: true, points: [[0, TARGET], [40, TARGET]] }, { label: 'Heater power', color: '#7a5a3a', points: m.points.map(q => [q.t, 20 + q.power * 12]) }, { label: 'Temperature', color: '#50efc7', points: m.points.map(q => [q.t, q.temp]) }]} />
       <div className="lab-controls">
-        <Pick label="Controller" value={mode} options={[['onoff', 'On and off'], ['p', 'P only'], ['pi', 'P and I']] as const} onChange={setMode} />
+        <Pick label="Controller" value={mode} options={[['off', 'Heater off'], ['onoff', 'On and off'], ['p', 'P only'], ['pi', 'P and I']] as const} onChange={setMode} />
         <Slide label="P" value={p} min={1} max={20} unit="% per °C" onChange={setP} />
       </div>
-      <Metrics items={[['Average at the end', `${m.average.toFixed(1)} °C`, Math.abs(off) <= .5 ? 'good' : undefined], ['Swing', `${m.swing.toFixed(1)} °C`, m.swing < 1 ? 'good' : 'bad'], ['Heater', mode === 'onoff' ? `${m.switches} switches` : 'Smooth']]} />
-      <p className="lab-note">{mode === 'onoff' ? 'The sensor is slower than the air, so the heater always reacts late. Hence the waves.' : mode === 'p' ? 'Holding 50 °C takes half power. P only gives power when there’s an error, so some error has to stay.' : 'The sum of past errors now supplies the half power that holds 50 °C.'}</p>
+      <Metrics items={[['Average at the end', `${m.average.toFixed(1)} °C`, Math.abs(off) <= .5 ? 'good' : undefined], ['Swing', `${m.swing.toFixed(1)} °C`, mode === 'off' ? undefined : m.swing < 1 ? 'good' : 'bad'], ['Heater', mode === 'off' ? 'Off' : mode === 'onoff' ? `${m.switches} switches` : 'Smooth']]} />
+      <p className="lab-note">{mode === 'off' ? 'With the heater off, the box stays at room temperature.' : mode === 'onoff' ? 'The sensor is slower than the air, so the heater always reacts late. Hence the waves.' : mode === 'p' ? 'Holding 50 °C takes half power. P only gives power when there’s an error, so some error has to stay.' : 'The sum of past errors now supplies the half power that holds 50 °C.'}</p>
     </TryIt>
     <Prose>
       <h2>In a sketch</h2>

@@ -1558,8 +1558,12 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       }
     }
   }
-  // Interrupts need live inputs, which only a real-time run has.
   const isrTimer = cb.clock ? undefined : setInterval(pollIsrs, 4)
+  /** With a replacement clock, the pins are only watched once a sketch attaches an interrupt. */
+  const watchPins = () => {
+    pollIsrs()
+    if (!stopped && isrs.size) cb.clock!.later(watchPins, 4)
+  }
 
   /** One pass of a loop. True means a break ended the loop. */
   function* loopBody(body: Stmt[]): Generator<Yield, boolean> {
@@ -1669,6 +1673,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           const fn = (args[1] as { name: string }).name
           const mode = CONSTANTS[(args[2] as { name: string }).name]
           if (pins[pin]?.mode !== 'INPUT_PULLUP' && pins[pin]?.mode !== 'INPUT') warn(`isrmode${pin}`, `Set pinMode(${pin}, INPUT_PULLUP) before attaching the interrupt, or the pin floats and fires at random.`)
+          if (cb.clock && !isrs.size) cb.clock.later(watchPins, 4)
           isrs.set(pin, { fn, mode, last: read(pin) })
         } else if (name === 'detachInterrupt') {
           const n = evalE(args[0])

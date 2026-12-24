@@ -1,10 +1,9 @@
-import LevelEyebrow from '../components/LevelEyebrow'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import { Choice, Lesson, Metrics, Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
-const LESSON_ID = 'i2c-spi'
+const ID = 'i2c-spi'
 
 const QUIZ: Question[] = [
   { text: 'How many signal wires does I2C use, however many devices are on it?', opts: ['Two: SDA and SCL', 'One per device', 'Four'], right: 0, why: 'Every I2C device shares the same SDA (data) and SCL (clock) wires, plus power and ground.' },
@@ -58,9 +57,11 @@ function BusExplorer({ plugged, setPlugged }: { plugged: Record<number, boolean>
   const busY = { sda: 70, scl: 96 }
   const devX = (i: number) => 250 + i * 140
   return (
-    <section className="card stack" style={{ gap: 14 }}>
-      <h2 style={{ fontSize: 22 }}>Try it: scan the bus</h2>
-      <p className="muted" style={{ fontSize: 15 }}>Unplug devices with the switches, then run the scanner. It knocks on every address from 0x08 to 0x77 and lists who answers.</p>
+    <TryIt lesson={ID} title="Scan the bus" goals={[
+      ['Get the scanner to find the OLED display.', log.includes('0x3C')],
+      ['Make a scan come back empty, as it would with a loose SDA wire.', log.includes('No I2C')],
+    ]}>
+      <p>The scanner knocks on every address from 0x08 to 0x77 and lists who answers.</p>
       <svg viewBox={`0 0 ${W} 230`} role="img" aria-label={`An Arduino with SDA and SCL wires running to ${DEVICES.filter((d) => plugged[d.addr]).map((d) => `${d.name} at ${hex(d.addr)}`).join(', ') || 'no devices'}.${addr !== null ? ` Now asking address ${hex(addr)}.` : ''}`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
         <rect x="20" y="40" width="130" height="90" rx="8" fill="#0F7C8A" />
         <text x="85" y="78" textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff">Arduino</text>
@@ -105,13 +106,13 @@ function BusExplorer({ plugged, setPlugged }: { plugged: Record<number, boolean>
             {d.name} plugged in
           </label>
         ))}
-        <button type="button" className="btn btn-amber" onClick={scan} style={{ marginLeft: 'auto' }}>Run I2C scanner</button>
+        <button type="button" className="btn btn-primary" onClick={scan}>Run I2C scanner</button>
       </div>
       <div className="serial">
         <div className="serial-head"><span>Serial monitor</span></div>
-        <pre aria-live="polite">{log || 'Press "Run I2C scanner".'}</pre>
+        <pre aria-live="polite" tabIndex={0}>{log || 'Press "Run I2C scanner".'}</pre>
       </div>
-    </section>
+    </TryIt>
   )
 }
 
@@ -131,11 +132,11 @@ function slotsFor(addr: number, data: number, answers: boolean): Slot[] {
   return out
 }
 
-function Waveform({ plugged }: { plugged: Record<number, boolean> }) {
+function Waveform() {
   const [addr, setAddr] = useState(0x27)
   const [data, setData] = useState(72)
   const [step, setStep] = useState(-1)
-  const answers = !!plugged[addr]
+  const answers = DEVICES.some(d => d.addr === addr)
   const slots = slotsFor(addr, data, answers)
   const last = slots.length // stop condition
   const S = 30
@@ -173,9 +174,11 @@ function Waveform({ plugged }: { plugged: Record<number, boolean> }) {
   const hw = step === -1 || step === last ? S : S
 
   return (
-    <section className="card stack" style={{ gap: 14 }}>
-      <h2 style={{ fontSize: 22 }}>What travels down the wires</h2>
-      <p className="muted" style={{ fontSize: 15 }}>One I2C write, bit by bit. SCL ticks; SDA changes while SCL is LOW and is read when SCL goes HIGH. Step through it, then try an address nobody has.</p>
+    <TryIt lesson={ID} first={2} title="What travels down the wires" goals={[
+      ['Step through a message until a device acknowledges its address.', slots[step]?.label === 'ACK'],
+      ['Send to an address nobody has, and step to the bit that says so.', slots[step]?.label === 'NACK'],
+    ]}>
+      <p>One I2C write, bit by bit. SCL ticks; SDA changes while SCL is LOW and is read when SCL goes HIGH.</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <div role="group" aria-label="Address" className="segmented small">
           {[0x27, 0x76, 0x50].map((a) => (
@@ -187,7 +190,7 @@ function Waveform({ plugged }: { plugged: Record<number, boolean> }) {
           <input type="number" min={0} max={255} value={data} onChange={(e) => setData(Math.max(0, Math.min(255, Math.trunc(Number(e.target.value) || 0))))} style={{ width: 72, font: 'inherit', padding: '6px 8px', borderRadius: 8, border: '1px solid var(--line-strong)' }} />
         </label>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Timing diagram">
         <svg viewBox={`0 0 ${W} 190`} role="img" aria-label={`I2C timing diagram for address ${hex(addr)}${answers ? ` and data ${data}` : ', with no answer'}.`} style={{ width: Math.max(640, W), maxWidth: 'none', height: 'auto', display: 'block' }}>
           <rect x={hx} y="18" width={hw} height="150" rx="4" fill="#FFE8B8" />
           {slots.map((s, i) => (
@@ -210,68 +213,73 @@ function Waveform({ plugged }: { plugged: Record<number, boolean> }) {
         <button type="button" className="btn btn-primary" onClick={() => setStep(step >= last ? -1 : step + 1)}>{step >= last ? 'Start again' : 'Next bit'}</button>
         <span className="muted" style={{ fontSize: 14 }}>Green: the device pulled SDA LOW. Red: nobody did.</span>
       </div>
-      <div className="tip" aria-live="polite">{explain}</div>
-    </section>
+      <p className="verdict" aria-live="polite">{explain}</p>
+    </TryIt>
   )
+}
+
+/** Two SPI devices sharing three wires, picked with their own CS lines. */
+function ChipSelect() {
+  const [sd, setSd] = useState(true)
+  const [tft, setTft] = useState(true)
+  const who = !sd && !tft ? 'Both' : !sd ? 'SD card' : !tft ? 'Screen' : 'Nobody'
+  const levels = [[true, 'HIGH'], [false, 'LOW']] as const
+  return <TryIt lesson={ID} first={4} title="Pick a device on SPI" goals={[
+    ['Talk to the SD card only.', who === 'SD card'],
+    ['Cause a clash, with two devices answering at once.', who === 'Both'],
+  ]}>
+    <div className="lab-controls">
+      <Choice label="CS for the SD card (pin 10)" value={sd} options={levels} onChange={setSd} />
+      <Choice label="CS for the colour screen (pin 9)" value={tft} options={levels} onChange={setTft} />
+    </div>
+    <Metrics items={[['Listening', who, who === 'Both' ? 'bad' : who === 'Nobody' ? undefined : 'good'], ['SCK, MOSI, MISO', 'Shared'], ['Addresses used', 'None']]} />
+    <p className={`verdict ${who === 'Both' ? 'bad' : ''}`} role="status">{who === 'Both' ? 'Both devices take in the data, and if both reply they fight over MISO. Set one CS HIGH before pulling the other LOW.'
+      : who === 'Nobody' ? 'Both CS lines are HIGH, so every device ignores the clock and data.' : `Only the ${who === 'Screen' ? 'screen' : who} has its CS LOW, so only it is listening.`}</p>
+  </TryIt>
 }
 
 export default function I2cSpi() {
   const [plugged, setPlugged] = useState<Record<number, boolean>>({ 0x27: true, 0x3c: false, 0x76: true })
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>I2C and SPI</h1>
-        <p className="lead">Screens, sensors and memory chips don’t want one pin each. They talk over a shared bus instead: a few wires that carry numbers, one bit at a time.</p>
-      </div>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <p>So far, every part has had its own pin: an LED on pin 13, a sensor on A0. That runs out fast. A screen with 32 characters would need dozens of pins. Instead, smart parts have a tiny chip of their own and receive <strong>messages</strong>.</p>
-        <p><strong>I2C</strong> (say “eye-squared-see”) uses just two wires for everything: <strong>SDA</strong> carries the data and <strong>SCL</strong> is a clock that says when each bit is ready. Every device has an <strong>address</strong>, a number like 0x27, and only answers messages sent to it. You can hang dozens of devices on the same two wires.</p>
-        <p>The <strong>0x</strong> means the number is written in hexadecimal (base 16). 0x27 is 39 and 0x76 is 118. Datasheets and libraries almost always write addresses this way.</p>
-      </section>
-
-      <BusExplorer plugged={plugged} setPlugged={setPlugged} />
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Why the pull-up resistors?</h2>
-        <p>I2C devices never drive a wire HIGH. They can only pull it LOW, or let go. The pull-up resistors (usually 4.7 kΩ or 10 kΩ, often already on the breakout boards) bring the wire back HIGH when everyone lets go. That’s what makes sharing safe: two devices can never fight, one pushing HIGH while another pulls LOW.</p>
-      </section>
-
-      <Waveform plugged={plugged} />
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>SPI: faster, with more wires</h2>
-        <p><strong>SPI</strong> is the other common bus. It uses a clock (<strong>SCK</strong>), a wire from the Arduino to the device (<strong>MOSI</strong>, sometimes called COPI or SDI), a wire back (<strong>MISO</strong>, CIPO or SDO), and a <strong>chip select</strong> (CS) wire for each device. There are no addresses: the device whose CS is pulled LOW is the one listening.</p>
-        <p>SPI is many times faster than I2C, which is why SD cards and colour displays use it. On an Uno it lives on pins 13 (SCK), 12 (MISO) and 11 (MOSI), and you pick any free pin for each CS.</p>
-      </section>
-
-      <section className="card" style={{ padding: 0, overflowX: 'auto' }}>
-        <table className="compare">
-          <thead>
-            <tr><th scope="col"></th><th scope="col">Serial (UART)</th><th scope="col">I2C</th><th scope="col">SPI</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Signal wires</th><td>2 (TX, RX)</td><td>2 (SDA, SCL)</td><td>3 + one CS per device</td></tr>
-            <tr><th scope="row">Devices</th><td>Two, one at each end</td><td>Many, picked by address</td><td>Many, picked by CS</td></tr>
-            <tr><th scope="row">Typical speed</th><td>9,600–115,200 bits/s</td><td>100,000–400,000 bits/s</td><td>Millions of bits/s</td></tr>
-            <tr><th scope="row">You’ll meet it in</th><td>The serial monitor, GPS modules, Pi ↔ Arduino</td><td>LCD backpacks, OLEDs, BME280, clocks</td><td>SD cards, colour TFT screens, radios</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Gotchas</h2>
-        <ul style={{ margin: 0, paddingLeft: 22 }}>
-          <li><strong>Unknown address?</strong> Upload an I2C scanner sketch (in the Arduino IDE: File › Examples › Wire). It prints every address that answers.</li>
-          <li><strong>Same address twice?</strong> Two identical sensors clash. Many boards have a pad or pin to switch address (the BME280 can be 0x76 or 0x77).</li>
-          <li><strong>3.3 V parts:</strong> many sensors run on 3.3 V. Breakout boards usually include a regulator and level shifting, so check the board, not just the chip.</li>
-          <li><strong>Long wires:</strong> I2C was made for short hops on one circuit board. Past about a metre it gets unreliable.</li>
-        </ul>
-        <p>Put it to work: <Link to="/projects/weather">Weather station</Link> puts a sensor and a screen on the same two wires.</p>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
+  return <Lesson id={ID} goals={6} quiz={QUIZ} lead="Screens, sensors and memory chips don’t want one pin each. They talk over a shared bus instead: a few wires that carry numbers, one bit at a time.">
+    <Prose>
+      <p>So far, every part has had its own pin: an LED on pin 13, a sensor on A0. That runs out fast. A screen with 32 characters would need dozens of pins. Instead, smart parts have a tiny chip of their own and receive <strong>messages</strong>.</p>
+      <p><strong>I2C</strong> (say “eye-squared-see”) uses just two wires for everything: <strong>SDA</strong> carries the data and <strong>SCL</strong> is a clock that says when each bit is ready. Every device has an <strong>address</strong>, a number like 0x27, and only answers messages sent to it. You can hang dozens of devices on the same two wires.</p>
+      <p>The <strong>0x</strong> means the number is written in hexadecimal (base 16). 0x27 is 39 and 0x76 is 118. Datasheets and libraries almost always write addresses this way.</p>
+    </Prose>
+    <BusExplorer plugged={plugged} setPlugged={setPlugged} />
+    <Prose>
+      <h2>Why the pull-up resistors?</h2>
+      <p>I2C devices never drive a wire HIGH. They can only pull it LOW, or let go. The pull-up resistors (usually 4.7 kΩ or 10 kΩ, often already on the breakout boards) bring the wire back HIGH when everyone lets go. That’s what makes sharing safe: two devices can never fight, one pushing HIGH while another pulls LOW.</p>
+    </Prose>
+    <Waveform />
+    <Prose>
+      <h2>SPI: faster, with more wires</h2>
+      <p><strong>SPI</strong> is the other common bus. It uses a clock (<strong>SCK</strong>), a wire from the Arduino to the device (<strong>MOSI</strong>, sometimes called COPI or SDI), a wire back (<strong>MISO</strong>, CIPO or SDO), and a <strong>chip select</strong> (CS) wire for each device. There are no addresses: the device whose CS is pulled LOW is the one listening.</p>
+      <p>SPI is many times faster than I2C, which is why SD cards and colour displays use it. On an Uno it lives on pins 13 (SCK), 12 (MISO) and 11 (MOSI), and you pick any free pin for each CS.</p>
+    </Prose>
+    <ChipSelect />
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Serial, I2C and SPI compared">
+      <table className="compare">
+        <thead>
+          <tr><td></td><th scope="col">Serial (UART)</th><th scope="col">I2C</th><th scope="col">SPI</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Signal wires</th><td>2 (TX, RX)</td><td>2 (SDA, SCL)</td><td>3 + one CS per device</td></tr>
+          <tr><th scope="row">Devices</th><td>Two, one at each end</td><td>Many, picked by address</td><td>Many, picked by CS</td></tr>
+          <tr><th scope="row">Typical speed</th><td>9,600–115,200 bits/s</td><td>100,000–400,000 bits/s</td><td>Millions of bits/s</td></tr>
+          <tr><th scope="row">You’ll meet it in</th><td>The serial monitor, GPS modules, Pi ↔ Arduino</td><td>LCD backpacks, OLEDs, BME280, clocks</td><td>SD cards, colour TFT screens, radios</td></tr>
+        </tbody>
+      </table>
     </div>
-  )
+    <Prose>
+      <h2>Gotchas</h2>
+      <ul>
+        <li><strong>Unknown address?</strong> Upload an I2C scanner sketch (in the Arduino IDE: File › Examples › Wire). It prints every address that answers.</li>
+        <li><strong>Same address twice?</strong> Two identical sensors clash. Many boards have a pad or pin to switch address (the BME280 can be 0x76 or 0x77).</li>
+        <li><strong>3.3 V parts:</strong> many sensors run on 3.3 V. Breakout boards usually include a regulator and level shifting, so check the board, not just the chip.</li>
+        <li><strong>Long wires:</strong> I2C was made for short hops on one circuit board. Past about a metre it gets unreliable.</li>
+      </ul>
+      <p>Put it to work: <Link to="/projects/weather">Weather station</Link> puts a sensor and a screen on the same two wires.</p>
+    </Prose>
+  </Lesson>
 }

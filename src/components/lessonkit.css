@@ -101,3 +101,16 @@
 .prose table { border-collapse: collapse; font-size: 15px; line-height: 1.45; width: 100%; background: white; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 9px 13px; text-align: left; }
 .prose th { background: var(--soft); font-weight: 650; }
+
+/* Choices, holdable buttons and code in lessons */
+.choice { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+.hold-button { touch-action: none; user-select: none; -webkit-user-select: none; min-width: 210px; }
+.hold-button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-ink); }
+.code-board .lab-controls, .code-board .hold-button { margin-top: 12px; }
+.samples { display: flex; gap: 3px; flex-wrap: wrap; min-height: 24px; }
+.samples span { width: 17px; height: 24px; border-radius: 3px; background: #e4e7ee; color: var(--ink); font: 700 10px/24px var(--mono); text-align: center; }
+.samples .on { background: var(--teal); color: white; }
+.side-by-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; align-items: center; }
+.side-by-side > * { min-width: 0; }
+.side-by-side .lab-metrics { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.stacked { display: grid; gap: 16px; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { judge } from '../../sim/coding'
 import { conceptById, projectById } from '../path'
-import { CODE_LESSONS, CODE_PROJECTS } from '.'
+import { CODE_LESSONS, CODE_PROJECTS, THEORY_EXERCISES } from '.'
 
 describe('coding lessons', () => {
   for (const lesson of CODE_LESSONS) {
@@ -14,6 +14,16 @@ describe('coding lessons', () => {
         expect(judge(lesson.lang, x.starter, x.tests).ok).toBe(false)
         expect(judge(lesson.lang, x.solution, x.tests)).toEqual({ ok: true, message: '' })
       })
+    })
+  }
+})
+
+describe('exercises in theory lessons', () => {
+  for (const [id, { lang, exercise: x }] of Object.entries(THEORY_EXERCISES)) {
+    it(`${id}: the starting code fails and the solution passes`, () => {
+      expect(conceptById(id)).toBeDefined()
+      expect(judge(lang, x.starter, x.tests).ok).toBe(false)
+      expect(judge(lang, x.solution, x.tests)).toEqual({ ok: true, message: '' })
     })
   }
 })

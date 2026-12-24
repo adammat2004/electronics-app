@@ -16,8 +16,18 @@ export interface CodeTest {
   out?: string
   /** Text that must appear somewhere in the output, ignoring capitals. */
   has?: string
-  /** How long the pin 13 LED stays on each time, in milliseconds. */
+  /** The pin to watch: 13 unless set. For Python, a GPIO number. */
+  pin?: number
+  /** How long the LED on `pin` stays on each time, in milliseconds. */
   flashes?: number[]
+  /** Brightnesses (0–255) `pin` goes through, in order, starting from its first change. */
+  levels?: number[]
+  /** Brightness of `pin` at certain moments, as [milliseconds, 0–255]. */
+  at?: [ms: number, level: number][]
+  /** Readings on the analog pins, as { 14: 512 } for A0. */
+  analog?: Record<number, number>
+  /** When the button between its pin and ground is held down, as [from, to] in milliseconds. */
+  held?: [from: number, to: number][]
   /** A pattern the code itself must (or with `not`, must not) contain. Comments are removed first. */
   code?: RegExp
   not?: boolean
@@ -29,13 +39,25 @@ export interface RunResult {
   out: string
   error: { line: number; message: string } | null
   done: boolean
-  /** Lengths of each time pin 13 was on. */
+  /** Lengths of each time the watched pin was on. */
   flashes: number[]
+  /** Every change of the watched pin's brightness, 0–255. */
+  changes: { at: number; level: number }[]
+}
+
+export const pinLevel = (pin?: PinState) => pin?.pwm ?? (pin?.high ? 255 : 0)
+
+export interface World {
+  inputs?: string[]
+  ms?: number
+  pin?: number
+  analog?: Record<number, number>
+  held?: [from: number, to: number][]
 }
 
 /** Run a program without waiting for its delays. `ms` is how much of its own time may pass. */
-export function runInstantly(lang: Lang, code: string, { inputs = [], ms = 30_000 }: { inputs?: string[]; ms?: number } = {}): RunResult {
-  const result: RunResult = { out: '', error: null, done: false, flashes: [] }
+export function runInstantly(lang: Lang, code: string, { inputs = [], ms = 30_000, pin = 13, analog = {}, held = [] }: World = {}): RunResult {
+  const result: RunResult = { out: '', error: null, done: false, flashes: [], changes: [] }
   const parsed = lang === 'python' ? parsePython(code) : parseSketch(code)
   if (!parsed.ok) return { ...result, error: parsed.error }
   const clock = fastClock()
@@ -44,14 +66,17 @@ export function runInstantly(lang: Lang, code: string, { inputs = [], ms = 30_00
   let ranDry = false
   let steps = 0
   const onPins = (pins: Record<number, PinState>) => {
-    const on = !!pins[13]?.high
+    const level = pinLevel(pins[pin])
+    if (level !== (result.changes.at(-1)?.level ?? 0)) result.changes.push({ at: clock.now(), level })
+    const on = level > 0
     if (on && since === null) since = clock.now()
     if (!on && since !== null) {
       result.flashes.push(clock.now() - since)
       since = null
     }
   }
-  const common = { clock, onPins, onLine: () => { steps++ }, onError: (e: { line: number; message: string }) => { result.error = e; result.done = true } }
+  const readInput = () => (held.some(([from, to]) => clock.now() >= from && clock.now() < to) ? 0 as const : null)
+  const common = { clock, onPins, readInput, onLine: () => { steps++ }, onError: (e: { line: number; message: string }) => { result.error = e; result.done = true } }
   const print = (text: string) => { if (result.out.length < 20_000) result.out += text }
   const runner = parsed.program instanceof Array
     ? runPython(parsed.program, {
@@ -62,7 +87,7 @@ export function runInstantly(lang: Lang, code: string, { inputs = [], ms = 30_00
           return null
         },
       })
-    : runProgram(parsed.program, { ...common, onSerial: print })
+    : runProgram(parsed.program, { ...common, onSerial: print, readAnalog: p => analog[p] ?? null })
   // A loop that never ends stops here instead of freezing the page.
   clock.run(ms, () => result.done || ranDry || steps > 60_000)
   runner.stop()
@@ -116,7 +141,7 @@ export function judge(lang: Lang, code: string, tests: CodeTest[]): Verdict {
   for (const t of tests) {
     const fail = (message = t.say): Verdict => ({ ok: false, message: describe(t) + message })
     if (t.code && t.code.test(clean) === !!t.not) return fail()
-    if (t.out === undefined && t.has === undefined && !t.flashes) continue
+    if (t.out === undefined && t.has === undefined && !t.flashes && !t.levels && !t.at) continue
     let source = code
     for (const [name, value] of Object.entries(t.vars ?? {})) {
       const next = withValue(source, lang, name, value)
@@ -124,7 +149,7 @@ export function judge(lang: Lang, code: string, tests: CodeTest[]): Verdict {
       source = next
     }
     if (t.call) source = harness(source, lang, t.call)
-    const r = runInstantly(lang, source, { inputs: t.inputs })
+    const r = runInstantly(lang, source, t)
     let out = r.out
     if (t.call && lang === 'python') out = out.includes(MARK) ? out.slice(out.indexOf(MARK) + MARK.length) : ''
     if (r.error) return fail(r.error.line && r.error.line <= code.split('\n').length ? `Line ${r.error.line} stopped the program. ${r.error.message}` : t.say)
@@ -135,6 +160,8 @@ export function judge(lang: Lang, code: string, tests: CodeTest[]): Verdict {
       const seen = r.flashes.slice(0, t.flashes.length)
       if (seen.length < t.flashes.length || seen.some((ms, i) => Math.abs(ms - t.flashes![i]) > 25)) return fail()
     }
+    if (t.levels && t.levels.some((level, i) => Math.abs((r.changes[i]?.level ?? -99) - level) > 1)) return fail()
+    if (t.at?.some(([ms, level]) => Math.abs((r.changes.findLast(c => c.at <= ms)?.level ?? 0) - level) > 1)) return fail()
   }
   return { ok: true, message: '' }
 }
