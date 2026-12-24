@@ -1,6 +1,6 @@
 # Spark Lab
 
-Spark Lab teaches electronics and programming through 43 guided projects and 64 interactive lessons. Learners can complete all 220 project steps in a browser.
+Spark Lab teaches electronics and programming through 43 guided projects and 64 interactive lessons. Learners can complete all 293 project steps in a browser. Every Arduino and Raspberry Pi project ends with coding challenges, the last of which is a whole program written from nothing.
 
 Career-style paths put lessons and projects in order for a goal: learning to code, electronics technician, electrical engineer, embedded systems engineer, robotics engineer or IoT developer. A seventh path covers the full course. Paths share lessons, so progress in one counts in the others.
 
@@ -22,6 +22,7 @@ Open the URL Vite prints. The app uses hash routing and can be served as static 
 - Diagnose broken circuits with a virtual multimeter at `#/projects/fault-finder`, or design a supply at `#/projects/power-supply`.
 - Route a two-layer circuit board at `#/projects/circuit-board`, tune a control loop at `#/projects/steady-arm`, or program a rover that explores a room at `#/projects/rover`.
 - Start at `#/projects/blink-led`. Identify LED polarity, follow the wiring guide or use the prepared circuit, run the sketch, then edit its timing. The project toolbar can hide navigation on laptops. Escape restores it.
+- Finish a project’s own steps to reach its challenges. Press Run and your code is tried in several situations, such as a held button or a cold room. Any code that does the job passes.
 - Try `#/projects/flashlight` to investigate parallel branches and current without programming.
 - Open `#/workbench` for free building, component measurements and 14 wiring challenges. Select a part and tap the holes, or drag with a mouse. Select an existing part to edit it. Use R to rotate, Delete to remove and Escape to clear a selection. Use Undo and Redo to revisit edits.
 - Open `#/workbench?circuit=divider` to measure A0. Select a resistor, change its resistance, then probe another hole. Use `#/workbench?circuit=led-test` to drive D13 and compare currents.
@@ -53,6 +54,7 @@ Playwright builds and previews the app on port 5182. The browser suite covers al
 - `src/components/LessonKit.tsx` contains the shared parts for theory lessons with experiments that must be completed. Every theory lesson uses it. `goals` is the number of experiments, and `e2e/handson.pw.ts` checks that none start ticked off.
 - `src/content/coding/` contains the programming lessons and the projects that are all code. Each exercise has a starter, a solution and hidden checks. `coding.test.ts` proves the starter fails and the solution passes. `theory.ts` holds the exercises that sit inside theory lessons.
 - `src/content/projects.ts`, `tasks.ts`, `builds.ts` and `wiring.ts` define programming projects, checks, circuits and guided placements. The projects that use extra kit parts, such as a relay or an OLED, are in `kitprojects.tsx`, `kitsketches.ts` and `kittasks.ts`.
+- `src/content/challenges/` contains the coding challenges added to those projects. `src/sim/marker.ts` runs an answer on the project’s circuit, faster than real time, through scripted scenes of button presses, sensor readings and page visits, and looks only at what the pins, screens and messages did. `tasks.test.ts` proves each starter fails and each solution passes.
 - `src/labs/` contains the projects with their own simulator, such as the flashlight, power supply, radio tuner and circuit board.
 - `src/sim/` contains the interpreters, circuit checks, virtual instruments and image processing.
 - `src/components/hardware/` contains the SVG hardware models and placement geometry.

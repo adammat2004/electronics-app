@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { TASKS } from '../src/content/tasks'
 
 test.describe.configure({ mode: 'parallel' })
 
-async function useInput(page: Page, id: string, coding: boolean) {
+async function useInput(page: Page, id: string) {
   const button = page.getByRole('button', { name: 'Hold to press the button' })
   const slider = page.getByRole('slider').first()
   switch (id) {
@@ -11,9 +12,9 @@ async function useInput(page: Page, id: string, coding: boolean) {
     case 'pi-blink':
       await button.focus()
       await page.keyboard.down('Space')
-      await expect(page.locator('.pin-reading')).toContainText(id === 'button-led' && coding ? 'LOW' : 'HIGH')
+      await expect(page.locator('.pin-reading')).toContainText('HIGH')
       // The polling version checks the button once per second.
-      if (id === 'pi-blink' && !coding) await page.waitForTimeout(1200)
+      if (id === 'pi-blink') await page.waitForTimeout(1200)
       await page.keyboard.up('Space')
       break
     case 'reaction-timer':
@@ -24,10 +25,10 @@ async function useInput(page: Page, id: string, coding: boolean) {
     case 'thermometer':
     case 'dimmer':
     case 'fan':
-      await slider.press(coding ? 'Home' : 'End')
+      await slider.press('End')
       break
     case 'night-light':
-      await slider.press(coding ? 'End' : 'Home')
+      await slider.press('Home')
       break
     case 'weather':
       await page.getByRole('slider', { name: 'Air pressure' }).press('Home')
@@ -40,7 +41,7 @@ async function useInput(page: Page, id: string, coding: boolean) {
       break
     case 'crossing':
       await button.press('Space', { delay: 200 })
-      await page.waitForTimeout(coding ? 10500 : 5000)
+      await page.waitForTimeout(5000)
       break
     case 'pi-reaction':
       for (let n = 0; n < 3; n++) {
@@ -53,40 +54,27 @@ async function useInput(page: Page, id: string, coding: boolean) {
       await expect(page.locator('.ide-serial')).toContainText('Armed', { timeout: 8000 })
       await button.focus()
       await page.keyboard.down('Space')
-      await page.waitForTimeout(coding ? 4500 : 800)
+      await page.waitForTimeout(800)
       await page.keyboard.up('Space')
-      if (!coding) await expect(page.locator('.ide-serial')).toContainText('re-armed', { timeout: 8000 })
+      await expect(page.locator('.ide-serial')).toContainText('re-armed', { timeout: 8000 })
       break
-    case 'pi-dashboard': {
-      const refresh = page.getByRole('button', { name: 'Refresh' })
-      if (coding) await page.getByLabel('Page path').fill('/hot')
-      await refresh.click()
-      if (coding) {
-        const output = page.frameLocator('.browser-frame').locator('body')
-        await expect(output).toHaveText('No')
-        await slider.press('End')
-        await refresh.click()
-        await expect(output).toHaveText('Yes')
-      }
+    case 'pi-dashboard':
+      await page.getByRole('button', { name: 'Refresh' }).click()
       break
-    }
     case 'parking-sensor':
       await slider.press('Home')
       break
     case 'security-light': {
       const walk = page.getByLabel('Someone is walking past')
-      await slider.press(coding ? 'End' : 'Home')
+      await slider.press('Home')
       await walk.check()
-      await page.waitForTimeout(coding ? 400 : 200)
+      await page.waitForTimeout(200)
       await walk.uncheck()
-      if (coding) {
-        await slider.press('Home')
-        await walk.check()
-      } else await expect(page.locator('.ide-serial')).toContainText('lamp off', { timeout: 9000 })
+      await expect(page.locator('.ide-serial')).toContainText('lamp off', { timeout: 9000 })
       break
     }
     case 'turntable':
-      await expect(page.locator('.ide-serial')).toContainText(coding ? 'Photo 1\nPhoto 2\nPhoto 3\nPhoto 4\nPhoto 5\nPhoto 6\nPhoto 7\nPhoto 8\nPhoto 1' : 'Photo 3', { timeout: 20_000 })
+      await expect(page.locator('.ide-serial')).toContainText('Photo 3', { timeout: 20_000 })
       break
     case 'rover':
       await expect(page.getByRole('button', { name: /Next step|Finish project/ })).toBeVisible({ timeout: 40_000 })
@@ -97,15 +85,9 @@ async function useInput(page: Page, id: string, coding: boolean) {
     case 'wifi-lamp': {
       const output = page.frameLocator('.browser-frame').locator('body')
       await expect(output).toContainText('The lamp is OFF', { timeout: 15_000 })
-      if (coding) {
-        await page.getByLabel('Page path').fill('/temp')
-        await page.getByRole('button', { name: 'Refresh' }).click()
-        await expect(output).toHaveText(/^\d+\.\d$/)
-      } else {
-        await output.getByRole('link', { name: 'Turn on' }).click()
-        await expect(output).toContainText('The lamp is ON')
-        await output.getByRole('link', { name: 'Turn off' }).click()
-      }
+      await output.getByRole('link', { name: 'Turn on' }).click()
+      await expect(output).toContainText('The lamp is ON')
+      await output.getByRole('link', { name: 'Turn off' }).click()
       break
     }
   }
@@ -139,15 +121,15 @@ for (const [id, tasks] of Object.entries(TASKS)) {
             await button('Show solution').click()
             await button('Replace my code').click()
             await expect(page.locator('.code-error')).toHaveCount(0)
-            await button('Run').click()
-            await useInput(page, id, true)
+            await button('Run & check').click()
+            await expect(page.locator('.verdict-note.good')).toBeVisible()
             break
           case 'run':
             await button('Run').click()
             if (task.press || ['dimmer','thermometer','night-light','fan','servo-dial','weather','pi-dashboard','parking-sensor','security-light','oled-gauge','wifi-lamp'].includes(id)) {
               await expect(button('Next step')).toHaveCount(0)
             }
-            await useInput(page, id, false)
+            await useInput(page, id)
             break
         }
         const advance = button(i === tasks.length - 1 ? 'Finish project' : 'Next step')
@@ -157,5 +139,36 @@ for (const [id, tasks] of Object.entries(TASKS)) {
     }
     await expect(page.getByText('Project complete.')).toBeVisible()
     expect(errors).toEqual([])
+  })
+}
+
+test('a project finished before it had challenges stays finished, and its challenges are open', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('spark-lab-progress-v1', JSON.stringify({ done: { 'blink-led': true }, projectStep: { 'blink-led': 5 } })))
+  await page.reload()
+  await page.goto('/#/projects/blink-led')
+  await expect(page.getByText('Step 6 of 9')).toBeVisible()
+  await expect(page.locator('.step-bars .complete')).toHaveCount(6)
+  await page.getByRole('button', { name: 'Next step', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Challenge: heartbeat' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Run & check' })).toBeVisible()
+})
+
+for (const width of [320, 1024, 1366]) {
+  test(`challenge results fit the page and can be read by everyone at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 })
+    await page.goto('/')
+    await page.evaluate(() => localStorage.setItem('spark-lab-progress-v1', JSON.stringify({ done: { 'button-led': true }, projectStep: { 'button-led': 8 } })))
+    await page.reload()
+    await page.goto('/#/projects/button-led')
+    // The last challenge stays locked until the earlier ones pass, but a saved place still opens.
+    await page.getByRole('button', { name: 'Get a hint' }).click()
+    await page.getByRole('button', { name: 'Show solution' }).click()
+    await page.getByRole('button', { name: 'Run & check' }).click()
+    await expect(page.locator('.verdict-note.bad .fail')).toBeVisible()
+    expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/challenge-${width}.png`, fullPage: width === 320 })
   })
 }

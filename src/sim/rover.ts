@@ -47,7 +47,22 @@ export function driveRover(s: RoverState, pins: Record<number, PinState>, second
   const heading = s.heading + (left - right) * TOP_SPEED / TRACK * seconds
   const x = s.x + Math.cos(heading) * v * seconds
   const y = s.y + Math.sin(heading) * v * seconds
-  return blocked(x, y) ? { ...s, heading, stuck: true } : { x, y, heading, stuck: false }
+  if (!blocked(x, y)) return { x, y, heading, stuck: false }
+  // Whatever it touches pushes it back out: a graze slides along, a head-on hit stops it.
+  const out = pushOut(x, y)
+  return { ...(blocked(out.x, out.y) ? { x: s.x, y: s.y } : out), heading, stuck: true }
+}
+
+function pushOut(x: number, y: number) {
+  const clear = ROVER_R + .01
+  for (const b of BOXES) {
+    const nx = Math.max(b.x, Math.min(x, b.x + b.w)), ny = Math.max(b.y, Math.min(y, b.y + b.h))
+    const d = Math.hypot(x - nx, y - ny)
+    if (!d || d >= clear) continue
+    x = nx + (x - nx) / d * clear
+    y = ny + (y - ny) / d * clear
+  }
+  return { x: Math.max(clear, Math.min(ARENA.w - clear, x)), y: Math.max(clear, Math.min(ARENA.h - clear, y)) }
 }
 
 const inside = (x: number, y: number) => x > 0 && y > 0 && x < ARENA.w && y < ARENA.h

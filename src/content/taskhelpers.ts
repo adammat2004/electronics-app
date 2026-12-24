@@ -1,21 +1,18 @@
-/** The shapes of a step's task, and short ways to write the common ones. */
-export interface CodeCheck {
-  /** Tested against the code with comments removed. */
-  re: RegExp
-  /** Pass when the pattern is NOT found. */
-  not?: boolean
-  /** Shown when this check fails. */
-  hint: string
-}
+import type { HardwareTest } from '../sim/marker'
+import { CHALLENGES } from './challenges'
 
+/** The shapes of a step's task, and short ways to write the common ones. */
 export type Task =
   | { kind: 'quiz'; q: string; options: string[]; answer: number; why: string }
   /** Wire the project's circuit from the parts tray. */
   | { kind: 'build' }
   /** Press Run and see it work. press: the button must be pressed while it runs. */
   | { kind: 'run'; press?: boolean }
-  /** Change the code so every check passes, then run it. */
-  | { kind: 'code'; checks: CodeCheck[] }
+  /**
+   * Write code that passes every test. The tests run it on the project's circuit.
+   * With `own`, the step keeps its own copy of the code and opens with `starter`, or the project's program.
+   */
+  | { kind: 'code'; tests: HardwareTest[]; starter?: string; own?: boolean }
 
 export interface StepTask {
   instructions: string[]
@@ -41,3 +38,6 @@ export const quiz = (q: string, options: string[], answer: number, why: string):
   instructions: ['Read the step, then answer the question.'],
   task: { kind: 'quiz', q, options, answer, why },
 })
+
+/** The small change to the project's program that comes before its extra challenges. */
+export const codeTask = (id: string): StepTask['task'] => ({ kind: 'code', tests: CHALLENGES[id].first! })
