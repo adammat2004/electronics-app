@@ -3,7 +3,7 @@ import type { CodeLessonContent } from './types'
 export const PYTHON_LESSONS: CodeLessonContent[] = [
   {
     id: 'python-basics', lang: 'python',
-    lead: 'Python is the main language on the Raspberry Pi, and one of the easiest to read. You can start here even if you’ve never written code.',
+    lead: 'Python is the main language on the Raspberry Pi, and one of the easiest to read. The ideas are the ones you know from C++. Only the spelling changes.',
     parts: [
       {
         title: 'Print something',
@@ -11,7 +11,7 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
           'A Python program is a list of instructions that runs from top to bottom. `print()` shows something on screen:',
           { code: 'print("Hello")\nprint(2 + 3)' },
           'Text goes in quote marks, and is called a **string**. Numbers don’t need quotes, so Python works out the sum and prints 5. Anything after a `#` is a comment, which Python skips.',
-          { tip: 'Coming from Arduino? There’s no setup(), no loop() and no semicolons. The script runs once and stops.' },
+          { tip: 'There’s no setup(), no loop() and no semicolons. The script runs once and stops.' },
         ],
         exercise: {
           task: ['Print `Hello, Pi!` on the first line.', 'On the second line, print how many seconds there are in a day by letting Python do the sum `60 * 60 * 24`.'],
@@ -92,16 +92,15 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
     real: ['Python is free from python.org and comes installed on a Raspberry Pi. The Thonny editor is a friendly place to start. Save your code in a file that ends in `.py` and press Run.'],
   },
   {
-    id: 'python-decisions', lang: 'python',
-    lead: 'With if, a program can check something and choose what to do next. This is where code starts to seem clever.',
+    id: 'python-loops', lang: 'python',
+    lead: 'You already know how to make a program decide and repeat. This lesson only covers what Python writes differently.',
     parts: [
       {
-        title: 'If, and the space in front',
+        title: 'Indents instead of curly brackets',
         text: [
-          'An `if` line ends with a **colon**. The lines that belong to it are pushed in by 4 spaces, which is called an **indent**. Python uses the indent to know where the block ends.',
+          'Decisions work just as they did in C++, and so do `>`, `<=`, `==` and `!=`. What changes is the shape. An `if` line ends with a **colon**, and the lines that belong to it are pushed in by 4 spaces, called an **indent**. There are no curly brackets.',
           { code: 'if temp > 30:\n    print("It’s hot")\n    print("Fan on")\nprint("Done")' },
           'The first two prints only run when it’s hot. `Done` isn’t indented, so it always runs.',
-          '- `>` and `<` are more than and less than\n- `>=` and `<=` are at least and at most\n- `==` is equal to, and `!=` is not equal to',
         ],
         exercise: {
           task: ['When `moisture` is below `30`, print `Water me`.', 'Always print `Checked`, whatever the value.'],
@@ -117,10 +116,10 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
         },
       },
       {
-        title: 'Else and elif',
+        title: 'elif, and, or, not',
         text: [
-          '`else:` covers every other case. `elif` is short for “else if” and asks another question. Python tries them in order and runs only the first that’s true.',
-          { code: 'if level > 80:\n    print("High")\nelif level > 40:\n    print("Medium")\nelse:\n    print("Low")' },
+          'C++’s `else if` is squeezed into one word, `elif`. The symbols `&&`, `||` and `!` become plain words: `and`, `or` and `not`.',
+          { code: 'if level > 80 and not charging:\n    print("High")\nelif level > 40:\n    print("Medium")\nelse:\n    print("Low")' },
         ],
         exercise: {
           task: ['Ask for a battery voltage as a decimal.', 'Print `Full` at `4.1` or more, `OK` at `3.6` or more, and `Charge now` for anything lower.'],
@@ -137,42 +136,9 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
         },
       },
       {
-        title: 'And, or, not',
+        title: 'for counts with range()',
         text: [
-          'Python uses plain words to join questions: `and`, `or` and `not`. You can also check whether text matches with `==`, or whether something appears in a list with `in`.',
-          { code: 'if armed and (door_open or window_open):\n    print("ALARM")\n\nif colour in ["red", "amber"]:\n    print("Stop")' },
-        ],
-        exercise: {
-          task: ['A greenhouse opens its `vent` when it’s hotter than `25` **and** it is **not** raining.', 'Print `Open` or `Closed`.'],
-          starter: 'temp = 28\nraining = False\n',
-          solution: 'temp = 28\nraining = False\nif temp > 25 and not raining:\n    print("Open")\nelse:\n    print("Closed")\n',
-          hint: '`raining` is already True or False, so you can write `not raining` without comparing it to anything.',
-          tests: [
-            { vars: { temp: '28', raining: 'False' }, out: 'Open', say: 'It’s hot and dry.' },
-            { vars: { temp: '28', raining: 'True' }, out: 'Closed', say: 'It’s hot, but it’s raining.' },
-            { vars: { temp: '12', raining: 'False' }, out: 'Closed', say: 'It’s dry, but too cold.' },
-            { vars: { temp: '25', raining: 'False' }, out: 'Closed', say: 'Exactly 25 isn’t hotter than 25.' },
-          ],
-          well: 'Read your line out loud. In Python it’s very nearly a sentence.',
-        },
-      },
-    ],
-    quiz: [
-      { text: 'How does Python know which lines belong to an if?', opts: ['Curly brackets', 'They’re indented', 'They end with a semicolon'], right: 1, why: 'Lines indented under the colon belong to the if. Use 4 spaces.' },
-      { text: 'Which one compares two values?', opts: ['x = 5', 'x == 5'], right: 1, why: 'One = stores a value, two == compare.' },
-      { text: 'What goes at the end of an if line?', opts: ['A colon :', 'A semicolon ;', 'A full stop'], right: 0, why: 'The colon says a block is about to start.' },
-      { text: 'x is 50. The code is: if x > 10 print A, elif x > 40 print B. What prints?', opts: ['A', 'B', 'A then B'], right: 0, why: 'Only the first true branch runs.' },
-    ],
-    real: ['Most editors add the indent for you after a colon. If you see `IndentationError`, look for a line with too many or too few spaces, or a mix of tabs and spaces.'],
-  },
-  {
-    id: 'python-loops', lang: 'python',
-    lead: 'Loops do the repetitive work for you, whether that’s five times or until something happens.',
-    parts: [
-      {
-        title: 'Repeat a set number of times',
-        text: [
-          '`for` with `range()` repeats a block. The indented lines run once for each number:',
+          'A C++ `for` has three parts in its brackets. Python hands the counting to `range()`:',
           { code: 'for i in range(5):\n    print(i)' },
           'This prints 0, 1, 2, 3, 4: five numbers starting from 0, and stopping before 5. You can choose the start and the step too. `range(1, 6)` gives 1 to 5, and `range(10, 0, -2)` gives 10, 8, 6, 4, 2.',
         ],
@@ -189,29 +155,9 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
         },
       },
       {
-        title: 'Repeat until something changes',
+        title: 'while, and how to get out',
         text: [
-          '`while` keeps going as long as its question is true. Use it when you don’t know in advance how many times you’ll need.',
-          { code: 'charge = 20\nwhile charge < 100:\n    charge = charge + 25\n    print(charge)' },
-          'Something inside the loop must change the answer, or it will never end.',
-        ],
-        exercise: {
-          task: ['You’re saving for a `120` euro 3D printer kit at `25` euro a week.', 'Count the `weeks` until `saved` reaches `target`, then print `Done in 5 weeks`.'],
-          starter: 'target = 120\nsaved = 0\nweeks = 0\n\n# your loop here\n\nprint(f"Done in {weeks} weeks")\n',
-          solution: 'target = 120\nsaved = 0\nweeks = 0\n\nwhile saved < target:\n    saved = saved + 25\n    weeks = weeks + 1\n\nprint(f"Done in {weeks} weeks")\n',
-          hint: 'Loop `while saved < target:` and change both `saved` and `weeks` inside.',
-          tests: [
-            { out: 'Done in 5 weeks', say: 'Four weeks gives only 100 euro.' },
-            { vars: { target: '100' }, out: 'Done in 4 weeks', say: 'Exactly 100 is enough, so stop there.' },
-            { vars: { target: '300' }, out: 'Done in 12 weeks', say: 'It should work for any target.' },
-          ],
-          well: 'You didn’t have to work out the number of weeks first. The loop found it.',
-        },
-      },
-      {
-        title: 'Loop for ever, and get out',
-        text: [
-          '`while True:` never stops by itself. Programs on a Raspberry Pi often use it to keep checking a sensor. To leave, use `break`:',
+          '`while` is the same idea as before, with a colon and an indent. `while True:` never stops by itself, like Arduino’s `loop()`. To leave, use `break`:',
           { code: 'while True:\n    word = input("Say stop: ")\n    if word == "stop":\n        break\nprint("Stopped")' },
           '`continue` is its partner: it skips the rest of this pass and goes back to the top.',
         ],
@@ -230,16 +176,16 @@ export const PYTHON_LESSONS: CodeLessonContent[] = [
       },
     ],
     quiz: [
+      { text: 'How does Python know which lines belong to an if?', opts: ['Curly brackets', 'They’re indented', 'They end with a semicolon'], right: 1, why: 'Lines indented under the colon belong to the if. Use 4 spaces.' },
+      { text: 'What is C++’s && in Python?', opts: ['and', '&&', 'plus'], right: 0, why: 'Python uses the words and, or and not.' },
       { text: 'What does range(3) give?', opts: ['1, 2, 3', '0, 1, 2', '0, 1, 2, 3'], right: 1, why: 'It starts at 0 and stops before 3.' },
-      { text: 'You don’t know how many tries a user will need. Which loop fits?', opts: ['while', 'for with range()'], right: 0, why: 'while repeats until its question becomes false, however long that takes.' },
       { text: 'What does break do?', opts: ['Ends the program', 'Leaves the loop', 'Pauses the loop'], right: 1, why: 'The program carries on with the line after the loop.' },
-      { text: 'How many lines does this print? for i in range(2, 5): print(i)', opts: ['3', '4', '5'], right: 0, why: '2, 3 and 4.' },
     ],
-    real: ['If a script gets stuck in an endless loop in a terminal, press Ctrl+C to stop it. In Thonny, press the Stop button. On a Pi, put a short `sleep(0.1)` in loops that check a sensor, so they don’t keep the processor busy.'],
+    real: ['Most editors add the indent for you after a colon. If you see `IndentationError`, look for a line with too many or too few spaces. If a script gets stuck in an endless loop in a terminal, press Ctrl+C to stop it.'],
   },
   {
     id: 'python-functions', lang: 'python',
-    lead: 'Functions let you name a piece of work and reuse it. They’re how small scripts grow into real programs.',
+    lead: 'Python functions do the same job as in C++, with less to type and a few extras, such as inputs you can leave out.',
     parts: [
       {
         title: 'Define it, then call it',

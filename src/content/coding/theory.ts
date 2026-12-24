@@ -133,4 +133,18 @@ export const THEORY_EXERCISES: Record<string, { lang: Lang; exercise: Exercise }
       well: 'That one line is an AND gate with three inputs and a NOT gate on one of them.',
     },
   },
+  'digital-filters': {
+    lang: 'cpp',
+    exercise: {
+      task: ['Run the sketch. It prints ten readings from a tank that’s steady at about 40 cm.', 'Before the loop, start a `float level` at the first reading.', 'In the loop, move `level` a fifth (`0.2`) of the way towards each reading, and print `level` instead of the reading.'],
+      starter: 'int readings[] = {40, 43, 38, 41, 36, 44, 40, 39, 42, 37};\n\nvoid setup() {\n  Serial.begin(9600);\n\n  for (int i = 0; i < 10; i++) {\n    Serial.println(readings[i]);\n  }\n}\n\nvoid loop() {\n}',
+      solution: 'int readings[] = {40, 43, 38, 41, 36, 44, 40, 39, 42, 37};\n\nvoid setup() {\n  Serial.begin(9600);\n\n  float level = readings[0];\n  for (int i = 0; i < 10; i++) {\n    level += 0.2 * (readings[i] - level);\n    Serial.println(level);\n  }\n}\n\nvoid loop() {\n}',
+      hint: '`level += 0.2 * (readings[i] - level);` moves it a fifth of the way. Declare `float level = readings[0];` above the loop.',
+      tests: [
+        { out: '40.00\n40.60\n40.08\n40.26\n39.41\n40.33\n40.26\n40.01\n40.41\n39.73', say: 'The first lines should be 40.00, 40.60 and 40.08. Update level first, then print it.' },
+        { vars: { readings: '{10, 20, 20, 20, 20, 20, 20, 20, 20, 20}' }, has: '12.00', say: 'After a jump from 10 to 20, the first step should only reach 12. Start level at the first reading.' },
+      ],
+      well: 'The readings jump by 8 and the filtered level by less than 2, all from one line of code.',
+    },
+  },
 }

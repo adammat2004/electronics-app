@@ -137,7 +137,7 @@ function End({ id, complete, note, todo, onGo }: { id: string; complete: boolean
       {todo.map(([s, i]) => <li key={i}><button type="button" className="btn btn-ghost" onClick={() => onGo(i)}><span>{s.title}</span><ArrowRight size={17} /></button></li>)}
     </ul>
   </section>
-  const next = nextAfter(p, id).item
+  const { next } = nextAfter(p, id)
   const projects = projectsFor(id).filter(x => x.id !== next?.id).slice(0, 3)
   return <section className="lesson-end">
     <span className="lesson-tick"><Check size={30} strokeWidth={3} /></span>
