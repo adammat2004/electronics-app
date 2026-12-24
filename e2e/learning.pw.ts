@@ -101,6 +101,7 @@ test('personalise, search, save and return from a concept', async ({ page }) => 
   await search.fill('Night light')
   await search.press('Enter')
   await page.getByRole('link', { name: 'Voltage dividers' }).click()
+  await button(page, 'Start lesson').click()
   await page.getByRole('link', { name: 'Return to Automatic night light' }).click()
   await expect(page.getByRole('heading', { name: 'Automatic night light' })).toBeVisible()
 })

@@ -8,7 +8,7 @@ export const slide = (page: Page, name: string, value: string) => page.getByRole
 /** Start a lesson and read on to its first experiment or exercise. */
 export async function openLesson(page: Page, href: string) {
   await page.goto('/#' + href)
-  await button(page, 'Start lesson').click()
+  await onward(page, 'Start lesson')
   await toTask(page)
 }
 
@@ -17,7 +17,8 @@ export async function toTask(page: Page) {
   while (await page.locator('.step-read').count()) await onward(page, 'Continue')
 }
 
-async function onward(page: Page, name: string) {
+/** Press a button and wait for the step to change. */
+export async function onward(page: Page, name: string) {
   const view = page.locator('.lesson-view')
   const step = await view.getAttribute('aria-label')
   await button(page, name).click()

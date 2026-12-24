@@ -44,6 +44,13 @@
 @container (min-width: 880px) {
   .split { grid-template-columns: minmax(290px, 34%) minmax(0, 1fr); gap: clamp(28px, 3vw, 52px); max-width: 1480px; margin: 0 auto; align-items: start; }
   .split-side { position: sticky; top: calc(var(--header-h) + 58px + 28px); max-height: calc(100dvh - var(--header-h) - 58px - 68px - 56px); overflow-y: auto; scrollbar-width: thin; }
+  /* Long explanations scroll behind the task. */
+  div.try-goals { position: sticky; bottom: 0; }
+}
+.code-write, .code-watch { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@container (min-width: 1200px) {
+  .split:has(.with-board) { grid-template-columns: minmax(290px, 28%) minmax(0, 1fr); }
+  .with-board { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
 }
 .try-goals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 15.5px; line-height: 1.5; }
 .try-goals > li { display: flex; gap: 12px; padding: 13px 12px; border-top: 1px solid var(--line); color: var(--muted); border-left: 3px solid transparent; }

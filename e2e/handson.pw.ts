@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CONCEPTS } from '../src/content/path'
-import { button, completeLesson, nextTask, openLesson, pick, slide, solve } from './helpers'
+import { button, completeLesson, nextTask, onward, openLesson, pick, slide, solve } from './helpers'
 
 test.describe.configure({ mode: 'parallel' })
 const choose = (page: Page, group: string, name: string) => page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click()
@@ -286,7 +286,7 @@ for (let part = 0; part < PARTS; part++) test(`lessons start with work to do and
   for (const c of CONCEPTS.filter((_, i) => i % PARTS === part)) {
     await test.step(c.id, async () => {
       await page.goto('/?lesson=' + c.id + '#' + c.href)
-      await button(page, 'Start lesson').click()
+      await onward(page, 'Start lesson')
       while (!await page.locator('.lesson-quiz').count()) {
         const step = await page.locator('.lesson-view').getAttribute('aria-label')
         await expect(page.locator('.lesson-view h2').first()).toBeVisible()

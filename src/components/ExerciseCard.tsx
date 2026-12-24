@@ -27,21 +27,25 @@ export default function ExerciseCard({ id, lang, exercise: x, n, title, children
         <ol className="code-task">{x.task.map(t => <li key={t}><Inline text={t} /></li>)}</ol>
       </div>
     </div>
-    <div className="split-main">
-      <Editor sim={sim} code={code} starter={x.starter} fileName={lang === 'python' ? 'main.py' : 'sketch.ino'} onChange={setCode} />
-      <div className="code-actions">
-        <RunButton sim={sim} />
-        <button type="button" className="hint-button" aria-expanded={help === 'hint'} onClick={() => setHelp(help === 'hint' ? null : 'hint')}><Lightbulb size={16} />{help === 'hint' ? 'Hide hint' : 'Get a hint'}</button>
-        <button type="button" className="hint-button" aria-expanded={help === 'solution'} onClick={() => setHelp(help === 'solution' ? null : 'solution')}>{help === 'solution' ? 'Hide solution' : 'Show solution'}</button>
+    <div className={`split-main ${x.led || x.rig ? 'with-board' : ''}`}>
+      <div className="code-write">
+        <Editor sim={sim} code={code} starter={x.starter} fileName={lang === 'python' ? 'main.py' : 'sketch.ino'} onChange={setCode} />
+        <div className="code-actions">
+          <RunButton sim={sim} />
+          <button type="button" className="hint-button" aria-expanded={help === 'hint'} onClick={() => setHelp(help === 'hint' ? null : 'hint')}><Lightbulb size={16} />{help === 'hint' ? 'Hide hint' : 'Get a hint'}</button>
+          <button type="button" className="hint-button" aria-expanded={help === 'solution'} onClick={() => setHelp(help === 'solution' ? null : 'solution')}>{help === 'solution' ? 'Hide solution' : 'Show solution'}</button>
+        </div>
+        {help === 'hint' && <p className="tip"><Inline text={x.hint} /></p>}
+        {help === 'solution' && <div className="stack">
+          <pre className="code-snippet" tabIndex={0}>{x.solution}</pre>
+          <button type="button" className="btn btn-ghost use-solution" onClick={() => { sim.reset(); setCode(x.solution); setHelp(null) }}>Replace my code</button>
+        </div>}
+        {sim.verdict && <VerdictNote verdict={sim.verdict} well={x.well} />}
       </div>
-      {help === 'hint' && <p className="tip"><Inline text={x.hint} /></p>}
-      {help === 'solution' && <div className="stack">
-        <pre className="code-snippet" tabIndex={0}>{x.solution}</pre>
-        <button type="button" className="btn btn-ghost use-solution" onClick={() => { sim.reset(); setCode(x.solution); setHelp(null) }}>Replace my code</button>
-      </div>}
-      {sim.verdict && <VerdictNote verdict={sim.verdict} well={x.well} />}
-      {(x.led || x.rig) && <Board sim={sim} rig={x.rig} />}
-      <Output lang={lang} sim={sim} />
+      <div className="code-watch">
+        {(x.led || x.rig) && <Board sim={sim} rig={x.rig} />}
+        <Output lang={lang} sim={sim} />
+      </div>
     </div>
   </section>
 }

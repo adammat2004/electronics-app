@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, CircleHelp, CircuitBoard, Flag, FlaskConical, Play } from 'lucide-react'
-import { conceptById, projectsFor } from '../content/path'
+import { conceptById, projectById, projectsFor } from '../content/path'
 import { activeTrack, nextAfter, trackHref } from '../content/tracks'
 import { useProgress } from '../state/progress'
 import LevelEyebrow from './LevelEyebrow'
@@ -19,6 +19,9 @@ export default function Lesson({ id, lead, quiz, goals, children }: { id: string
   const [p, update] = useProgress()
   const [params, setParams] = useSearchParams()
   const { title } = conceptById(id)!
+  // Set by the links on a project page, so the learner can go back to it.
+  const { state } = useLocation()
+  const from = state?.project ? projectById(state.project) : undefined
   const { steps, note } = lessonSteps(children, title)
   const isDone = (i: number) => stepDone(steps[i], i, id, quiz, p)
   // Without a step in the address, pick up at the first unfinished one.
@@ -47,7 +50,7 @@ export default function Lesson({ id, lead, quiz, goals, children }: { id: string
   const go = (i: number) => {
     const next = new URLSearchParams(params)
     next.set('step', String(i + 1))
-    setParams(next)
+    setParams(next, { state })
   }
   const forward = () => {
     if (step.kind === 'quiz' && question < quiz.length - 1) return setQuestion(question + 1)
@@ -63,7 +66,7 @@ export default function Lesson({ id, lead, quiz, goals, children }: { id: string
 
   return <div className="lesson">
     <div className="lesson-bar">
-      <Link to={trackHref(track)} className="lesson-exit"><ChevronLeft size={18} /><span>{track ? track.title : 'All paths'}</span></Link>
+      <Link to={from ? from.href : trackHref(track)} className="lesson-exit"><ChevronLeft size={18} /><span>{from ? `Return to ${from.title}` : track ? track.title : 'All paths'}</span></Link>
       {step.kind !== 'intro' && <h1>{title}</h1>}
       <StepMenu steps={steps} at={at} isDone={isDone} onGo={go} />
     </div>
