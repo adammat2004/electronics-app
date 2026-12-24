@@ -28,7 +28,7 @@ const KERNELS: Record<string, { name: string; k: Kernel }> = {
 
 export default function ImageRecognition() {
   const [shape, setShape] = useState<Shape>('box')
-  const [kernel, setKernel] = useState('blur')
+  const [kernel, setKernel] = useState('level')
   const [dx, setDx] = useState(0)
   const image = draw(shape, dx)
   const strength = (k: string) => convolve(image, KERNELS[k].k).map(r => r.map(v => k === 'blur' ? v : Math.abs(v) / 3))

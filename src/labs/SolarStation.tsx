@@ -74,7 +74,7 @@ export default function SolarStation() {
       <li>Use a weatherproof box with a small vent at the bottom. Lead-acid batteries can give off hydrogen, so never seal one in.</li>
     </ol>
   </>}>
-    <Plot x={[1, 31]} y={[0, Math.max(80, Math.ceil(usable / 40) * 40)]} xTicks={[[1, '1'], [8, '8'], [15, '15'], [22, '22'], [31, '31 Dec']]} yTicks={[[0, '0'], [40, '40'], [80, '80 Wh']]} label={`Energy left in the battery each evening in December. The lowest is ${r.lowest.toFixed(0)} watt-hours. The station is off on ${r.off} days.`}
+    <Plot x={[1, 31]} y={[0, Math.max(86, Math.ceil(usable / 40) * 40)]} xTicks={[[1, '1'], [8, '8'], [15, '15'], [22, '22'], [31, '31 Dec']]} yTicks={[[0, '0'], [40, '40'], [80, '80 Wh']]} label={`Energy left in the battery each evening in December. The lowest is ${r.lowest.toFixed(0)} watt-hours. The station is off on ${r.off} days.`}
       lines={[{ label: 'Usable energy left', color: r.off ? '#ff8a7a' : '#50efc7', points: r.days.map((v, i) => [i + 1, v]) }]}>
       {(sx, sy) => <path d={`M${sx(1)} ${sy(RESERVE)}H${sx(31)}`} stroke="#fbbe68" strokeWidth="2" strokeDasharray="6 5" />}
     </Plot>

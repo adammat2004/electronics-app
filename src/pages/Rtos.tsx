@@ -31,15 +31,14 @@ export default function Rtos() {
   const [tools, setTools] = useState<Record<number, string>>({})
   const r = useMemo(() => schedule(JOBS.map((j, i) => ({ ...j, priority: top === 'bumper' ? 3 - i : i + 1 })), mode, 600), [mode, top])
   const bumper = r.jobs[0].worst
-  return <Lesson id={ID} goals={4} quiz={QUIZ} lead="With millis() you did two things at once, as long as each was quick. When one job takes 150 ms and another can’t wait 10, you need something that can interrupt a job halfway and come back to it.">
+  return <Lesson id={ID} goals={3} quiz={QUIZ} lead="With millis() you did two things at once, as long as each was quick. When one job takes 150 ms and another can’t wait 10, you need something that can interrupt a job halfway and come back to it.">
     <Prose>
       <h2>Give every job its own loop</h2>
       <p>A <strong>real-time operating system</strong> (RTOS) lets you write each job as a <strong>task</strong>, with its own loop and its own <strong>priority</strong>. A small program called the scheduler always runs the most important task that has something to do.</p>
       <p>It can stop one task halfway through a line and return to it later. That’s <strong>pre-emption</strong>. FreeRTOS is the best known, and it’s already running on every ESP32.</p>
     </Prose>
     <TryIt lesson={ID} title="Stop when you hit the wall" goals={[
-      ['Run everything in one loop. How late can the bumper check be?', mode === 'loop'],
-      ['Switch to tasks with the upload on top. Is that any better?', mode === 'tasks' && top === 'upload'],
+      ['One big loop answers the bumper late. Switch to tasks with the upload on top. Is that any better?', mode === 'tasks' && top === 'upload'],
       ['Put the bumper on top and get its worst delay under 10 ms.', bumper < 10],
     ]}>
       <Traces rows={r.jobs.map((j, i) => ({ label: j.name, blocks: j.blocks.map(b => ({ ...b, tone: i === 0 ? 'bad' as const : i === 1 ? 'good' as const : 'on' as const })) }))} end={300} ticks={[[0, '0'], [100, '100'], [200, '200'], [300, '300 ms']]} label={`When each job has the processor. The bumper check is up to ${bumper} ms late.`} />
@@ -50,7 +49,7 @@ export default function Rtos() {
       <Metrics items={[['Bumper answered within', `${bumper} ms`, bumper < 10 ? 'good' : 'bad'], ['At half a metre a second, that’s', `${(bumper / 2).toFixed(bumper < 10 ? 1 : 0)} mm`], ['Upload finishes within', `${r.jobs[2].worst} ms`]]} />
       <p className="lab-note">The bumper is checked every 20 ms and takes 1. Steering takes 10 ms, and an upload 150.</p>
     </TryIt>
-    <TryIt lesson={ID} first={3} title="How tasks talk to each other" goals={[['Pick the right tool for each one.', sorted(TOOLS, tools)]]}>
+    <TryIt lesson={ID} first={2} title="How tasks talk to each other" goals={[['Pick the right tool for each one.', sorted(TOOLS, tools)]]}>
       <Sort cases={TOOLS} options={['Queue', 'Mutex', 'Notification']} answers={tools} onAnswer={setTools} />
     </TryIt>
     <Prose>

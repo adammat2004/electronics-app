@@ -126,7 +126,12 @@
 .checklist li.good { border-color: #0c7a58; }
 .checklist li.bad { border-color: var(--bad); }
 .checklist li strong { white-space: nowrap; }
-@media (max-width: 560px) { .checklist li { display: block; } }
+@media (max-width: 560px) { .checklist li { display: block; } .checklist li strong { white-space: normal; margin-right: 6px; } }
+.table-scroll { overflow-x: auto; min-width: 0; }
+@media (min-width: 961px) {
+  .try-it > .split-main > .plot svg { max-height: 36dvh; }
+  .try-it > .split-main > .lab-diagram { max-height: 40dvh; }
+}
 .scatter svg { max-height: 40dvh; }
 .scatter figcaption i { width: 12px; height: 12px; }
 .pixel-grid { display: block; width: 100%; max-width: 230px; border-radius: 4px; background: #14181f; }

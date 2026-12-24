@@ -88,10 +88,10 @@ export default function DroneHover() {
       <Tick label="Gust at 4 s" checked={gust} onChange={v => change({ gust: v })} />
       <Tick label="Carry the camera" checked={camera} onChange={v => change({ camera: v })} />
     </div>
-    <table className="truth-table lut mix-table"><caption>Motor mix</caption>
+    <div className="table-scroll"><table className="truth-table lut mix-table"><caption>Motor mix</caption>
       <thead><tr><th>To</th>{MOTORS.map(m => <th key={m}>{m}</th>)}</tr></thead>
       <tbody>{AXES.map(([id, name]) => <tr key={id}><td>{name}</td>{MOTORS.map((m, k) => <td key={m}><button type="button" aria-pressed={s[id][k] > 0} aria-label={`${name}: ${m} ${s[id][k] > 0 ? 'speeds up' : 'slows down'}`} onClick={() => flip(id, k)}>{s[id][k] > 0 ? '+' : '−'}</button></td>)}</tr>)}</tbody>
-    </table>
+    </table></div>
     <Metrics items={[['Lift', `${lift.toFixed(0)} g of ${weight} g`, height ? 'bad' : 'good'], ['Tilt sensor off by', `${bench.off.toFixed(1)}°`, sensor ? 'bad' : 'good'], ['Level after', flight.crashed ? 'never' : `${flight.settles.toFixed(1)} s`, flight.crashed || flight.settles > 1 ? 'bad' : 'good'], ['Furthest lean', flight.crashed ? 'flipped over' : `${flight.worst.toFixed(1)}°`]]} />
   </Lab>
 }

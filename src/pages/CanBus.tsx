@@ -20,7 +20,7 @@ const NOISE = Array.from({ length: 100 }, (_, i) => Math.sin(i * 1.7) * .6 + Mat
 
 export default function CanBus() {
   const [brake, setBrake] = useState<number>(0x224)
-  const [radio, setRadio] = useState(true)
+  const [radio, setRadio] = useState(false)
   const [engine, setEngine] = useState(false)
   const [noise, setNoise] = useState(0)
   const [wires, setWires] = useState<'one' | 'two'>('one')

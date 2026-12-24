@@ -4,18 +4,21 @@ import Plot from '../components/Plot'
 import { Metrics, Pick, Slide } from '../components/LessonKit'
 import { SLICES, spotter, type Spotter } from '../sim/ml'
 
-const INITIAL: Spotter & { where: 'device' | 'cloud' } = { bands: 8, hidden: 8, bits: 32, threshold: 20, where: 'cloud' }
+const INITIAL: Spotter & { where: 'device' | 'cloud'; every: number } = { bands: 8, hidden: 8, bits: 32, threshold: 20, where: 'cloud', every: 100 }
 const ROOM = 20
 
 export default function SoundSpotter() {
   const [s, change, reset] = useExperiment('sound-spotter', INITIAL)
-  const m = spotter(s), device = s.where === 'device'
-  const mA = device ? 5 + 50 * Math.min(1, m.ms / 250) : 125
+  const base = spotter(s), device = s.where === 'device'
+  // The network hears half a second at a time, so waiting longer than that leaves gaps.
+  const gaps = s.every > SLICES * 20 ? SLICES * 20 / s.every : 1
+  const m = { ...base, caught: base.caught * gaps }
+  const mA = device ? 5 + 50 * Math.min(1, m.ms / s.every) : 125
   const days = 2000 / mA / 24
-  const curve = Array.from({ length: 51 }, (_, i) => spotter({ ...s, threshold: i * 2 }))
+  const curve = Array.from({ length: 51 }, (_, i) => spotter({ ...s, threshold: i * 2 })).map(c => ({ ...c, caught: c.caught * gaps }))
   const accurate = m.right >= 99 ? null : `It tells the sounds apart ${m.right.toFixed(1)}% of the time. ${s.bands < 16 ? 'Eight pitch bands blur glass into cutlery.' : 'Give it more neurons.'}`
   const small = m.kB <= ROOM ? null : `The model takes ${m.kB.toFixed(0)} kB. There are ${ROOM} kB free.`
-  const calm = m.falseAlarms > 1 ? `It cries wolf ${m.falseAlarms < 10 ? m.falseAlarms.toFixed(1) : m.falseAlarms.toFixed(0)} times a week. Raise the threshold.` : m.caught < 95 ? `It misses ${(100 - m.caught).toFixed(0)}% of real breaks. ${m.right >= 99 ? 'Lower the threshold.' : 'A better network is needed.'}` : null
+  const calm = m.falseAlarms > 1 ? `It cries wolf ${m.falseAlarms < 10 ? m.falseAlarms.toFixed(1) : m.falseAlarms.toFixed(0)} times a week. Raise the threshold.` : gaps < 1 ? 'It hears half a second, then ignores the next half. A crash can fall in the gap.' : m.caught < 95 ? `It misses ${(100 - m.caught).toFixed(0)}% of real breaks. ${m.right >= 99 ? 'Lower the threshold.' : 'A better network is needed.'}` : null
   const steps: Experiment[] = [
     {
       title: 'Give it enough to go on',
@@ -51,10 +54,10 @@ export default function SoundSpotter() {
     },
     {
       title: 'Ten days on a battery',
-      body: 'The spotter runs four times a second. Between runs the processor naps, with the microphone still on. More pitch bands mean more sums to prepare for each run.',
+      body: 'The spotter runs ten times a second at the moment. Between runs the processor naps, with the microphone still on. More pitch bands mean more sums to prepare for each run.',
       task: 'Get at least 10 days from the 2,000 mAh battery, with everything else still passing.',
-      hint: 'Do you need 32 bands? 16 is enough with 32 neurons.',
-      error: !device ? 'Keep the decision on the device.' : small ?? calm ?? (days < 10 ? `It lasts ${days.toFixed(1)} days. Cut the time spent on each run.` : null),
+      hint: 'Each run hears half a second of sound, so four runs a second miss nothing. 16 bands are enough with 32 neurons.',
+      error: !device ? 'Keep the decision on the device.' : small ?? calm ?? (days < 10 ? `It lasts ${days.toFixed(1)} days. Run less often, or cut the time spent on each run.` : null),
       success: 'Accurate, small, private and portable. Every one of those limited the others, and that balance is the job of an edge AI engineer.',
     },
   ]
@@ -78,6 +81,7 @@ export default function SoundSpotter() {
       <Pick label="Hidden neurons" value={s.hidden} options={[[8, '8'], [16, '16'], [32, '32'], [64, '64']] as const} onChange={hidden => change({ hidden })} />
       <Pick label="Weights stored as" value={s.bits} options={[[32, '32-bit float'], [8, '8-bit integer']] as const} onChange={bits => change({ bits })} />
       <Pick label="Decide in" value={s.where} options={[['cloud', 'The cloud'], ['device', 'The device']] as const} onChange={where => change({ where })} />
+      <Pick label="Run every" value={s.every} options={[[100, '100 ms'], [250, '250 ms'], [1000, '1 second']]} onChange={every => change({ every })} />
       <Slide label="Threshold" value={s.threshold} min={0} max={100} onChange={threshold => change({ threshold })} />
     </div>
     <Metrics items={[['Tells sounds apart', `${m.right.toFixed(1)}%`, m.right >= 99 ? 'good' : 'bad'], ['Model size', `${m.kB.toFixed(1)} kB`, small ? 'bad' : 'good'], ['Battery', `${days.toFixed(1)} days`, days >= 10 ? 'good' : 'bad'], ['Breaks caught', `${m.caught.toFixed(0)}%`, m.caught >= 95 ? 'good' : 'bad'], ['False alarms a week', m.falseAlarms < 10 ? m.falseAlarms.toFixed(1) : m.falseAlarms.toFixed(0), m.falseAlarms <= 1 ? 'good' : 'bad'], ['Each run takes', `${m.ms.toFixed(0)} ms`]]} />

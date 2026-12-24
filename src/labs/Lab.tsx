@@ -4,6 +4,7 @@ import { projectById, projectProgress } from '../content/path'
 import { useProjectProgress } from '../state/progress'
 import { ConceptLinks, ProjectBar, SectionLinks, StepActions, StepNav } from '../components/ProjectGuide'
 import NextUp from '../components/NextUp'
+import '../components/lessonkit.css'
 import './labs.css'
 
 export interface Experiment {

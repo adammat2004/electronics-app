@@ -29,7 +29,7 @@ export function withLoad(ohms: number, sun: number) {
 }
 
 /** Hours of full sun that reach a panel at 35° each December day, about 53° north. A dark week sits in the middle. */
-export const DECEMBER = [1.4, .9, .5, 1.8, 2.1, .7, .4, 1.2, 1.9, 1.1, .6, 1.5, .2, .1, .2, .1, .3, 1.0, 1.6, .8, .5, 1.7, 2.0, .9, .4, 1.3, .7, 1.1, 1.8, .6, 1.4]
+export const DECEMBER = [1.6, 1.1, .5, 1.8, 2.1, .7, .4, 1.2, 1.9, 1.1, .6, 1.5, .2, .1, .2, .1, .3, 1.0, 1.6, .8, .5, 1.7, 2.0, .9, .4, 1.3, .7, 1.1, 1.8, .6, 1.4]
 /** The low winter sun suits a steep panel. Compared with 35°. */
 export const TILT: Record<number, number> = { 0: .5, 35: 1, 65: 1.2, 90: 1.1 }
 

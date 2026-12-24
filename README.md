@@ -1,8 +1,8 @@
 # Spark Lab
 
-Spark Lab teaches electronics and programming through 43 guided projects and 64 interactive lessons. Learners can complete all 293 project steps in a browser. Every Arduino and Raspberry Pi project ends with coding challenges, the last of which is a whole program written from nothing.
+Spark Lab teaches electronics and programming through 62 guided projects and 97 interactive lessons. Learners can complete all 388 project steps in a browser. Every Arduino and Raspberry Pi project ends with coding challenges, the last of which is a whole program written from nothing.
 
-Career-style paths put lessons and projects in order for a goal: learning to code, electronics technician, electrical engineer, embedded systems engineer, robotics engineer or IoT developer. A seventh path covers the full course. Paths share lessons, so progress in one counts in the others.
+Everything sits in 11 courses, and each lesson and project belongs to exactly one of them. A path is a route through those courses. Every path starts with Foundations, goes through the shared courses it needs, and ends in a speciality: technician, electrical, embedded systems, robotics, connected devices, edge AI, or signals and radio. Finish a course on one path and it's finished on all of them. A separate route covers the full course.
 
 ## Run locally
 
@@ -19,6 +19,7 @@ Open the URL Vite prints. The app uses hash routing and can be served as static 
 
 - Open `#/paths`, choose a path and make it yours. The dashboard then shows your next lesson or project.
 - Never programmed before? Start at `#/theory/code-first-program` for Arduino C++ or `#/theory/python-basics` for Python. Write code in the page, run it and get it checked.
+- Log in to a pretend Raspberry Pi at `#/projects/pi-server`, sort screws from washers at `#/projects/sorting-camera`, design a chip at `#/projects/chip-designer`, or keep a drone level at `#/projects/drone-hover`.
 - Diagnose broken circuits with a virtual multimeter at `#/projects/fault-finder`, or design a supply at `#/projects/power-supply`.
 - Route a two-layer circuit board at `#/projects/circuit-board`, tune a control loop at `#/projects/steady-arm`, or program a rover that explores a room at `#/projects/rover`.
 - Start at `#/projects/blink-led`. Identify LED polarity, follow the wiring guide or use the prepared circuit, run the sketch, then edit its timing. The project toolbar can hide navigation on laptops. Escape restores it.
@@ -49,8 +50,8 @@ npm run test:e2e
 
 Playwright builds and previews the app on port 5182. The browser suite covers all project walkthroughs, the learning paths, the coding, circuit, power, bench and control lessons, layout checks at multiple widths, selected accessibility checks, saved progress, workbench scrolling and measurements.
 
-- `src/content/path.ts` defines the catalogue and progress calculations.
-- `src/content/tracks.ts` defines the career paths and their units. Add new lessons and projects to at least one path as well as to `path.ts`.
+- `src/content/path.ts` defines the lessons, the projects and the 11 courses that hold them, along with progress calculations. Put each new lesson or project in exactly one course. The tests fail if one is missing or appears twice.
+- `src/content/tracks.ts` defines the paths as lists of courses. To teach the same thing on two paths, share the course. Don't copy the lesson.
 - `src/components/Lesson.tsx` shows a lesson one step at a time. `lessonSteps.tsx` cuts a page into steps: each `h2` in a `Prose` starts a reading step, and each `TryIt` or coding exercise is a step of its own. Wrap an experiment that has its own component in `Activity`. Text without a heading at the very end appears when the lesson is complete.
 - `src/components/LessonKit.tsx` contains the shared parts for experiments that must be completed.
 - `src/content/coding/` contains the programming lessons and the projects that are all code. Each exercise has a starter, a solution and hidden checks. `coding.test.ts` proves the starter fails and the solution passes. `theory.ts` holds the exercises that sit inside theory lessons.

@@ -15,7 +15,7 @@ const STEPS = [0, .8, .9, .95, .96, .97, .98, .99, .995, .998, 1]
 
 export default function MotionSensors() {
   const [tilt, setTilt] = useState(0)
-  const [level, setLevel] = useState(0)
+  const [level, setLevel] = useState(1)
   const trust = STEPS[level]
   const r = useMemo(() => blendTilt(trust), [trust])
   const x = Math.sin(tilt * Math.PI / 180), z = Math.cos(tilt * Math.PI / 180)

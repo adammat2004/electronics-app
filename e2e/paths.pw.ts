@@ -9,7 +9,7 @@ test('choose a career path, finish its first lesson and carry on', async ({ page
   await expect(page.getByRole('heading', { level: 1, name: 'Electrical engineer' })).toBeVisible()
   await button(page, 'Start path').click()
   await expect(page.getByRole('heading', { level: 1, name: /Ohm.s law/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Unit 1 · Foundations' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Foundations · First circuits' })).toBeVisible()
   await page.evaluate(() => {
     const key = 'spark-lab-progress-v1'
     const p = JSON.parse(localStorage.getItem(key)!)
@@ -17,10 +17,10 @@ test('choose a career path, finish its first lesson and carry on', async ({ page
   })
   await page.goto('/#/')
   await page.reload()
-  await expect(page.locator('.spotlight h2')).toHaveText('Series and parallel circuits')
+  await expect(page.locator('.spotlight h2')).toHaveText('Reading a breadboard')
   await expect(page.getByRole('heading', { name: 'Coming up in Electrical engineer' })).toBeVisible()
   await page.locator('.dashboard-paths').getByRole('link', { name: 'View your path' }).click()
-  await expect(page.getByText('1 of 50 finished')).toBeVisible()
+  await expect(page.getByText(/^1 of \d+ finished$/)).toBeVisible()
   await expect(page.getByText('This is your current path')).toBeVisible()
   // The old address still works.
   await page.goto('/#/path')

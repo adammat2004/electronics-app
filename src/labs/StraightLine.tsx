@@ -82,7 +82,7 @@ export default function StraightLine() {
       <Pick label="Wheel size in the code" value={wheel} options={[[60, '60 mm'], [65, '65 mm'], [70, '70 mm']]} onChange={v => change({ wheel: v })} />
       <Slide label="P" value={p} min={0} max={10} step={.5} text={String(p)} onChange={v => change({ p: v })} />
       <Slide label="I" value={i} min={0} max={5} step={.5} text={String(i)} onChange={v => change({ i: v })} />
-      <Slide label="Slow down over the last" value={ramp} min={0} max={80} step={10} unit="cm" onChange={v => change({ ramp: v })} />
+      <Slide label="Slow for the last" value={ramp} min={0} max={80} step={10} unit="cm" onChange={v => change({ ramp: v })} />
       <Pick label="Floor" value={rug ? 1 : 0} options={[[0, 'Smooth'], [1, 'With a rug']]} onChange={v => change({ rug: !!v })} />
     </div>
     <Metrics items={[['Off the line', `${side.toFixed(1)} cm`, side <= 5 ? 'good' : 'bad'], ['Distance covered', `${(r.along * 100).toFixed(1)} cm`, Math.abs(over) <= 2.5 ? 'good' : 'bad'], ['Weaving', `${r.weave.toFixed(0)}°`, wobbly ? 'bad' : 'good'], ['Time', `${r.seconds.toFixed(1)} s`]]} />

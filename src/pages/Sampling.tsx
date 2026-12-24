@@ -17,7 +17,7 @@ const CHIPS = [['uno', 'Arduino Uno: 10 bits, 5 V', 5, 10], ['uno11', 'Uno with 
 
 export default function Sampling() {
   const [frequency, setFrequency] = useState(3)
-  const [rate, setRate] = useState(40)
+  const [rate, setRate] = useState(20)
   const [chip, setChip] = useState<string>('uno')
   const wave = (t: number) => Math.sin(2 * Math.PI * frequency * t)
   const dots = Array.from({ length: rate + 1 }, (_, i) => [i / rate, wave(i / rate)] as [number, number])

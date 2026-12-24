@@ -16,7 +16,7 @@ const PAIRS: [string, string, [Feature, Feature]][] = [['sr', 'Strength and rhyt
 
 export default function MachineLearning() {
   const [pair, setPair] = useState('hr')
-  const [n, setN] = useState(2)
+  const [n, setN] = useState(8)
   const [s, setS] = useState(5), [r, setR] = useState(5)
   const [guess, setGuess] = useState<string | null>(null)
   const features = PAIRS.find(p => p[0] === pair)![2]

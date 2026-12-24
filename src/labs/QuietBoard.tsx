@@ -76,7 +76,7 @@ export default function QuietBoard() {
       <li>Add 1 kΩ in series with A0, and 100 nF from A0 to ground.</li>
     </ol>
   </>}>
-    <Plot x={[0, 10]} y={[-150, 200]} xTicks={[[0, '0'], [5, '5'], [10, '10 ms']]} yTicks={[[-100, '−100'], [0, '0'], [100, '100'], [200, '200 mV']]} label={`Noise on the sensor signal: ${total.toFixed(1)} millivolts in total.`}
+    <Plot x={[0, 10]} y={[-150, 215]} xTicks={[[0, '0'], [5, '5'], [10, '10 ms']]} yTicks={[[-100, '−100'], [0, '0'], [100, '100'], [200, '200 mV']]} label={`Noise on the sensor signal: ${total.toFixed(1)} millivolts in total.`}
       lines={[{ label: 'Error on the sensor’s signal', color: total <= STEP ? '#50efc7' : '#fbbe68', points: Array.from({ length: 700 }, (_, i) => [i / 70, signal(i / 70)]) }]} />
     <div className="lab-controls">
       <Pick label="Sensor’s ground" value={s.ground} options={[['shared', 'Shared with the pump'], ['star', 'Its own wire']] as const} onChange={v => change({ ground: v })} />

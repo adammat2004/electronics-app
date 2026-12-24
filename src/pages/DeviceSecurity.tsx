@@ -39,7 +39,7 @@ export default function DeviceSecurity() {
       </ol>
     </Prose>
     <TryIt lesson={ID} title="Harden a camera" goals={[
-      ['See how the camera does as it comes out of the box.', safe === 0],
+      ['Give it its own password. See which attacks still work.', on.password],
       ['Block all four attacks.', safe === 4],
     ]}>
       <div className="lab-controls">

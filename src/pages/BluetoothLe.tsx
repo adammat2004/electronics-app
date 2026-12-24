@@ -12,7 +12,7 @@ const QUIZ: Question[] = [
 ]
 
 export default function BluetoothLe() {
-  const [ms, setMs] = useState(100)
+  const [ms, setMs] = useState(500)
   const [way, setWay] = useState<'read' | 'notify' | null>(null)
   const life = years(220, bleCurrent(ms))
   const messages = way === 'read' ? 7200 : 24

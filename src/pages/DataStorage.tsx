@@ -15,7 +15,7 @@ export default function DataStorage() {
   const [columns, setColumns] = useState('*')
   const [where, setWhere] = useState('')
   const [order, setOrder] = useState('')
-  const [batch, setBatch] = useState(1)
+  const [batch, setBatch] = useState(5)
   const [every, setEvery] = useState(5)
   const sql = `SELECT ${columns} FROM readings${where && ` WHERE ${where}`}${order && !columns.includes('(') ? ` ORDER BY ${order}` : ''}`
   const rows = query(sql).split('\n')

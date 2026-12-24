@@ -58,7 +58,7 @@ export default function Antennas() {
       <div className="lab-controls">
         <Pick label="Frequency" value={air} options={BANDS} onChange={setAir} />
         <Slide label="Distance" value={km} min={1} max={20} unit="km" onChange={setKm} />
-        <Slide label="Transmit power" value={power} min={0} max={20} text={`${power} dBm (${(10 ** (power / 10)).toFixed(0)} mW)`} onChange={setPower} />
+        <Slide label="Power" value={power} min={0} max={20} text={`${power} dBm (${(10 ** (power / 10)).toFixed(0)} mW)`} onChange={setPower} />
         <Pick label="Receiving antenna" value={gain} options={[[2, 'Simple wire, 2 dBi'], [9, 'Small Yagi, 9 dBi'], [15, 'Panel or dish, 15 dBi']] as const} onChange={setGain} />
       </div>
       <Metrics items={[['Sent', `${power} dBm`], ['Antennas', `+${2 + gain} dB`], ['Lost on the way', `−${loss.toFixed(0)} dB`], ['Received', `${received.toFixed(0)} dBm`], ['Margin', `${margin.toFixed(0)} dB`, margin >= 10 ? 'good' : margin < 0 ? 'bad' : undefined]]} />

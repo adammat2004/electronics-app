@@ -15,7 +15,7 @@ const BOARDS = [['uno', 'Arduino Uno', 2], ['esp32', 'ESP32', 320], ['pi', 'Rasp
 
 export default function TinyModels() {
   const [bits, setBits] = useState(3)
-  const [hidden, setHidden] = useState(256)
+  const [hidden, setHidden] = useState(64)
   const [type, setType] = useState<32 | 8>(32)
   const [board, setBoard] = useState<string>('esp32')
   const wave: [number, number][] = Array.from({ length: 121 }, (_, i) => [i / 20, .9 * Math.sin(i / 20 * 1.05)])
@@ -46,7 +46,7 @@ export default function TinyModels() {
       <p>Leave at least half the memory free. The chip also needs room for the input, the sums in progress and the rest of your program.</p>
     </Prose>
     <TryIt lesson={ID} first={2} title="Squeeze a sound model onto a chip" goals={[
-      ['The model has 400 inputs and 256 hidden neurons. See that it doesn’t fit an ESP32.', board === 'esp32' && hidden === 256 && type === 32 && !fits],
+      ['The model has 400 inputs. Give it 256 hidden neurons, and see that it doesn’t fit an ESP32.', board === 'esp32' && hidden === 256 && type === 32 && !fits],
       ['Make it fit without removing any neurons.', board === 'esp32' && hidden === 256 && fits],
       ['See whether an Arduino Uno can run even the smallest version.', board === 'uno' && hidden === 16 && type === 8],
     ]}>

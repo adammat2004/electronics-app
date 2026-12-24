@@ -34,7 +34,7 @@ export default function WheelEncoders() {
       ['Turn it back by at least 6 steps, and watch B go first.', last.length === 6 && last.every(m => m === -1)],
     ]}>
       <Traces rows={[{ label: 'Sensor A', steps: steps(A) }, { label: 'Sensor B', color: '#fbbe68', steps: steps(B) }]} end={25} ticks={[[0, ''], [25, 'each step is a quarter slot']]} label={`Sensor A is ${A[at(moves.length)] ? 'high' : 'low'} and sensor B is ${B[at(moves.length)] ? 'high' : 'low'}. The count is ${count}.`} />
-      <div className="switch-row"><button type="button" onClick={() => turn(-1)}>◀ Turn back</button><button type="button" onClick={() => turn(1)}>Turn forwards ▶</button></div>
+      <div className="lab-controls"><button type="button" className="btn btn-ghost" onClick={() => turn(-1)}>◀ Turn back</button><button type="button" className="btn btn-ghost" onClick={() => turn(1)}>Turn forwards ▶</button></div>
       <Metrics items={[['Count', String(count)], ['A', A[at(moves.length)] ? 'HIGH' : 'LOW'], ['B', B[at(moves.length)] ? 'HIGH' : 'LOW']]} />
       <p className="lab-note">When A changes, compare it with B. If they differ, add one. If they’re the same, take one away.</p>
     </TryIt>

@@ -5,6 +5,24 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 export const pick = (page: Page, name: string, value: string) => page.getByRole('combobox', { name, exact: true }).selectOption(value)
 export const slide = (page: Page, name: string, value: string) => page.getByRole('slider', { name, exact: true }).fill(value)
 
+export const fill = (page: Page, name: string, value: string) => page.getByRole('textbox', { name, exact: true }).fill(value)
+export const tick = (page: Page, name: string, on = true) => page.getByRole('checkbox', { name, exact: true }).setChecked(on)
+export async function type(page: Page, ...lines: string[]) {
+  const box = page.getByRole('textbox', { name: 'Command' })
+  for (const line of lines) {
+    await box.fill(line)
+    await box.press('Enter')
+  }
+}
+
+/** Sort every case by trying each answer until one is right. */
+export async function sortAll(page: Page) {
+  for (const row of await page.locator('.triage > li').all()) for (const option of await row.getByRole('button').all()) {
+    await option.click()
+    if (await row.evaluate(li => li.classList.contains('right'))) break
+  }
+}
+
 /** Start a lesson and read on to its first experiment or exercise. */
 export async function openLesson(page: Page, href: string) {
   await page.goto('/#' + href)

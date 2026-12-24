@@ -31,7 +31,7 @@ export default function TcpUdp() {
       <p><strong>UDP</strong> is like a postcard. Send it and forget it. It’s quick and simple, and now and then one never arrives.</p>
       <p>Both use a <strong>port</strong>, a number that says which program should get the message. A web page is normally on port 80, or 443 when it’s encrypted. SSH uses 22.</p>
     </Prose>
-    <TryIt lesson={ID} title="Send a message over bad Wi-Fi" goals={[
+    <TryIt lesson={ID} title="Send a message over a bad link" goals={[
       ['Use UDP with at least 20% loss, and see letters go missing.', protocol === 'udp' && loss >= 20 && r.missing > 0],
       ['Switch to TCP at the same loss. Everything arrives. Look at what it cost.', protocol === 'tcp' && loss >= 20],
       ['See what TCP does on a terrible link: make the message take over a second.', protocol === 'tcp' && r.ms > 1000],

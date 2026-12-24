@@ -15,7 +15,7 @@ const QUIZ: Question[] = [
 const KINDS = [['ask', 'Strength (ASK)'], ['fsk', 'Frequency (FSK)'], ['psk', 'Phase (PSK)']] as const
 
 export default function Modulation() {
-  const [kind, setKind] = useState<Kind>('ask')
+  const [kind, setKind] = useState<Kind>('fsk')
   const [strength, setStrength] = useState(100)
   const [noise, setNoise] = useState(0)
   const [bits, setBits] = useState<2 | 4 | 6 | 8>(2)
