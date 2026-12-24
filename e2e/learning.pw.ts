@@ -35,7 +35,7 @@ test('complete a first Arduino project, with mistakes, wiring, saved progress an
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await page.reload()
   await page.getByRole('link', { name: 'Resume project' }).click()
-  await expect(page.getByText('Step 4 of 6')).toBeVisible()
+  await expect(page.getByText('Step 4 of 9')).toBeVisible()
   await expect(page.getByLabel('Your circuit on the breadboard')).toBeVisible()
   await answer(page, 'Waits 1 second')
   await button(page, 'Run').click()
@@ -45,13 +45,38 @@ test('complete a first Arduino project, with mistakes, wiring, saved progress an
   const code = await editor.inputValue()
   await editor.fill(code.replaceAll('1000', '2000'))
   await button(page, 'Run & check').click()
-  await expect(page.locator('.step-card .feedback.bad')).toContainText('Change both')
+  await expect(page.locator('.step-card .verdict-note.bad')).toContainText('Not yet.')
   await editor.fill(code.replaceAll('1000', '200'))
   await button(page, 'Run').click()
-  await button(page, 'Finish project').click()
+  await expect(page.locator('.verdict-note.good')).toBeVisible()
+  await button(page, 'Next step').click()
+  // Each challenge has its own code, and any answer that works will do.
+  await expect(editor).toHaveValue(code)
+  await button(page, 'Run & check').click()
+  await expect(page.locator('.code-checks .fail')).toHaveText(/Two quick flashes/)
+  await editor.fill(`void setup() { pinMode(13, OUTPUT); }
+void loop() {
+  int t = millis() % 1000;
+  digitalWrite(13, t < 100 || (t >= 200 && t < 300));
+}`)
+  await button(page, 'Run & check').click()
+  await expect(page.locator('.verdict-note.good')).toBeVisible()
   await page.reload()
+  await expect(page.getByText('Task complete')).toBeVisible()
+  await expect(editor).toHaveValue(/t >= 200/)
+  await button(page, 'Next step').click()
+  for (const last of [false, true]) {
+    await button(page, 'Show solution').click()
+    await button(page, 'Replace my code').click()
+    await button(page, 'Run & check').click()
+    await button(page, last ? 'Finish project' : 'Next step').click()
+  }
   await expect(page.getByText('Project complete.')).toBeVisible()
+  await page.locator('.step-menu summary').click()
+  await page.locator('.step-list button').nth(5).click()
   await expect(editor).toHaveValue(code.replaceAll('1000', '200'))
+  await page.locator('.step-menu summary').click()
+  await page.locator('.step-list button').last().click()
   await expect(page.locator('.next-up')).toHaveAttribute('href', '#/projects/flashlight')
 })
 

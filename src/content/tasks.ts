@@ -3,8 +3,9 @@
  * something to do (answer, build, run or code), a Check, hints and a solution.
  */
 
-export type { CodeCheck, StepTask, Task } from './taskhelpers'
-import { build, quiz, run, type CodeCheck, type StepTask, type Task } from './taskhelpers'
+export type { StepTask, Task } from './taskhelpers'
+import { CHALLENGES } from './challenges'
+import { build, codeTask, quiz, run, type StepTask } from './taskhelpers'
 import { KIT_TASKS } from './kittasks'
 import { FADER_SKETCH } from './fader'
 import { DIMMER_SKETCH } from './dimmer'
@@ -20,14 +21,8 @@ import { SHIFT_SKETCH } from './shiftreg'
 import { PI_ALARM_SKETCH } from './pialarm'
 import { PI_REACTION_SKETCH } from './pireaction'
 
-const stripComments = (code: string) => code.replace(/\/\/[^\n]*/g, '').replace(/(^|\s)#(?!include)[^\n]*/g, '$1')
-
-export function failedCheck(task: Extract<Task, { kind: 'code' }>, code: string): CodeCheck | null {
-  const c = stripComments(code)
-  return task.checks.find((k) => k.re.test(c) === !!k.not) ?? null
-}
-
-export const TASKS: Record<string, StepTask[]> = {
+/** The project's own steps. Its extra challenges are added below. */
+const CORE_TASKS: Record<string, StepTask[]> = {
   ...KIT_TASKS,
   'blink-led': [
     quiz('Which LED leg goes towards the + side of the circuit?', ['The long leg (anode)', 'The short leg (cathode)', 'Either, it does not matter'], 0, 'The long leg faces the positive side. The short leg connects back to ground.'),
@@ -37,7 +32,7 @@ export const TASKS: Record<string, StepTask[]> = {
     run('Watch the LED blink on for one second and off for one second.'),
     {
       instructions: ['Make the LED blink faster. Set both delay() values between 1 and 999 ms.', 'Press Run to try it.'],
-      task: { kind: 'code', checks: [{ re: /digitalWrite\s*\([^,]+,\s*HIGH\s*\)\s*;\s*delay\s*\(\s*[1-9]\d{0,2}\s*\)\s*;\s*digitalWrite\s*\([^,]+,\s*LOW\s*\)\s*;\s*delay\s*\(\s*[1-9]\d{0,2}\s*\)/, hint: 'Change both pauses to values between 1 and 999 ms, for example delay(200).' }] },
+      task: codeTask('blink-led'),
       hints: ['Find the two lines that say delay(1000);', 'Change them to delay(200); and press Run.'],
       solution: `// Blink an LED on pin 13, faster
 const int ledPin = 13;
@@ -64,10 +59,7 @@ void loop() {
     run('Hold the button. The LED should light only while you hold it.', true),
     {
       instructions: ['Flip it round: swap HIGH and LOW inside the if, so the LED is on until you press.', 'Press Run and test it with the button.'],
-      task: {
-        kind: 'code',
-        checks: [{ re: /if\s*\(\s*state\s*==\s*LOW\s*\)\s*\{\s*digitalWrite\s*\(\s*ledPin\s*,\s*LOW\s*\)\s*;\s*\}\s*else\s*\{\s*digitalWrite\s*\(\s*ledPin\s*,\s*HIGH\s*\)/, hint: 'Use LOW for the LED inside if (state == LOW), then HIGH in the else block.' }],
-      },
+      task: codeTask('button-led'),
       hints: ['Look at the two digitalWrite lines inside the if and else.', 'The first should become digitalWrite(ledPin, LOW); and the second digitalWrite(ledPin, HIGH);'],
       solution: `// The LED is on until you press the button
 const int buttonPin = 2;
@@ -97,7 +89,7 @@ void loop() {
     run('Watch the LED fade up and down.'),
     {
       instructions: ['Make the fade faster: change delay(30) to a smaller number, such as delay(5).', 'Press Run.'],
-      task: { kind: 'code', checks: [{ re: /delay\s*\(\s*(?:[1-9]|[12]\d)\s*\)[\s\S]*delay\s*\(\s*(?:[1-9]|[12]\d)\s*\)/, hint: 'Give each loop a delay between 1 and 29 ms.' }] },
+      task: codeTask('fader'),
       hints: ['There are two delay(30); lines, one in each for loop.', 'Change both to delay(5); and press Run.'],
       solution: FADER_SKETCH.replaceAll('delay(30)', 'delay(5)'),
     },
@@ -110,12 +102,7 @@ void loop() {
     run('Watch the sequence: green, amber, red, then round again.'),
     {
       instructions: ['Show red and amber together before green: add digitalWrite(amber, HIGH); after the red line.', 'Turn both off again at the end of loop().', 'Press Run.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /digitalWrite\s*\(\s*red\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*amber\s*,\s*HIGH\s*\)[^}]*digitalWrite\s*\(\s*red\s*,\s*LOW\s*\)[^}]*digitalWrite\s*\(\s*amber\s*,\s*LOW\s*\)/, hint: 'Turn amber on after red lights up. Wait a second, then turn both off.' },
-        ],
-      },
+      task: codeTask('traffic-light'),
       hints: ['The red part of loop() is: digitalWrite(red, HIGH); delay(3000); digitalWrite(red, LOW);', 'Add digitalWrite(amber, HIGH); and delay(1000); before digitalWrite(red, LOW);, then digitalWrite(amber, LOW); after it.'],
       solution: `// A traffic light with red and amber together
 const int red = 12;
@@ -155,7 +142,7 @@ void loop() {
     run('Drag the knob slider and watch the LED and the serial numbers change.'),
     {
       instructions: ['Make it work backwards: swap the last two numbers in map() so it ends 255, 0.', 'Press Run and turn the knob.'],
-      task: { kind: 'code', checks: [{ re: /map\s*\([^)]*,\s*255\s*,\s*0\s*\)/, hint: 'The map() line should end with 255, 0).' }] },
+      task: codeTask('dimmer'),
       hints: ['Change map(reading, 0, 1023, 0, 255) to map(reading, 0, 1023, 255, 0).'],
       solution: DIMMER_SKETCH.replace('map(reading, 0, 1023, 0, 255)', 'map(reading, 0, 1023, 255, 0)'),
     },
@@ -169,7 +156,7 @@ void loop() {
     run('Drag the light slider down to "dark" and watch the LED turn on.'),
     {
       instructions: ['Make it fade instead of switching: use analogWrite(ledPin, map(light, 0, 1023, 255, 0));', 'Press Run and move the light slider.'],
-      task: { kind: 'code', checks: [{ re: /analogWrite\s*\(\s*ledPin\s*,\s*map\s*\(\s*light\s*,\s*0\s*,\s*1023\s*,\s*255\s*,\s*0\s*\)\s*\)/, hint: 'Use analogWrite(ledPin, map(light, 0, 1023, 255, 0)); in loop().' }] },
+      task: codeTask('night-light'),
       hints: ['You can replace the whole if/else with one analogWrite line.'],
       solution: NIGHT_SKETCH.replace(/  if \(light < threshold\) \{[\s\S]*?\n  \}\n/, '  analogWrite(ledPin, map(light, 0, 1023, 255, 0));\n'),
     },
@@ -182,13 +169,7 @@ void loop() {
     run('Drag the temperature slider and watch the serial monitor.'),
     {
       instructions: ['Print Fahrenheit too: add float tempF = tempC * 9.0 / 5.0 + 32.0;', 'Print it with Serial.print or Serial.println, then press Run.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /float\s+tempF\s*=\s*tempC\s*\*\s*9(\.0)?\s*\/\s*5(\.0)?\s*\+\s*32/, hint: 'Add the line float tempF = tempC * 9.0 / 5.0 + 32.0;' },
-          { re: /Serial\.print(ln)?\s*\(\s*tempF/, hint: 'Print it: Serial.println(tempF);' },
-        ],
-      },
+      task: codeTask('thermometer'),
       hints: ['Put the new lines straight after the line that works out tempC.'],
       solution: THERMO_SKETCH.replace('  Serial.println(" C");', '  Serial.println(" C");\n  float tempF = tempC * 9.0 / 5.0 + 32.0;\n  Serial.print(tempF);\n  Serial.println(" F");'),
     },
@@ -201,14 +182,7 @@ void loop() {
     run('Hold the button: the LED stays lit. Let go: it blinks.', true),
     {
       instructions: ['Make it event-driven: set button.when_pressed = led.on and button.when_released = led.off.', 'Replace the while loop with pause() and add from signal import pause. Run it, press the button and release it.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /button\.when_pressed\s*=\s*led\.on\b/, hint: 'Add button.when_pressed = led.on (no brackets after on).' },
-          { re: /button\.when_released\s*=\s*led\.off\b/, hint: 'Add button.when_released = led.off' },
-          { re: /pause\s*\(\s*\)/, hint: 'Finish with pause() so the script keeps running.' },
-        ],
-      },
+      task: codeTask('pi-blink'),
       solution: `# Light the LED while the button is held, without a loop
 from gpiozero import LED, Button
 from signal import pause
@@ -231,7 +205,7 @@ pause()
     run('Drag the knob slider and watch the servo arm follow.'),
     {
       instructions: ['Make it sweep by itself: in loop() use for (int a = 0; a <= 180; a += 2) { dial.write(a); delay(15); }', 'Press Run.'],
-      task: { kind: 'code', checks: [{ re: /for\s*\(\s*int\s+\w+\s*=\s*0\s*;[^)]*180[^)]*\)\s*\{[^}]*dial\.write\s*\(/, hint: 'Write a for loop from 0 to 180 with dial.write inside it.' }] },
+      task: codeTask('servo-dial'),
       solution: SERVO_SKETCH.replace(/void loop\(\) \{[\s\S]*$/, 'void loop() {\n  for (int a = 0; a <= 180; a += 2) {\n    dial.write(a);\n    delay(15);\n  }\n}\n'),
     },
   ],
@@ -252,13 +226,7 @@ pause()
     run('Watch the LCD show temperature, humidity and pressure. Move the sliders to change the weather.'),
     {
       instructions: ['Add a forecast: if pressure is below 1000, print "Rain?" on the second row.', 'Press Run and drag the pressure slider below 1000 hPa.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /if\s*\(\s*pressure\s*<\s*1000/, hint: 'Add if (pressure < 1000) { … } in loop().' },
-          { re: /lcd\.print\s*\(\s*"Rain\?"\s*\)/, hint: 'Inside the if, use lcd.print("Rain?");' },
-        ],
-      },
+      task: codeTask('weather'),
       hints: ['Put it after the line that prints " hPa". The cursor is already on row 1.'],
       solution: WEATHER_SKETCH.replace('  lcd.print(" hPa");', '  lcd.print(" hPa");\n  if (pressure < 1000) {\n    lcd.setCursor(11, 1);\n    lcd.print("Rain?");\n  }'),
     },
@@ -271,14 +239,7 @@ pause()
     run('Wait for the LED, then press the button as fast as you can.', true),
     {
       instructions: ['Keep a best score: add a global unsigned long best = 99999;', 'After a press, if the time is smaller than best, save it and print it. Press Run and play.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /unsigned\s+long\s+best\s*=/, hint: 'Add unsigned long best = 99999; near the top, outside any function.' },
-          { re: /best\s*=\s*pressedAt\s*-\s*litAt/, hint: 'Inside if (pressed), save the new time with best = pressedAt - litAt;' },
-          { re: /Serial\.print(ln)?\s*\(\s*best/, hint: 'Print it: Serial.println(best);' },
-        ],
-      },
+      task: codeTask('reaction-timer'),
       hints: ['Inside if (pressed) { … }, add: if (pressedAt - litAt < best) { best = pressedAt - litAt; }'],
       solution: REACTION_SKETCH.replace('volatile bool pressed = false;', 'volatile bool pressed = false;\nunsigned long best = 99999;').replace('    Serial.println(" ms");', '    Serial.println(" ms");\n    if (pressedAt - litAt < best) {\n      best = pressedAt - litAt;\n    }\n    Serial.print("Best: ");\n    Serial.println(best);'),
     },
@@ -292,13 +253,7 @@ pause()
     run('In the simulated browser, press Refresh to request new readings.'),
     {
       instructions: ['Add a new page at /hot that returns "Yes" when it’s over 25 °C and "No" otherwise.', 'Run it and visit /hot. Refresh at 20 °C and 30 °C to test both answers.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /@app\.route\s*\(\s*["']\/hot["']\s*\)/, hint: 'Add @app.route("/hot") above a new function.' },
-          { re: /return\s+["']Yes["']|["']Yes["']\s+if/, hint: 'Return "Yes" when bme.temperature > 25.' },
-        ],
-      },
+      task: codeTask('pi-dashboard'),
       hints: ['Put it above app.run(...) so it is registered before the server starts.'],
       solution: PI_DASH_SKETCH.replace('app.run(', '@app.route("/hot")\ndef hot():\n    if bme.temperature > 25:\n        return "Yes"\n    return "No"\n\napp.run('),
     },
@@ -311,7 +266,7 @@ pause()
     run('Press the button a few times. Watch the count go up and listen for the beep.', true),
     {
       instructions: ['Make the beep rise with the count: use count in the frequency, like tone(buzzerPin, 440 + count * 110, 100);', 'Press Run and press the button at least twice.'],
-      task: { kind: 'code', checks: [{ re: /tone\s*\(\s*(buzzerPin|12)\s*,[^,;]*count[^,;]*,/, hint: 'Put count into the second number of tone(), the frequency.' }] },
+      task: codeTask('buzzer-counter'),
       hints: ['Find the line tone(buzzerPin, 880, 100);', 'Change 880 to 440 + count * 110.'],
       solution: BUZZER_COUNTER_SKETCH.replace('tone(buzzerPin, 880, 100);  // 880 Hz for 100 ms', 'tone(buzzerPin, 440 + count * 110, 100);  // higher for bigger numbers'),
     },
@@ -324,15 +279,7 @@ pause()
     run('Press WAIT while the light is green. Watch amber, then red, then green again.', true),
     {
       instructions: ['Add a fourth state: const int RED_AMBER = 3;', 'After red, go to RED_AMBER with lights(HIGH, HIGH, LOW). After 1500 ms, go to GREEN.', 'Press Run, then press WAIT.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /const\s+int\s+RED_AMBER\s*=\s*3\s*;/, hint: 'Add const int RED_AMBER = 3; next to the other states.' },
-          { re: /state\s*=\s*RED_AMBER/, hint: 'When red has been on for 4 seconds, set state = RED_AMBER instead of GREEN.' },
-          { re: /state\s*==\s*RED_AMBER/, hint: 'Add an else if (state == RED_AMBER && …) rule that goes to GREEN.' },
-          { re: /lights\s*\(\s*HIGH\s*,\s*HIGH\s*,\s*LOW\s*\)/, hint: 'Show red and amber together with lights(HIGH, HIGH, LOW);' },
-        ],
-      },
+      task: codeTask('crossing'),
       hints: ['The RED rule should now set state = RED_AMBER and call lights(HIGH, HIGH, LOW);', 'Then add: else if (state == RED_AMBER && now - changedAt > 1500) { state = GREEN; changedAt = now; lights(LOW, LOW, HIGH); }'],
       solution: CROSSING_SKETCH.replace('const int RED = 2;\n', 'const int RED = 2;\nconst int RED_AMBER = 3;\n').replace(`  } else if (state == RED && now - changedAt > 4000) {
     state = GREEN;
@@ -356,13 +303,7 @@ pause()
     run('Watch the LEDs count up in binary.'),
     {
       instructions: ['Make one light run along the row: loop i from 0 to 7 and call show(1 << i);', 'Press Run.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /show\s*\(\s*1\s*<<\s*\w+\s*\)/, hint: 'Call show(1 << i); so only one bit is set.' },
-          { re: /<\s*8\s*;/, hint: 'Loop 8 times: for (int i = 0; i < 8; i++)' },
-        ],
-      },
+      task: codeTask('shift-register'),
       hints: ['1 << 0 is 1, 1 << 1 is 2, 1 << 2 is 4…', 'for (int i = 0; i < 8; i++) { show(1 << i); delay(150); }'],
       solution: SHIFT_SKETCH.replace(`  for (int n = 0; n < 256; n++) {
     show(n);      // count from 0 to 255 in binary
@@ -380,13 +321,7 @@ pause()
     run('Play three rounds: wait for the LED, then press the button.', true),
     {
       instructions: ['At the end, print your average reaction time: round(sum(times) / len(times)).', 'Print it as Average: … ms, then press Run and play.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /sum\s*\(\s*times\s*\)\s*\/\s*len\s*\(\s*times\s*\)/, hint: 'Work out round(sum(times) / len(times)).' },
-          { re: /print\s*\(\s*f?["'][^"']*Average/, hint: 'Print it with a label, like print(f"Average: {…} ms").' },
-        ],
-      },
+      task: codeTask('pi-reaction'),
       hints: ['sum(times) adds the list up. len(times) counts it.', 'Add: print(f"Average: {round(sum(times) / len(times))} ms")'],
       solution: PI_REACTION_SKETCH + 'print(f"Average: {round(sum(times) / len(times))} ms")\n',
     },
@@ -398,15 +333,7 @@ pause()
     run('Wait for “Armed”, hold the button to open the door, then let go and wait for it to re-arm.', true),
     {
       instructions: ['Add a "warning" state. When the door opens, set state = "warning" and print("Warning: disarm now!").', 'In the warning state, blink the LED. After 3 seconds, switch to "alarm".', 'Run it and keep the door open until the alarm sounds.'],
-      task: {
-        kind: 'code',
-        checks: [
-          { re: /state\s*=\s*["']warning["']/, hint: 'When the door opens, set state = "warning" instead of "alarm".' },
-          { re: /state\s*==\s*["']warning["']/, hint: 'Add an elif state == "warning": block.' },
-          { re: /print\s*\(\s*f?["'][^"']*[Ww]arning/, hint: 'Print a warning message, like print("Warning: disarm now!").' },
-          { re: /state\s*=\s*["']alarm["']/, hint: 'The warning state should move to "alarm" after 3 seconds.' },
-        ],
-      },
+      task: codeTask('pi-alarm'),
       hints: ['In the armed block: state = "warning", since = now, print("Warning: disarm now!")', 'New block: elif state == "warning": status.toggle(), and if now - since > 3: state = "alarm" and since = now'],
       solution: PI_ALARM_SKETCH.replace(`        if door.is_pressed:
             state = "alarm"
@@ -425,3 +352,10 @@ pause()
     },
   ],
 }
+
+export const TASKS: Record<string, StepTask[]> = Object.fromEntries(Object.entries(CORE_TASKS).map(([id, tasks]) => [
+  id,
+  [...tasks, ...CHALLENGES[id].more.map(({ instructions, hints, solution, starter, tests }): StepTask => ({
+    instructions, hints, solution, task: { kind: 'code', tests, starter, own: true },
+  }))],
+]))

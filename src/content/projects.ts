@@ -23,6 +23,7 @@ import { REACTION_ID, REACTION_SKETCH, REACTION_STEPS } from './reaction'
 import { PI_BLINK_ID, PI_BLINK_SKETCH, PI_BLINK_STEPS } from './piblink'
 import { THERMO_ID, THERMO_SKETCH, THERMO_STEPS } from './thermometer'
 import type { Challenge } from '../sim/build'
+import { CHALLENGES } from './challenges'
 import { TRAFFIC_ID, TRAFFIC_SKETCH, TRAFFIC_STEPS } from './traffic'
 import { BuzzerCounterCircuit, CrossingCircuit, ShiftRegisterCircuit } from '../components/LogicCircuits'
 import { PiAlarmCircuit } from '../components/PiCircuits'
@@ -91,7 +92,7 @@ export interface Project {
   hardwareNote?: ReactNode
 }
 
-export const PROJECTS: Project[] = [
+const CORE_PROJECTS: Project[] = [
   {
     id: BLINK_ID,
     fileName: 'blink.ino',
@@ -271,3 +272,8 @@ export const PROJECTS: Project[] = [
   },
   ...KIT_PROJECTS,
 ]
+
+/** Every project ends with its coding challenges. */
+export const PROJECTS: Project[] = CORE_PROJECTS.map((p) => ({
+  ...p, steps: [...p.steps, ...CHALLENGES[p.id].more.map(({ title, body }) => ({ title, body }))],
+}))

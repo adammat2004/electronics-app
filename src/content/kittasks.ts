@@ -1,4 +1,4 @@
-import { build, quiz, run, type StepTask } from './taskhelpers'
+import { build, codeTask, quiz, run, type StepTask } from './taskhelpers'
 import { GAUGE_SKETCH, LAMP_SKETCH, PARKING_SKETCH, ROVER_SKETCH, SECURITY_SKETCH, TURNTABLE_SKETCH } from './kitsketches'
 
 export const KIT_TASKS: Record<string, StepTask[]> = {
@@ -9,10 +9,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     run('Drag the distance slider from far away to close and listen to the beeps speed up.'),
     {
       instructions: ['In loop(), switch warningLed on when cm is above 0 and below 10. Switch it off otherwise.', 'Press Run and slide the distance below 10 cm.'],
-      task: { kind: 'code', checks: [
-        { re: /digitalWrite\s*\(\s*(warningLed|13|LED_BUILTIN)\s*,(?!\s*LOW)/, hint: 'Use digitalWrite(warningLed, …) to switch the light on.' },
-        { re: /cm\s*<=?\s*10\b/, hint: 'Compare the distance with 10: cm < 10.' },
-      ] },
+      task: codeTask('parking-sensor'),
       hints: ['An if and else works: if (cm > 0 && cm < 10) { … } else { … }', 'Or do it in one line: digitalWrite(warningLed, cm > 0 && cm < 10);'],
       solution: PARKING_SKETCH.replace('  if (cm > 0 && cm < 100) {', '  digitalWrite(warningLed, cm > 0 && cm < 10);\n\n  if (cm > 0 && cm < 100) {'),
     },
@@ -24,9 +21,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     run('Tick “Someone is walking past” to switch the lamp on. Untick it and wait for the lamp to go off.'),
     {
       instructions: ['Only react to motion when light is below 400.', 'Press Run. Walk past in the dark, then again with the light level turned up.'],
-      task: { kind: 'code', checks: [
-        { re: /\blight\s*<=?\s*400\b|\b400\s*>=?\s*light\b/, hint: 'Compare the light reading with 400: light < 400.' },
-      ] },
+      task: codeTask('security-light'),
       hints: ['Join two conditions with && so both have to be true.', 'Change the first if to: if (digitalRead(pirPin) == HIGH && light < 400) {'],
       solution: SECURITY_SKETCH.replace('if (digitalRead(pirPin) == HIGH) {', 'if (digitalRead(pirPin) == HIGH && light < 400) {'),
     },
@@ -38,9 +33,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     run('Watch the table stop for each photo.'),
     {
       instructions: ['After the for loop, turn one full circle backwards.', 'Press Run and wait for the eighth photo.'],
-      task: { kind: 'code', checks: [
-        { re: /motor\.step\s*\(\s*-\s*(stepsPerTurn|2048)\s*\)/, hint: 'A negative number turns it backwards: motor.step(-stepsPerTurn);' },
-      ] },
+      task: codeTask('turntable'),
       hints: ['Add the line after the } that closes the for loop, but before the } that closes loop().'],
       solution: TURNTABLE_SKETCH.replace('    motor.step(stepsPerTurn / stops);\n  }\n', '    motor.step(stepsPerTurn / stops);\n  }\n  motor.step(-stepsPerTurn);  // unwind the cable\n'),
     },
@@ -52,9 +45,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     run('Watch the rover find its way round the room without touching anything.'),
     {
       instructions: ['After the stop, reverse with drive(-160, -160) for 300 ms. Then spin.', 'Press Run and watch it back away.'],
-      task: { kind: 'code', checks: [
-        { re: /drive\s*\(\s*-\s*\d+\s*,\s*-\s*\d+\s*\)\s*;\s*delay\s*\(/, hint: 'Reverse with two negative speeds, then wait: drive(-160, -160); delay(300);' },
-      ] },
+      task: codeTask('rover'),
       hints: ['Put the two new lines between delay(200); and drive(160, -160);'],
       solution: ROVER_SKETCH.replace('    delay(200);\n', '    delay(200);\n    drive(-160, -160);  // back away\n    delay(300);\n'),
     },
@@ -66,10 +57,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     run('Move the knob and watch the number and bar follow.'),
     {
       instructions: ['When percent is above 80, print HIGH near the top right.', 'Press Run and turn the knob up.'],
-      task: { kind: 'code', checks: [
-        { re: /percent\s*>=?\s*80/, hint: 'Check the level with if (percent > 80).' },
-        { re: /display\.print(ln)?\s*\(\s*"HIGH"/, hint: 'Print the word with display.print("HIGH");' },
-      ] },
+      task: codeTask('oled-gauge'),
       hints: ['Set the text size back to 1 and move the cursor first: display.setCursor(100, 0);', 'Put your code just before display.display();'],
       solution: GAUGE_SKETCH.replace('  display.display();  ', '  if (percent > 80) {\n    display.setTextSize(1);\n    display.setCursor(100, 0);\n    display.print("HIGH");\n  }\n\n  display.display();  '),
     },
@@ -81,10 +69,7 @@ export const KIT_TASKS: Record<string, StepTask[]> = {
     { ...run('Wait for the page to load, then use its link to turn the lamp on and off.'), hints: ['The page appears in the browser below the circuit. Click “Turn on”.', 'You can also type /on in the address bar and press Refresh.'] },
     {
       instructions: ['Write a function called showTemp() that sends the temperature as "text/plain".', 'Add it in setup() for the address "/temp".', 'Press Run, then open /temp in the browser below.'],
-      task: { kind: 'code', checks: [
-        { re: /server\.on\s*\(\s*"\/temp"/, hint: 'Add a line in setup(): server.on("/temp", showTemp);' },
-        { re: /"text\/plain"/, hint: 'Send it as plain text: server.send(200, "text/plain", …);' },
-      ] },
+      task: codeTask('wifi-lamp'),
       hints: ['server.send() needs text. String(readTemperature(), 1) turns the number into text with one decimal.', 'void showTemp() { server.send(200, "text/plain", String(readTemperature(), 1)); }'],
       solution: LAMP_SKETCH.replace('void setup() {', 'void showTemp() {\n  server.send(200, "text/plain", String(readTemperature(), 1));\n}\n\nvoid setup() {').replace('  server.begin();', '  server.on("/temp", showTemp);\n  server.begin();'),
     },

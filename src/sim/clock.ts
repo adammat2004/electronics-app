@@ -28,7 +28,10 @@ export function fastClock() {
       while (!until()) {
         let first: [number, { at: number; fn: () => void }] | null = null
         for (const item of queue) if (!first || item[1].at < first[1].at) first = item
-        if (!first || first[1].at > end) break
+        if (!first || first[1].at > end) {
+          t = end
+          break
+        }
         queue.delete(first[0])
         t = first[1].at
         first[1].fn()
