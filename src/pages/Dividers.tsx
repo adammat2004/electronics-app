@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Choice, Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 import { describeLightLevel, formatOhms, ldrOhms } from '../sim/analog'
 
@@ -77,6 +78,7 @@ export default function Dividers() {
   const half = !ldr && Math.abs(vout - 2.5) < 0.005
   return <Lesson id={ID} goals={5} quiz={QUIZ} lead="Two resistors in series split a voltage between them. The point in the middle gives you a new, smaller voltage, and that’s how almost every analog sensor talks to an Arduino.">
     <Prose>
+      <h2>Sharing out the voltage</h2>
       <p>Put R1 and R2 in series between 5 V and GND. The same current flows through both, so each one takes a share of the 5 V in proportion to its resistance. The voltage at the join, <strong>Vout</strong>, is the share across R2:</p>
       <div className="formula">Vout = 5 V × R2 ÷ (R1 + R2)</div>
     </Prose>

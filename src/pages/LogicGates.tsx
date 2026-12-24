@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Choice, Prose, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 import { gateOut, rowKey, rows, type Gate } from '../sim/logic'
@@ -74,6 +75,7 @@ export default function LogicGates() {
   const [b, setB] = useState(false)
   return <Lesson id={ID} goals={5} quiz={QUIZ} lead="Every decision a computer makes comes down to a few simple rules for combining on and off. You already use them in if statements.">
     <Prose>
+      <h2>Gates and truth tables</h2>
       <p>A <strong>logic gate</strong> is a small circuit, made of transistors, with one or two inputs and one output. Each input is a bit, 0 or 1 (in a 5 V circuit, 0 V or 5 V). The gate’s rule decides the output. A list of every input combination and its result is called a <strong>truth table</strong>.</p>
     </Prose>
     <TryIt lesson={ID} title="Every gate at once" goals={[
@@ -97,7 +99,7 @@ export default function LogicGates() {
         </tbody>
       </table>
     </TryIt>
-    <MysteryGates />
+    <Activity title="Name the mystery gates" first={3} goals={1}><MysteryGates /></Activity>
     <Prose>
       <h2>Gates in code</h2>
       <p>Use <code className="code-inline">&amp;&amp;</code>, <code className="code-inline">||</code> and <code className="code-inline">!</code> for true/false conditions. You can chain them: <code className="code-inline">a &amp;&amp; b &amp;&amp; !c</code>.</p>

@@ -9,6 +9,8 @@ export interface Progress {
   quiz: Record<string, Record<number, number>>
   sketches: Record<string, string>
   passed: Record<string, Record<number, boolean>>
+  /** Steps of a lesson that have been read. */
+  read?: Record<string, Record<number, boolean>>
   saved: Record<string, boolean>
   useOwnCircuit?: Record<string, boolean>
   lastProject?: string

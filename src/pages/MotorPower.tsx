@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Choice, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'motor-power'
@@ -109,7 +110,7 @@ export default function MotorPower() {
       <h2>Servos and power</h2>
       <p>A servo has its own driver inside, so the signal wire can go straight to a pin. But its motor still pulls a burst of current when it starts, and that has to come from somewhere.</p>
     </Prose>
-    <ServoPower />
+    <Activity title="Power a servo" first={2} goals={2}><ServoPower /></Activity>
     <Prose>
       <p>For the servo project, use a separate regulated supply rated for your servo’s voltage and stall current and <strong>join the grounds</strong>.</p>
       <div className="tip">Check the <a href="https://docs.arduino.cc/learn/electronics/servo-motors/" target="_blank" rel="noreferrer">Arduino servo guide</a> and your servo’s data sheet before powering the circuit.</div>

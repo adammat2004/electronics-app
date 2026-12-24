@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Choice, HoldButton, Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Choice, HoldButton, Prose, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 

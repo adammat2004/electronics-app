@@ -5,24 +5,59 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 export const pick = (page: Page, name: string, value: string) => page.getByRole('combobox', { name, exact: true }).selectOption(value)
 export const slide = (page: Page, name: string, value: string) => page.getByRole('slider', { name, exact: true }).fill(value)
 
-/** Do every experiment in a lesson, answer its quiz and mark it complete. */
+/** Start a lesson and read on to its first experiment or exercise. */
+export async function openLesson(page: Page, href: string) {
+  await page.goto('/#' + href)
+  await button(page, 'Start lesson').click()
+  await toTask(page)
+}
+
+/** Read on until there is something to do. */
+export async function toTask(page: Page) {
+  while (await page.locator('.step-read').count()) await onward(page, 'Continue')
+}
+
+async function onward(page: Page, name: string) {
+  const view = page.locator('.lesson-view')
+  const step = await view.getAttribute('aria-label')
+  await button(page, name).click()
+  await expect(view).not.toHaveAttribute('aria-label', step!)
+}
+
+/** Finish the current experiment and carry on to the next. */
+export async function nextTask(page: Page) {
+  await expect(page.locator('.try-goals > li:not(.met)')).toHaveCount(0)
+  await onward(page, 'Continue')
+  await toTask(page)
+}
+
+/** Answer the quiz by trying each option, then check that the lesson is complete. */
+export async function answerQuiz(page: Page) {
+  await expect(page.locator('.lesson-quiz')).toBeVisible()
+  const last = button(page, 'Finish lesson')
+  for (;;) {
+    const options = page.locator('.lesson-quiz fieldset button')
+    for (let k = 0; k < await options.count(); k++) {
+      await options.nth(k).click()
+      if ((await page.locator('.lesson-quiz [role=status]').textContent())!.startsWith('Correct')) break
+    }
+    if (await last.count()) break
+    await button(page, 'Next question').click()
+  }
+  await last.click()
+  await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible()
+  await expect(page.locator('.next-up')).toBeVisible()
+}
+
+/** Work through a lesson from start to finish. `experiments` calls nextTask between steps. */
 export async function completeLesson(page: Page, id: string, experiments: (page: Page) => Promise<void>) {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.goto('/#' + conceptById(id)!.href)
-  await expect(page.getByRole('button', { name: /^Finish the .* first$/ })).toBeDisabled()
+  await openLesson(page, conceptById(id)!.href)
+  await expect(button(page, 'Skip for now')).toBeVisible()
   await experiments(page)
-  await expect(page.locator('.try-goals li:not(.met)')).toHaveCount(0)
-  const questions = page.locator('fieldset')
-  for (let i = 0; i < await questions.count(); i++) {
-    const options = questions.nth(i).getByRole('button')
-    for (let k = 0; k < await options.count(); k++) {
-      await options.nth(k).click()
-      if ((await questions.nth(i).getByRole('status').textContent())!.startsWith('Correct')) break
-    }
-  }
-  await button(page, 'Mark lesson complete').click()
-  await expect(page.locator('.next-up')).toBeVisible()
+  await nextTask(page)
+  await answerQuiz(page)
   expect(errors).toEqual([])
 }
 

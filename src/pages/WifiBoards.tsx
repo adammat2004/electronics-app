@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Pick, Prose, Sort, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Metrics, Pick, Prose, Sort, TryIt } from '../components/LessonKit'
 import { ohmsOptions } from '../content/format'
 import { sorted, type SortCase } from '../content/sort'
 import type { Question } from '../components/Quiz'
@@ -121,6 +122,10 @@ void loop() {
 export default function WifiBoards() {
   const [jobs, setJobs] = useState<Record<number, string>>({})
   return <Lesson id={ID} goals={3} quiz={QUIZ} lead="The Uno can’t talk to your network on its own. Boards like the ESP32 and the Raspberry Pi Pico W put Wi-Fi on a cheap microcontroller, so a sensor can send readings to your phone from anywhere in the house.">
+    <Prose>
+      <h2>Meet the boards</h2>
+      <p>Two of these four boards are microcontrollers with Wi-Fi built in. Compare them with the ones you know.</p>
+    </Prose>
     <div className="card" style={{ padding: 0, overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Boards compared">
       <table className="compare">
         <thead>
@@ -135,13 +140,13 @@ export default function WifiBoards() {
         </tbody>
       </table>
     </div>
-    <Journey />
+    <Activity title="How your phone reaches the board" goals={1}><Journey /></Activity>
     <Prose>
       <h2>What changes from an Uno</h2>
       <p>Everything you’ve learned carries over. digitalWrite, analogRead, I2C sensors and servo control all work on an ESP32 through the Arduino IDE (add the ESP32 boards in the Boards Manager). The Pico W runs MicroPython, which is very close to the Python you wrote for the Pi.</p>
       <p>Two things change. Pins run at <strong>3.3 V</strong>, so a 5 V sensor output needs a voltage divider first. And analog readings go from 0 to 4095 instead of 0 to 1023, because the converter has 12 bits instead of 10.</p>
     </Prose>
-    <LevelDivider />
+    <Activity title="Protect a 3.3 V pin" first={1} goals={1}><LevelDivider /></Activity>
     <TryIt lesson={ID} first={2} title="Choose a board" goals={[[`Match all ${JOBS.length} projects to the best board.`, sorted(JOBS, jobs)]]}>
       <Sort cases={JOBS} options={['Uno', 'ESP32 or Pico W', 'Raspberry Pi 4']} answers={jobs} onAnswer={setJobs} />
     </TryIt>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Lesson, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, Slide, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 
@@ -28,6 +29,7 @@ export default function AnalogRead() {
   const reading = Math.round((volts / 5) * 1023)
   return <Lesson id={ID} goals={4} quiz={QUIZ} lead="Digital pins only see HIGH or LOW. The six analog pins, A0 to A5, measure any voltage from 0 to 5 V and turn it into a number your code can use.">
     <Prose>
+      <h2>From volts to a number</h2>
       <p>Inside the Uno is an <strong>analog-to-digital converter</strong> (ADC). It compares the pin’s voltage with 5 V and gives back a 10-bit number: <strong>0</strong> for 0 V up to <strong>1023</strong> for 5 V. Each step is about 4.9 millivolts.</p>
       <div className="formula">reading = volts ÷ 5 × 1023</div>
     </Prose>

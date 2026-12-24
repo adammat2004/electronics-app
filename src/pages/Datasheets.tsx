@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Choice, Prose, Slide, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'datasheets'
@@ -106,6 +107,7 @@ export default function Datasheets() {
 
   return <Lesson id={ID} goals={4} quiz={QUIZ} lead="Every part has a datasheet: the maker’s manual, often 20 pages of tables. You rarely need all of it. Learn where the five useful things live and you can use parts nobody has written a tutorial for.">
     <Prose>
+      <h2>Five places to look</h2>
       <p>Search for the part number plus “datasheet” (for example “TMP36 datasheet”) and open the PDF from the manufacturer. Then look for:</p>
       <ol>
         <li><strong>Features</strong> on page 1: what the part does, in one list.</li>

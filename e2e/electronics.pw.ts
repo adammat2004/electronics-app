@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, check, completeLesson, finish, next, pick, slide } from './helpers'
+import { button, check, completeLesson, finish, next, nextTask, pick, slide } from './helpers'
 
 test.describe.configure({ mode: 'parallel' })
 const bad = (page: Page) => page.locator('.feedback.bad')
@@ -40,6 +40,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await slide(page, 'Tilt', '45')
     await slide(page, 'Tilt', '0')
     await slide(page, 'Distance', '450')
+    await nextTask(page)
     await pick(page, 'In the room', 'across')
     await pick(page, 'In the room', 'still')
   },
@@ -47,6 +48,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('checkbox', { name: 'Coil on' }).check()
     await pick(page, 'Lamp wired to', 'nc')
     await page.getByRole('checkbox', { name: 'Coil on' }).uncheck()
+    await nextTask(page)
     await button(page, 'Relay').click()
     for (const job of ['dim', 'motor']) {
       await pick(page, 'Job', job)
@@ -62,6 +64,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await button(page, 'Reset count').click()
     await coil('A')
     for (const [on, off] of ['DA', 'CD']) { await coil(on); await coil(off) }
+    await nextTask(page)
     await slide(page, 'motor.step()', '512')
   },
   'h-bridges': async page => {
@@ -77,6 +80,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     for (let y = 0; y < 8; y++) await button(page, `x 0, y ${y}`).click()
     for (let y = 0; y < 5; y++) await button(page, `x 7, y ${y}`).click()
     await button(page, 'display.display()').first().click()
+    await nextTask(page)
     await pick(page, 'Screen', 'tft')
   },
   'op-amps': async page => {
@@ -122,6 +126,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await slide(page, 'Current', '2')
     await slide(page, 'Track width', '1')
     await pick(page, 'Layer', 'inner')
+    await nextTask(page)
     await slide(page, 'Distance from the chip', '40')
     await slide(page, 'Distance from the chip', '2')
   },

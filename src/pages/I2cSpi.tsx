@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Metrics, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Choice, Metrics, Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'i2c-spi'
@@ -242,22 +243,27 @@ export default function I2cSpi() {
   const [plugged, setPlugged] = useState<Record<number, boolean>>({ 0x27: true, 0x3c: false, 0x76: true })
   return <Lesson id={ID} goals={6} quiz={QUIZ} lead="Screens, sensors and memory chips don’t want one pin each. They talk over a shared bus instead: a few wires that carry numbers, one bit at a time.">
     <Prose>
+      <h2>Two wires, many parts</h2>
       <p>So far, every part has had its own pin: an LED on pin 13, a sensor on A0. That runs out fast. A screen with 32 characters would need dozens of pins. Instead, smart parts have a tiny chip of their own and receive <strong>messages</strong>.</p>
       <p><strong>I2C</strong> (say “eye-squared-see”) uses just two wires for everything: <strong>SDA</strong> carries the data and <strong>SCL</strong> is a clock that says when each bit is ready. Every device has an <strong>address</strong>, a number like 0x27, and only answers messages sent to it. You can hang dozens of devices on the same two wires.</p>
       <p>The <strong>0x</strong> means the number is written in hexadecimal (base 16). 0x27 is 39 and 0x76 is 118. Datasheets and libraries almost always write addresses this way.</p>
     </Prose>
-    <BusExplorer plugged={plugged} setPlugged={setPlugged} />
+    <Activity title="Scan the bus" goals={2}><BusExplorer plugged={plugged} setPlugged={setPlugged} /></Activity>
     <Prose>
       <h2>Why the pull-up resistors?</h2>
       <p>I2C devices never drive a wire HIGH. They can only pull it LOW, or let go. The pull-up resistors (usually 4.7 kΩ or 10 kΩ, often already on the breakout boards) bring the wire back HIGH when everyone lets go. That’s what makes sharing safe: two devices can never fight, one pushing HIGH while another pulls LOW.</p>
     </Prose>
-    <Waveform />
+    <Activity title="What travels down the wires" first={2} goals={2}><Waveform /></Activity>
     <Prose>
       <h2>SPI: faster, with more wires</h2>
       <p><strong>SPI</strong> is the other common bus. It uses a clock (<strong>SCK</strong>), a wire from the Arduino to the device (<strong>MOSI</strong>, sometimes called COPI or SDI), a wire back (<strong>MISO</strong>, CIPO or SDO), and a <strong>chip select</strong> (CS) wire for each device. There are no addresses: the device whose CS is pulled LOW is the one listening.</p>
       <p>SPI is many times faster than I2C, which is why SD cards and colour displays use it. On an Uno it lives on pins 13 (SCK), 12 (MISO) and 11 (MOSI), and you pick any free pin for each CS.</p>
     </Prose>
-    <ChipSelect />
+    <Activity title="Pick a device on SPI" first={4} goals={2}><ChipSelect /></Activity>
+    <Prose>
+      <h2>Serial, I2C or SPI?</h2>
+      <p>You usually don’t choose: the part you buy decides. This is how the three compare.</p>
+    </Prose>
     <div className="card" style={{ padding: 0, overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Serial, I2C and SPI compared">
       <table className="compare">
         <thead>

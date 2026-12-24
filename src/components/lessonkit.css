@@ -6,15 +6,6 @@
 .prose .danger { background: var(--bad-soft); color: #7a1a12; }
 .table-scroll { overflow-x: auto; }
 .formula { font: 600 17px/1.6 var(--mono); background: var(--teal-soft); color: var(--teal-ink); padding: 12px 16px; border-radius: 5px; overflow-wrap: anywhere; }
-.try-it { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.try-it > p { line-height: 1.55; font-size: 15px; color: var(--body); }
-.try-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.try-head h2 { font-size: 22px; }
-.pill.done { background: var(--good-soft); color: #096142; }
-.try-goals { list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 10px; background: #f6f8fe; border: 1px solid #e3eafb; border-radius: 5px; font-size: 14.5px; line-height: 1.5; }
-.try-goals li { display: flex; gap: 10px; }
-.try-goals .met { color: #096142; }
-.try-goals .met .tick { background: #0c7a58; border-color: #0c7a58; color: white; }
 .lab-metrics dd.good { color: #096142; }
 .lab-metrics dd.bad { color: var(--bad); }
 .scope-screen { display: block; width: 100%; background: var(--dark); border-radius: 5px; }

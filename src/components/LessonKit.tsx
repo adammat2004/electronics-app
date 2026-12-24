@@ -1,28 +1,14 @@
 import { useEffect, type KeyboardEvent, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { conceptById } from '../content/path'
 import type { SortCase } from '../content/sort'
 import { useProgress } from '../state/progress'
-import LevelEyebrow from './LevelEyebrow'
-import LessonEnd from './LessonEnd'
-import type { Question } from './Quiz'
 import '../labs/labs.css'
 import './lessonkit.css'
 
-/** The frame of a hands-on lesson: heading, content, quiz. `goals` is how many experiments it sets. */
-export function Lesson({ id, lead, quiz, goals, work, wide = false, children }: { id: string; lead: string; quiz: Question[]; goals: number; work?: string; wide?: boolean; children: ReactNode }) {
-  return <div className={`page ${wide ? 'wide' : 'narrow'}`}>
-    <div className="stack" style={{ gap: 10 }}>
-      <LevelEyebrow concept={id} />
-      <h1>{conceptById(id)!.title}</h1>
-      <p className="lead">{lead}</p>
-    </div>
-    {children}
-    <LessonEnd lessonId={id} questions={quiz} goals={goals} work={work} />
-  </div>
-}
-
 export const Prose = ({ children }: { children: ReactNode }) => <section className="stack prose">{children}</section>
+
+/** Holds an experiment that lives in a component of its own. `title`, `first` and `goals` (how many) match the TryIt inside. */
+export const Activity = ({ children }: { title: string; first?: number; goals: number; children: ReactNode }) => <>{children}</>
 
 /** A goal's text, and whether the experiment currently meets it. */
 export type Goal = [text: string, met: boolean]
@@ -37,15 +23,20 @@ export function TryIt({ lesson, title, goals, first = 0, children }: { lesson: s
     update(s => ({ ...s, passed: { ...s.passed, [lesson]: { ...s.passed[lesson], ...Object.fromEntries(fresh.split(',').map(i => [i, true])) } } }))
   }, [fresh, lesson, update])
   const count = goals.filter((_, i) => passed[first + i]).length
-  return <section className="card try-it">
-    <div className="try-head"><h2>{title}</h2><span className={`pill ${count === goals.length ? 'done' : 'teal'}`}>{count} of {goals.length} done</span></div>
-    <ul className="try-goals" aria-label="Your tasks">
-      {goals.map(([text], i) => <li key={text} className={passed[first + i] ? 'met' : undefined}>
-        <span className="tick">{passed[first + i] ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
-        <span>{text}{passed[first + i] && <span className="sr-only"> (done)</span>}</span>
-      </li>)}
-    </ul>
-    {children}
+  const current = goals.findIndex((_, i) => !passed[first + i])
+  return <section className="try-it split">
+    <div className="split-side">
+      <span className="eyebrow">Try it</span>
+      <h2>{title}</h2>
+      <ol className="try-goals" aria-label="Your tasks">
+        {goals.map(([text], i) => <li key={text} className={passed[first + i] ? 'met' : i === current ? 'current' : undefined}>
+          <span className="tick">{passed[first + i] ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+          <span>{text}{passed[first + i] && <span className="sr-only"> (done)</span>}</span>
+        </li>)}
+      </ol>
+      <p className="try-status" role="status">{count === goals.length ? 'All done. Continue when you’re ready.' : goals.length > 1 ? `${count} of ${goals.length} done` : ''}</p>
+    </div>
+    <div className="split-main">{children}</div>
   </section>
 }
 

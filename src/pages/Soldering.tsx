@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, Slide, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'soldering'

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, Sort, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, Sort, TryIt } from '../components/LessonKit'
 import { sorted, type SortCase } from '../content/sort'
 import type { Question } from '../components/Quiz'
 
@@ -43,7 +44,7 @@ const WIRES: SortCase[] = [
 export default function ArduinoVsPi() {
   const [jobs, setJobs] = useState<Record<number, string>>({})
   const [wires, setWires] = useState<Record<number, string>>({})
-  return <Lesson id={ID} goals={2} quiz={QUIZ} work="tasks" lead="Both have pins you can wire LEDs and buttons to, but they’re very different machines. Knowing which to reach for saves a lot of frustration.">
+  return <Lesson id={ID} goals={2} quiz={QUIZ} lead="Both have pins you can wire LEDs and buttons to, but they’re very different machines. Knowing which to reach for saves a lot of frustration.">
     <Prose>
       <h2>Arduino Uno: a microcontroller</h2>
       <p>One chip, one job. Your sketch is the only thing it runs, from the moment it gets power until you unplug it. That makes it simple, tough and very precise.</p>

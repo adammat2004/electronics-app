@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
 import { ohmsOptions } from '../content/format'
 import type { Question } from '../components/Quiz'
 
@@ -69,7 +70,7 @@ export default function Power() {
         <Pick label="It powers" value={extra} options={PARTS} onChange={setExtra} />
       </div>
       <Metrics items={[['Total current', `${totalMa.toFixed(0)} mA`], ['Power', `${((b.v * totalMa) / 1000).toFixed(2)} W`], ['Running time', hours >= 48 ? `${(hours / 24).toFixed(1)} days` : `${hours.toFixed(1)} h`]]} />
-      <p>The LED’s share comes from the resistor you chose above. This sum ignores voltage: a real Uno or Pi also needs the right supply voltage, which <Link to="/theory/regulators">a regulator</Link> takes care of.</p>
+      <p>The LED’s share comes from the resistor you chose earlier. This sum ignores voltage: a real Uno or Pi also needs the right supply voltage, which <Link to="/theory/regulators">a regulator</Link> takes care of.</p>
     </TryIt>
     <Prose>
       <p>Put it to work: the <Link to="/projects/flashlight">Pocket flashlight</Link> trades brightness for battery life, and the <Link to="/projects/fan">Smart fan controller</Link> switches a motor that draws far more than a pin can give.</p>

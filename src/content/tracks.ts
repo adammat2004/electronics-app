@@ -1,4 +1,4 @@
-import { LEVELS, conceptById, projectById, projectProgress, type Concept, type CourseProject, type Difficulty } from './path'
+import { COURSE, LEVELS, conceptById, projectById, projectProgress, projectsFor, type Concept, type CourseProject, type Difficulty } from './path'
 import type { Progress } from '../state/progress'
 
 /** A lesson or a project, in the order a path teaches it. */
@@ -206,3 +206,18 @@ export function unitOf(track: Track | undefined, id: string) {
 
 export const activeTrack = (p: Progress) => trackById(p.track)
 export const trackHref = (track?: Track) => track ? `/paths/${track.id}` : '/paths'
+
+/** What follows a lesson or project. `track` is set when the item belongs to the active path. */
+export function nextAfter(p: Progress, after: string) {
+  const track = activeTrack(p)
+  if (track && unitOf(track, after)) {
+    const next = nextInTrack(track, p, after)
+    return { track, kind: next?.kind, item: next?.item }
+  }
+  const index = COURSE.findIndex(project => project.id === after)
+  const related = projectsFor(after)
+  const item = index < 0
+    ? related.find(x => x.id === p.lastProject) ?? related.find(x => !p.done[x.id]) ?? related[0]
+    : [...COURSE.slice(index + 1), ...COURSE.slice(0, index)].find(x => !p.done[x.id])
+  return { item, level: index < 0 ? undefined : item?.level }
+}

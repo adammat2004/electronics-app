@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'capacitors'
@@ -50,6 +51,7 @@ export default function Capacitors() {
   const pct = vc / V
   return <Lesson id={ID} goals={4} quiz={QUIZ} lead="A capacitor is a tiny, very fast rechargeable store of charge. Paired with a resistor, it becomes a timer, a smoother and a filter.">
     <Prose>
+      <h2>A tiny store of charge</h2>
       <p>Inside, two metal plates face each other with an insulator between them. Push current in and charge piles up on the plates, and the voltage across them rises. Capacitance is measured in <strong>farads</strong>; real parts are microfarads (µF, millionths) or nanofarads (nF).</p>
       <div className="tip">Electrolytic capacitors (the can-shaped ones) have a + and − leg, like an LED. The stripe marks −. Put them in backwards or above their voltage rating and they can burst.</div>
       <h2>Charging through a resistor</h2>

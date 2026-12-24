@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Choice, Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 
 const ID = 'transistors'
@@ -64,6 +65,7 @@ export default function Transistors() {
   const y = 190
   return <Lesson id={ID} goals={4} quiz={QUIZ} lead="A transistor is an electrically controlled switch. A tiny current from a pin into its base lets a much bigger current flow through it, enough for motors, buzzers and strips of LEDs.">
     <Prose>
+      <h2>Three legs</h2>
       <p>An <strong>NPN</strong> transistor like the PN2222 has three legs. Current flows in through the <strong>collector</strong> and out of the <strong>emitter</strong>, but only while a small current flows into the <strong>base</strong>. The big current can be about 100 times the base current: that ratio is the transistor’s <strong>gain</strong>.</p>
     </Prose>
     <TryIt lesson={ID} title="Switch a load" goals={[
@@ -111,7 +113,7 @@ export default function Transistors() {
         : saturated ? `About ${ib.toFixed(1)} mA from the pin switches ${ic.toFixed(0)} mA through the ${load === 'motor' ? 'motor' : 'LED'}.`
         : 'There isn’t enough base current to switch the load fully on. A smaller base resistor lets more through.'}</p>
     </TryIt>
-    <Legs />
+    <Activity title="Wire the three legs" first={3} goals={1}><Legs /></Activity>
     <Prose>
       <h2>Choosing the base resistor</h2>
       <p>Our model assumes a current gain of 100. With a 1 kΩ resistor the estimated base current is (5 − 0.7) ÷ 1,000 ≈ 4.3 mA. Real gain varies, especially near saturation. To design a switch, check the datasheet’s saturation test currents, allowable pin current and power dissipation.</p>

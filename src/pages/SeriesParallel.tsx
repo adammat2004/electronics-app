@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Choice, Lesson, Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Choice, Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
 import Schematic from '../components/Schematic'
 import { parallel, series, withoutR2 } from '../content/circuits'
 import type { Question } from '../components/Quiz'

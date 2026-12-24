@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Prose, Slide, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 
@@ -129,13 +130,13 @@ void loop() {
   // ...free to do other things here
 }`}</pre>
     </Prose>
-    <TwoBlinks />
+    <Activity title="Two blinks, no delay()" goals={1}><TwoBlinks /></Activity>
     <LessonCode lesson={ID} n={1} title="Blink without delay()" />
     <Prose>
       <h2>Remember where you are: states</h2>
       <p>Without delay() the code can’t just run top to bottom, so it needs to remember which stage it’s at. Keep that in a variable called <strong>state</strong>. Each pass, loop() only checks the rule for the current state, and switches state when that rule says so. This is a <strong>state machine</strong>.</p>
     </Prose>
-    <StateMachine />
+    <Activity title="Drive a state machine" first={2} goals={2}><StateMachine /></Activity>
     <Prose>
       <h2>Debouncing</h2>
       <p>Button contacts bounce for a few milliseconds, so one press can look like several. The millis() fix: only accept a change if it’s been at least 50 ms since the last one. You can also add a 100 nF <Link to="/theory/capacitors">capacitor</Link> across the button to smooth the bounces in hardware.</p>

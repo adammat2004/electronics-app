@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CODE_LESSONS, CODE_PROJECTS } from '../src/content/coding'
+import { answerQuiz, nextTask, openLesson } from './helpers'
 
 test.describe.configure({ mode: 'parallel' })
 const button = (page: Page | Locator, name: string) => page.getByRole('button', { name, exact: true })
@@ -23,20 +24,16 @@ async function runUntilRight(page: Page, area: Locator, run: Locator) {
 for (const lesson of CODE_LESSONS) {
   test(`finish the coding lesson ${lesson.id}`, async ({ page }) => {
     test.setTimeout(120_000)
-    await page.goto(`/#/theory/${lesson.id}`)
-    const cards = page.locator('.code-exercise')
-    await expect(cards).toHaveCount(lesson.parts.filter(p => p.exercise).length)
-    for (const card of await cards.all()) {
+    await openLesson(page, `/theory/${lesson.id}`)
+    const card = page.locator('.code-exercise')
+    for (const _ of lesson.parts.filter(p => p.exercise)) {
+      await expect(button(page, 'Skip for now')).toBeVisible()
       await button(card, 'Show solution').click()
       await button(card, 'Replace my code').click()
       await runUntilRight(page, card, button(card, 'Run'))
-      const stop = button(card, 'Stop')
-      if (await stop.isVisible()) await stop.click()
+      await nextTask(page)
     }
-    const groups = page.locator('fieldset')
-    for (const [i, q] of lesson.quiz.entries()) await button(groups.nth(i), q.opts[q.right]).click()
-    await button(page, 'Mark lesson complete').click()
-    await expect(page.locator('.next-up')).toBeVisible()
+    await answerQuiz(page)
   })
 }
 
@@ -58,13 +55,13 @@ for (const project of CODE_PROJECTS) {
 }
 
 test('write code by hand, get it wrong, fix it and keep it after a reload', async ({ page }) => {
-  await page.goto('/#/theory/python-basics')
-  const card = page.locator('.code-exercise').first()
+  await openLesson(page, '/theory/python-basics')
+  const card = page.locator('.code-exercise')
   const editor = card.getByRole('textbox')
   await editor.fill('print("oops"')
   await button(card, 'Run').click()
   await expect(card.locator('.verdict-note.bad')).toBeVisible()
-  await expect(button(page, 'Finish the exercises first')).toBeDisabled()
+  await expect(button(page, 'Continue')).toHaveCount(0)
   const solution = CODE_LESSONS.find(l => l.id === 'python-basics')!.parts.find(p => p.exercise)!.exercise!.solution
   await editor.fill(solution)
   await runUntilRight(page, card, button(card, 'Run'))

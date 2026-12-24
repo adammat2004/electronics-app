@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import CodeEditor from '../components/CodeEditor'
-import { Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, TryIt } from '../components/LessonKit'
 import type { Question } from '../components/Quiz'
 import SerialMonitor from '../components/SerialMonitor'
 import { appendSerial } from '../sim/serial'
@@ -121,7 +122,7 @@ export default function PiSerial() {
   const recent = [...term.matchAll(/Temperature: (-?[\d.]+)\n/g)].slice(-2).map(m => Number(m[1]))
   const mild = recent.length === 2 && recent.every(t => t > 26 && t < 30)
   const W = 40 + PI_W + 120 + UNO_W + 40
-  return <Lesson id={ID} wide goals={3} quiz={QUIZ} lead="Plug an Arduino into a Pi’s USB port and the two can send each other lines of text. The Arduino reads the sensor; the Pi decides what to do with it.">
+  return <Lesson id={ID} goals={3} quiz={QUIZ} lead="Plug an Arduino into a Pi’s USB port and the two can send each other lines of text. The Arduino reads the sensor; the Pi decides what to do with it.">
     <TryIt lesson={ID} title="Run both" goals={[
       ['Run the two programs and get a temperature across to the Pi.', running && recent.length > 0],
       ['Warm the sensor until the Pi switches on its warning LED.', running && led],

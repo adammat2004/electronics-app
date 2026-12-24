@@ -1,0 +1,95 @@
+/* A lesson fills the window: a bar on top, one step, and Back and Continue underneath. */
+.lesson { display: flex; flex-direction: column; min-height: calc(100dvh - var(--header-h)); }
+.lesson-bar { position: sticky; top: var(--header-h); z-index: 5; display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 9px var(--edge); background: white; border-bottom: 1px solid var(--line); }
+.lesson-bar h1 { font-size: 18px; font-weight: 800; letter-spacing: -.025em; min-width: 0; }
+.lesson-exit { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.lesson-exit:hover { color: var(--teal-ink); }
+.lesson-bar h1::before { content: ''; display: inline-block; width: 1px; height: 18px; margin-right: 14px; background: var(--line-strong); vertical-align: -3px; }
+.lesson-steps { position: relative; margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.lesson-steps .step-bars { flex: none; width: clamp(150px, 24vw, 340px); }
+.lesson-steps > button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 8px 0; font-size: 13.5px; font-weight: 630; color: var(--teal-ink); white-space: nowrap; }
+.lesson-steps > button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.lesson-steps .step-list { position: absolute; right: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); max-height: 70dvh; overflow-y: auto; margin: 0; padding: 8px; background: white; border: 1px solid var(--line-strong); border-radius: 5px; box-shadow: 0 8px 24px #0d10201f; }
+.lesson-steps .step-list svg { flex-shrink: 0; color: var(--muted); }
+.lesson-steps .step-list .ticked { color: #0c7a58; }
+
+.lesson-view { flex: 1; width: 100%; padding: clamp(28px, 5vh, 56px) var(--edge) 40px; outline: none; container-type: inline-size; }
+.lesson-nav { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 12px; padding: 11px var(--edge); background: white; border-top: 1px solid var(--line); }
+.lesson-nav .btn + .btn { margin-left: auto; }
+.lesson-nav .btn-primary { min-width: 160px; }
+
+.step-intro { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-content: center; align-items: center; max-width: 1180px; margin: 0 auto; }
+.lesson-intro { display: grid; gap: 18px; justify-items: start; }
+.lesson-intro h1 { font-size: clamp(34px, 4.4vw, 56px); }
+.lesson-intro .lead { font-size: 19px; }
+.lesson-intro .btn { min-width: 170px; min-height: 50px; margin-top: 8px; font-size: 16px; }
+.lesson-plan { border-top: 1px solid var(--line-strong); padding-top: 18px; }
+.lesson-plan h2 { font-size: 17px; margin-bottom: 8px; }
+.lesson-plan ol { list-style: none; margin: 0; padding: 0; }
+.lesson-plan li { display: flex; gap: 12px; padding: 11px 0; font-size: 15.5px; line-height: 1.4; }
+.lesson-plan li + li { border-top: 1px solid var(--line); }
+.lesson-plan svg { flex-shrink: 0; margin-top: 2px; color: var(--teal); }
+
+.step-read > .prose { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; font-size: 18px; }
+.step-read h2, .split-side > h2, .lesson-end h2 { font-size: clamp(27px, 2.5vw, 34px); }
+.step-read .tip { font-size: 15.5px; }
+
+/* Instructions on the left, the thing to do on the right. */
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.split-side, .split-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.split-side { align-items: stretch; }
+.split-side > .prose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 16px; }
+.split-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(16px, 2vw, 28px); }
+.split-main > p { line-height: 1.55; font-size: 15px; color: var(--body); }
+@container (min-width: 880px) {
+  .split { grid-template-columns: minmax(290px, 34%) minmax(0, 1fr); gap: clamp(28px, 3vw, 52px); max-width: 1480px; margin: 0 auto; align-items: start; }
+  .split-side { position: sticky; top: calc(var(--header-h) + 58px + 28px); max-height: calc(100dvh - var(--header-h) - 58px - 68px - 56px); overflow-y: auto; scrollbar-width: thin; }
+}
+.try-goals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 15.5px; line-height: 1.5; }
+.try-goals > li { display: flex; gap: 12px; padding: 13px 12px; border-top: 1px solid var(--line); color: var(--muted); border-left: 3px solid transparent; }
+.try-goals > li.current { color: var(--ink); font-weight: 600; background: var(--teal-soft); border-left-color: var(--teal); }
+.try-goals > li.current .tick { border-color: var(--teal); color: var(--teal-ink); }
+.try-goals .met { color: #096142; }
+.try-goals .met .tick { background: #0c7a58; border-color: #0c7a58; color: white; }
+div.try-goals { gap: 10px; padding: 16px; background: var(--teal-soft); border-left: 3px solid var(--teal); }
+.try-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.try-head h3 { font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
+.try-status { font-size: 14px; font-weight: 600; color: var(--body); min-height: 21px; }
+.pill.done { background: var(--good-soft); color: #096142; }
+
+.lesson-quiz { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.lesson-quiz fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
+.lesson-quiz legend { padding: 0; margin-bottom: 20px; font: 800 clamp(22px, 2vw, 27px)/1.3 var(--display); letter-spacing: -.025em; }
+.lesson-quiz button { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 12px 16px; text-align: left; font-size: 16px; line-height: 1.4; background: white; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 5px; }
+.lesson-quiz button:hover { border-color: var(--teal); }
+.lesson-quiz button.right { background: var(--good-soft); border-color: #12976c; color: #096142; }
+.lesson-quiz button.wrong { background: var(--bad-soft); border-color: var(--bad); color: #7a1a12; }
+.lesson-quiz button.right .radio { border: 5px solid #12976c; }
+.lesson-quiz button.wrong .radio { border: 5px solid var(--bad); }
+.lesson-quiz > p { min-height: 44px; }
+
+.lesson-end { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.lesson-tick { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: #0c7a58; color: white; }
+.lesson-end .prose { font-size: 16.5px; display: grid; gap: 12px; }
+.lesson-end ul { list-style: none; margin: 0; padding: 0; }
+.lesson-todo { display: grid; gap: 10px; }
+.lesson-todo .btn { width: 100%; justify-content: space-between; min-height: 52px; text-align: left; }
+.lesson-projects h3 { font-size: 16px; margin-bottom: 6px; }
+.lesson-projects li + li { border-top: 1px solid var(--line); }
+.lesson-projects a { display: flex; align-items: center; gap: 10px; padding: 11px 0; font-size: 15px; text-decoration: none; color: var(--ink); }
+.lesson-projects a:hover { color: var(--teal-ink); }
+.lesson-projects svg { color: var(--teal); }
+
+@media (max-width: 820px) {
+  .step-intro { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .lesson-steps .step-bars { display: none; }
+}
+@media (max-width: 680px) {
+  .lesson-bar { gap: 8px; padding: 8px 16px; }
+  .lesson-exit span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lesson-bar h1 { font-size: 16px; }
+  .lesson-bar h1::before { display: none; }
+  .lesson-view { padding: 24px 16px 32px; }
+  .lesson-nav { padding: 10px 16px; }
+  .step-read > .prose { font-size: 16.5px; }
+}

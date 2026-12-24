@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 import RaspberryPi from '../components/hardware/RaspberryPi'
@@ -80,9 +81,9 @@ export default function PythonGpio() {
   const vb = { x: p1.x - 40, y: -40, w: 20 * PITCH + 80, h: 110 }
 
   return <Lesson id={ID} goals={5} quiz={QUIZ} lead="The Pi’s 40-pin header is its link to the outside world. Python, with the gpiozero library, makes those pins as easy to use as an Arduino’s.">
-    <p className="tip">New to Python? Start with <Link to="/theory/python-basics">Python basics</Link> and come back when you’ve written a few lines.</p>
     <Prose>
       <h2>Two ways to number pins</h2>
+      <p className="tip">New to Python? Start with <Link to="/theory/python-basics">Python basics</Link> and come back when you’ve written a few lines.</p>
       <p>Every GPIO pin has two numbers: its <strong>position</strong> on the header (1–40, called BOARD numbering) and its <strong>GPIO number</strong> inside the chip (called BCM numbering). gpiozero always uses GPIO numbers, so <code className="code-inline">LED(17)</code> means GPIO17, not header pin 17. Getting these mixed up is the most common Pi wiring mistake.</p>
       <p>On the header, pin 1 is the one in the square outline. Odd numbers run along the inner row, even numbers along the edge.</p>
     </Prose>

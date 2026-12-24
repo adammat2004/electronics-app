@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, TryIt } from '../components/LessonKit'
 import Breadboard, { type HoleId } from '../components/hardware/Breadboard'
 import { Resistor } from '../components/hardware/Parts'
 import { BB_H, BB_W, bbHole, bbRail, connectedTo, type BbRow, type RailId } from '../components/hardware/geometry'

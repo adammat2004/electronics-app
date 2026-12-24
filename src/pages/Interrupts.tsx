@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Activity, Metrics, Prose, TryIt } from '../components/LessonKit'
 import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 
@@ -118,10 +119,11 @@ function Timeline() {
 export default function Interrupts() {
   return <Lesson id={ID} goals={4} quiz={QUIZ} lead="So far your sketches have checked the button when they got round to it. An interrupt is the Arduino dropping everything the instant a pin changes, even in the middle of delay().">
     <Prose>
+      <h2>Polling and interrupts</h2>
       <p>Checking an input over and over in loop() is called <strong>polling</strong>. It works while loop() is fast. But as soon as loop() spends time on something else, like a delay(), a slow sensor or updating a screen, short events slip through the gaps.</p>
       <p>With an <strong>interrupt</strong>, the chip itself watches the pin. When it changes, the Arduino pauses whatever it’s doing, runs a function you wrote, then carries on exactly where it left off.</p>
     </Prose>
-    <Timeline />
+    <Activity title="Tap the button" goals={3}><Timeline /></Activity>
     <Prose>
       <h2>Writing one</h2>
       <pre className="code-block" tabIndex={0}>{`volatile int presses = 0;      // shared with the interrupt
@@ -147,7 +149,7 @@ void setup() {
       <ul>
         <li><strong>Keep it short.</strong> Set a flag or note millis(), then return. No delay(), and avoid Serial.print inside it.</li>
         <li><strong>Mark shared variables volatile</strong>, so loop() always sees the latest value.</li>
-        <li><strong>Debounce.</strong> Button contacts bounce, firing several times per press. Ignore presses within about 50 ms of the last: <code className="code-inline">if (millis() - lastPress &gt; 50)</code>. The simulated button above is a clean one; a real one needs this.</li>
+        <li><strong>Debounce.</strong> Button contacts bounce, firing several times per press. Ignore presses within about 50 ms of the last: <code className="code-inline">if (millis() - lastPress &gt; 50)</code>. The simulated button you tapped is a clean one; a real one needs this.</li>
       </ul>
       <p>Put it to work: the <Link to="/projects/reaction-timer">Reaction timer</Link> uses an interrupt to time your press to the millisecond.</p>
     </Prose>
