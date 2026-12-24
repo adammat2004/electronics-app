@@ -33,8 +33,8 @@ export default function Library({ kind }: { kind: 'lessons' | 'projects' }) {
     <div className="page catalog">
       <div className="page-heading">
         <div className="stack">
-          <h1>{projects ? 'Projects' : 'Theory lessons'}</h1>
-          <p className="lead">{projects ? 'Simulate each build in your browser or follow along with your own parts.' : 'Experiment with a concept, then put it to work in a project.'}</p>
+          <h1>{projects ? 'Projects' : 'Lessons'}</h1>
+          <p className="lead">{projects ? 'Simulate each build in your browser or follow along with your own parts.' : 'Experiment with a concept or learn to program, then put it to work in a project.'}</p>
         </div>
         {projects && <button className="btn btn-ghost saved-filter" aria-pressed={saved} onClick={() => setFilter('saved', saved ? '' : '1')}>
           <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />Saved ({COURSE.filter(x => p.saved[x.id]).length})

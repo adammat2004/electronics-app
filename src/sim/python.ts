@@ -1,8 +1,9 @@
 // A small Python interpreter for Raspberry Pi GPIO scripts.
 //
 // Covers the beginner subset: variables, numbers (int and float), strings,
-// lists, if / elif / else, while, for … in range(…) or a list, def and return,
-// try / except / finally, import and from … import, and print. On top of that
+// lists, tuples, dictionaries, slices, if / elif / else, while, for … in, def
+// with default values, return, global, try / except / finally, raise, assert,
+// import and from … import, print and input. On top of that
 // it models gpiozero (LED, PWMLED, Button, Buzzer), RPi.GPIO, time.sleep,
 // signal.pause, serial.Serial (reading lines from an Arduino), a BME280 on
 // I2C (board + adafruit_bme280) and a tiny Flask web server. f-strings and
@@ -11,6 +12,7 @@
 // Code runs as generators so sleep() and waiting for a button pause the
 // script without freezing the page, and button callbacks run alongside it.
 
+import { REAL_TIME, type Clock } from './clock'
 import { DEFAULT_ENV, type EnvReading, type PinState } from './sketch'
 
 export interface PyError {
@@ -158,7 +160,11 @@ export type Expr =
   | { k: 'str'; v: string }
   | { k: 'name'; id: string; line: number }
   | { k: 'const'; v: boolean | null }
-  | { k: 'list'; items: Expr[] }
+  | { k: 'list'; items: Expr[]; tuple?: boolean }
+  | { k: 'dict'; pairs: [Expr, Expr][]; line: number }
+  | { k: 'comp'; e: Expr; names: string[]; iter: Expr; cond: Expr | null; line: number }
+  | { k: 'slice'; from: Expr | null; to: Expr | null; step: Expr | null }
+  | { k: 'ternary'; cond: Expr; a: Expr; b: Expr }
   | { k: 'attr'; obj: Expr; name: string; line: number }
   | { k: 'index'; obj: Expr; idx: Expr; line: number }
   | { k: 'call'; fn: Expr; args: Expr[]; kw: Record<string, Expr>; line: number }
@@ -169,6 +175,14 @@ export type Expr =
   | { k: 'fstr'; parts: (string | { e: Expr; spec: string })[]; line: number }
 
 type Target = { k: 'name'; id: string; line: number } | { k: 'attr'; obj: Expr; name: string; line: number } | { k: 'index'; obj: Expr; idx: Expr; line: number }
+  /** a, b = … */
+  | { k: 'many'; items: Target[]; line: number }
+
+interface Param {
+  name: string
+  /** The value used when the caller leaves this input out. */
+  def?: Expr
+}
 
 export type Stmt =
   | { k: 'expr'; e: Expr; line: number }
@@ -176,16 +190,25 @@ export type Stmt =
   | { k: 'aug'; target: Target; op: string; e: Expr; line: number }
   | { k: 'if'; tests: { cond: Expr; body: Stmt[] }[]; else: Stmt[] | null; line: number }
   | { k: 'while'; cond: Expr; body: Stmt[]; line: number }
-  | { k: 'for'; v: string; iter: Expr; body: Stmt[]; line: number }
-  | { k: 'def'; name: string; params: string[]; body: Stmt[]; line: number; decorators?: Expr[] }
+  | { k: 'for'; names: string[]; iter: Expr; body: Stmt[]; line: number }
+  | { k: 'def'; name: string; params: Param[]; body: Stmt[]; line: number; decorators?: Expr[] }
   | { k: 'return'; e: Expr | null; line: number }
-  | { k: 'try'; body: Stmt[]; handlers: { type: string | null; body: Stmt[] }[]; fin: Stmt[] | null; line: number }
+  | { k: 'try'; body: Stmt[]; handlers: Handler[]; fin: Stmt[] | null; line: number }
   | { k: 'import'; names: { mod: string; as: string }[]; line: number }
   | { k: 'from'; mod: string; names: string[]; as?: Record<string, string>; line: number }
   | { k: 'pass' | 'break' | 'continue'; line: number }
-  | { k: 'global'; line: number }
+  | { k: 'global'; names: string[]; line: number }
+  | { k: 'raise'; e: Expr | null; line: number }
+  | { k: 'assert'; e: Expr; message: Expr | null; line: number }
 
-const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'and', 'or', 'not', 'True', 'False', 'None', 'try', 'except', 'finally', 'global', 'is'])
+interface Handler {
+  type: string | null
+  /** The name after "as". */
+  as?: string
+  body: Stmt[]
+}
+
+const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'and', 'or', 'not', 'True', 'False', 'None', 'try', 'except', 'finally', 'global', 'is', 'raise', 'assert'])
 
 class Parser {
   i = 0
@@ -206,9 +229,15 @@ class Parser {
   expect(t: string, msg?: string) {
     if (!this.is(t)) {
       const p = this.peek()
+      if (p.t === '=' && (t === ':' || t === ')')) throw new PyParseError(p.line, 'A single = stores a value. Use == to compare two values.')
       if (t === ':') throw new PyParseError(this.toks[this.i - 1]?.line ?? p.line, 'Missing colon (:) at the end of this line.')
       throw new PyParseError(p.line, msg ?? `Expected "${t}" but found ${p.k === 'nl' ? 'the end of the line' : p.k === 'eof' ? 'the end of the code' : `"${p.t}"`}.`)
     }
+    return this.next()
+  }
+  /** Like expect, for a colon that doesn't end a line. */
+  expect2(t: string, msg: string) {
+    if (!this.is(t)) throw new PyParseError(this.peek().line, msg)
     return this.next()
   }
   endLine() {
@@ -287,23 +316,25 @@ class Parser {
         }
         case 'for': {
           this.next()
-          const v = this.next()
-          if (v.k !== 'name') throw new PyParseError(line, 'Expected a variable name after "for".')
-          this.expect('in', 'Expected "in", as in: for i in range(10):')
-          const iter = this.expr()
-          return { k: 'for', v: v.t, iter, body: this.block(), line }
+          const names = this.loopNames()
+          const iter = this.exprs()
+          return { k: 'for', names, iter, body: this.block(), line }
         }
         case 'def': {
           this.next()
           const name = this.next()
           if (name.k !== 'name') throw new PyParseError(line, 'Expected a function name after "def".')
           this.expect('(')
-          const params: string[] = []
+          const params: Param[] = []
           while (!this.is(')')) {
             const p = this.next()
             if (p.k !== 'name') throw new PyParseError(line, 'Function inputs must be simple names.')
-            params.push(p.t)
-            if (this.is('=')) throw new PyParseError(line, 'Default values for function inputs aren’t supported in the simulator yet.')
+            const param: Param = { name: p.t }
+            if (this.is('=')) {
+              this.next()
+              param.def = this.expr()
+            } else if (params.some((x) => x.def)) throw new PyParseError(line, 'Inputs with a default value must come after the ones without.')
+            params.push(param)
             if (this.is(',')) this.next()
             else break
           }
@@ -313,18 +344,19 @@ class Parser {
         case 'try': {
           this.next()
           const body = this.block()
-          const handlers: { type: string | null; body: Stmt[] }[] = []
+          const handlers: Handler[] = []
           while (this.is('except')) {
             this.next()
             let type: string | null = null
+            let as: string | undefined
             if (this.peek().k === 'name' && !this.is(':')) {
               type = this.next().t
               if (this.is('as')) {
                 this.next()
-                this.next()
+                as = this.next().t
               }
             }
-            handlers.push({ type, body: this.block() })
+            handlers.push({ type, as, body: this.block() })
           }
           let fin: Stmt[] | null = null
           if (this.is('finally')) {
@@ -359,13 +391,31 @@ class Parser {
           return { k: t.t, line }
         case 'return': {
           this.next()
-          const e = this.peek().k === 'nl' || this.peek().k === 'eof' ? null : this.expr()
+          const e = this.atEnd() ? null : this.exprs()
           return { k: 'return', e, line }
         }
-        case 'global':
+        case 'raise':
           this.next()
-          while (this.peek().k === 'name' || this.is(',')) this.next()
-          return { k: 'global', line }
+          return { k: 'raise', e: this.atEnd() ? null : this.expr(), line }
+        case 'assert': {
+          this.next()
+          const e = this.expr()
+          let message: Expr | null = null
+          if (this.is(',')) {
+            this.next()
+            message = this.expr()
+          }
+          return { k: 'assert', e, message, line }
+        }
+        case 'global': {
+          this.next()
+          const names: string[] = []
+          while (this.peek().k === 'name' || this.is(',')) {
+            const n = this.next()
+            if (n.k === 'name') names.push(n.t)
+          }
+          return { k: 'global', names, line }
+        }
         case 'import': {
           this.next()
           const names: { mod: string; as: string }[] = []
@@ -414,11 +464,11 @@ class Parser {
         }
       }
     }
-    const e = this.expr()
+    const e = this.exprs()
     if (this.is('=')) {
       this.next()
       const target = this.target(e, line)
-      const value = this.expr()
+      const value = this.exprs()
       if (this.is('=')) throw new PyParseError(line, 'Chained assignments (a = b = 1) aren’t supported in the simulator.')
       return { k: 'assign', target, e: value, line }
     }
@@ -442,11 +492,45 @@ class Parser {
 
   target(e: Expr, line: number): Target {
     if (e.k === 'name' || e.k === 'attr' || e.k === 'index') return e
+    if (e.k === 'list') return { k: 'many', items: e.items.map((x) => this.target(x, line)), line }
     throw new PyParseError(line, 'You can only store a value in a variable name, like x = 5.')
   }
 
+  atEnd() {
+    return this.peek().k === 'nl' || this.peek().k === 'eof'
+  }
+  /** The names in "for x in" or "for key, value in", up to and including the "in". */
+  loopNames(): string[] {
+    const names: string[] = []
+    for (;;) {
+      const v = this.next()
+      if (v.k !== 'name' || KEYWORDS.has(v.t)) throw new PyParseError(v.line, 'Expected a variable name after "for".')
+      names.push(v.t)
+      if (!this.is(',')) break
+      this.next()
+    }
+    this.expect('in', 'Expected "in", as in: for i in range(10):')
+    return names
+  }
+  /** One expression, or several with commas between, which make a tuple. */
+  exprs(): Expr {
+    const first = this.expr()
+    if (!this.is(',')) return first
+    const items = [first]
+    while (this.is(',')) {
+      this.next()
+      if (this.atEnd() || this.is('=') || this.is(')')) break
+      items.push(this.expr())
+    }
+    return { k: 'list', items, tuple: true }
+  }
   expr(): Expr {
-    return this.or()
+    const a = this.or()
+    if (!this.is('if')) return a
+    this.next()
+    const cond = this.or()
+    this.expect('else', 'Expected "else", as in: "on" if lit else "off"')
+    return { k: 'ternary', cond, a, b: this.expr() }
   }
   or(): Expr {
     let a = this.and()
@@ -554,7 +638,19 @@ class Parser {
         e = { k: 'attr', obj: e, name: n.t, line }
       } else if (this.is('[')) {
         const line = this.next().line
-        const idx = this.expr()
+        const part = () => (this.is(':') || this.is(']') ? null : this.expr())
+        let idx = part()
+        if (this.is(':')) {
+          this.next()
+          const to = part()
+          let step: Expr | null = null
+          if (this.is(':')) {
+            this.next()
+            step = part()
+          }
+          idx = { k: 'slice', from: idx, to, step }
+        }
+        if (!idx) throw new PyParseError(line, 'Put a position inside the square brackets, like readings[0].')
         this.expect(']')
         e = { k: 'index', obj: e, idx, line }
       } else return e
@@ -584,12 +680,46 @@ class Parser {
       return { k: 'name', id: t.t, line: t.line }
     }
     if (t.t === '(') {
-      const e = this.expr()
+      if (this.is(')')) {
+        this.next()
+        return { k: 'list', items: [], tuple: true }
+      }
+      const e = this.exprs()
       this.expect(')', 'Missing ) to close the brackets.')
       return e
     }
+    if (t.t === '{') {
+      const pairs: [Expr, Expr][] = []
+      while (!this.is('}')) {
+        const key = this.expr()
+        this.expect2(':', 'A dictionary needs a colon between each key and value, like {"temp": 21}.')
+        pairs.push([key, this.expr()])
+        if (this.is(',')) this.next()
+        else break
+      }
+      this.expect('}', 'Missing } or a comma in this dictionary.')
+      return { k: 'dict', pairs, line: t.line }
+    }
     if (t.t === '[') {
       const items: Expr[] = []
+      if (!this.is(']')) {
+        const e = this.expr()
+        if (this.is('for')) {
+          this.next()
+          const names = this.loopNames()
+          const iter = this.or()
+          let cond: Expr | null = null
+          if (this.is('if')) {
+            this.next()
+            cond = this.or()
+          }
+          this.expect(']')
+          return { k: 'comp', e, names, iter, cond, line: t.line }
+        }
+        items.push(e)
+        if (this.is(',')) this.next()
+        else if (!this.is(']')) throw new PyParseError(this.peek().line, 'Missing a comma or ] in this list.')
+      }
       while (!this.is(']')) {
         items.push(this.expr())
         if (this.is(',')) this.next()
@@ -710,12 +840,20 @@ interface PyFloat {
 interface PyList {
   t: 'list'
   items: Value[]
+  tuple?: boolean
+}
+interface PyDict {
+  t: 'dict'
+  map: Map<string, [key: Value, value: Value]>
 }
 interface PyFunc {
   t: 'func'
   name: string
-  params: string[]
+  params: { name: string; def?: Value }[]
   body: Stmt[]
+  /** Names the function assigns to, and those it declared global. */
+  locals: Set<string>
+  globals: Set<string>
 }
 type NativeResult = Value | Generator<Yield, Value, unknown>
 interface Native {
@@ -729,7 +867,7 @@ interface PyObj {
   get: (name: string, line: number) => Value | undefined
   set?: (name: string, v: Value, line: number) => boolean
 }
-type Value = number | string | boolean | null | PyFloat | PyList | PyFunc | Native | PyObj
+type Value = number | string | boolean | null | PyFloat | PyList | PyDict | PyFunc | Native | PyObj
 
 type Yield = { sleep: number } | { line: number } | { until: () => boolean }
 
@@ -751,6 +889,48 @@ class ReturnSignal {
   }
 }
 
+/** A running function's variables. */
+class Scope extends Map<string, Value> {
+  locals: Set<string>
+  globals: Set<string>
+  constructor(fn: Pick<PyFunc, 'locals' | 'globals'>) {
+    super()
+    this.locals = fn.locals
+    this.globals = fn.globals
+  }
+}
+
+/** Python decides which names belong to a function by looking for assignments anywhere in its body. */
+function namesIn(body: Stmt[], locals = new Set<string>(), globals = new Set<string>()) {
+  const add = (t: Target) => {
+    if (t.k === 'name') locals.add(t.id)
+    else if (t.k === 'many') t.items.forEach(add)
+  }
+  for (const s of body) {
+    if (s.k === 'assign' || s.k === 'aug') add(s.target)
+    else if (s.k === 'global') s.names.forEach((n) => globals.add(n))
+    else if (s.k === 'def') locals.add(s.name)
+    else if (s.k === 'if') {
+      s.tests.forEach((t) => namesIn(t.body, locals, globals))
+      if (s.else) namesIn(s.else, locals, globals)
+    } else if (s.k === 'for' || s.k === 'while') {
+      if (s.k === 'for') s.names.forEach((n) => locals.add(n))
+      namesIn(s.body, locals, globals)
+    } else if (s.k === 'try') {
+      namesIn(s.body, locals, globals)
+      s.handlers.forEach((h) => {
+        if (h.as) locals.add(h.as)
+        namesIn(h.body, locals, globals)
+      })
+      if (s.fin) namesIn(s.fin, locals, globals)
+    }
+  }
+  globals.forEach((n) => locals.delete(n))
+  return { locals, globals }
+}
+
+const list = (items: Value[], tuple?: boolean): PyList => ({ t: 'list', items, tuple })
+const isDict = (v: Value): v is PyDict => typeof v === 'object' && v !== null && v.t === 'dict'
 const isFloat = (v: Value): v is PyFloat => typeof v === 'object' && v !== null && (v as PyFloat).t === 'float'
 const fl = (v: number): PyFloat => ({ t: 'float', v })
 
@@ -760,7 +940,8 @@ function typeName(v: Value): string {
   if (typeof v === 'number') return 'int'
   if (typeof v === 'string') return 'str'
   if (isFloat(v)) return 'float'
-  if (v.t === 'list') return 'list'
+  if (v.t === 'list') return v.tuple ? 'tuple' : 'list'
+  if (v.t === 'dict') return 'dict'
   if (v.t === 'func' || v.t === 'native') return 'function'
   return v.cls
 }
@@ -776,6 +957,7 @@ function truthy(v: Value): boolean {
   if (v === null || v === false || v === 0 || v === '') return false
   if (isFloat(v)) return v.v !== 0
   if (typeof v === 'object' && v.t === 'list') return v.items.length > 0
+  if (isDict(v)) return v.map.size > 0
   return true
 }
 
@@ -791,9 +973,14 @@ export function pyStr(v: Value, repr = false): string {
   if (typeof v === 'number') return String(v)
   if (typeof v === 'string') return repr ? `'${v}'` : v
   if (isFloat(v)) return fmtFloat(v.v)
-  if (v.t === 'list') return `[${v.items.map((x) => pyStr(x, true)).join(', ')}]`
+  if (v.t === 'list') {
+    const inside = v.items.map((x) => pyStr(x, true)).join(', ')
+    return v.tuple ? `(${inside}${v.items.length === 1 ? ',' : ''})` : `[${inside}]`
+  }
+  if (v.t === 'dict') return `{${[...v.map.values()].map(([k, x]) => `${pyStr(k, true)}: ${pyStr(x, true)}`).join(', ')}}`
   if (v.t === 'func') return `<function ${v.name}>`
   if (v.t === 'native') return `<built-in function ${v.name}>`
+  if (v.cls === 'exception') return String(v.get('message', 0) ?? '')
   return `<${v.cls} object>`
 }
 
@@ -801,8 +988,24 @@ function eq(a: Value, b: Value): boolean {
   const an = typeof a === 'number' || typeof a === 'boolean' || isFloat(a)
   const bn = typeof b === 'number' || typeof b === 'boolean' || isFloat(b)
   if (an && bn) return num(a, 0) === num(b, 0)
-  if (typeof a === 'object' && a?.t === 'list' && typeof b === 'object' && b?.t === 'list') return a.items.length === b.items.length && a.items.every((x, i) => eq(x, b.items[i]))
+  if (typeof a === 'object' && a?.t === 'list' && typeof b === 'object' && b?.t === 'list') return !a.tuple === !b.tuple && a.items.length === b.items.length && a.items.every((x, i) => eq(x, b.items[i]))
+  if (isDict(a) && isDict(b)) return a.map.size === b.map.size && [...a.map].every(([k, [, x]]) => b.map.has(k) && eq(x, b.map.get(k)![1]))
   return a === b
+}
+
+/** The text a dictionary files a key under. 1, 1.0 and True are the same key, as in Python. */
+function keyOf(v: Value, line: number): string {
+  if (typeof v === 'string') return `s${v}`
+  if (v === null) return 'None'
+  if (typeof v === 'number' || typeof v === 'boolean' || isFloat(v)) return `n${num(v, line)}`
+  if (v.t === 'list' && v.tuple) return `t${v.items.map((x) => keyOf(x, line)).join('|')}`
+  throw new PyRuntimeError(line, 'TypeError', `A ${typeName(v)} can’t be a dictionary key. Use text or a number.`)
+}
+
+/** Python rounds halves to the nearest even number: round(2.5) is 2. */
+function roundHalfEven(v: number) {
+  const down = Math.floor(v)
+  return v - down === 0.5 ? (down % 2 === 0 ? down : down + 1) : Math.round(v)
 }
 
 // ---------- Raspberry Pi pins ----------
@@ -832,6 +1035,10 @@ export interface PyCallbacks {
   readEnv?: () => EnvReading
   /** A Flask app started (true) or the script ended (false). */
   onServing?: (serving: boolean) => void
+  /** The next line typed for input(), or null while waiting. Without this callback input() is an error. */
+  readLine?: () => string | null
+  /** Replaces real time, to run a script instantly. */
+  clock?: Clock
 }
 
 /** A page fetched from a Flask app running in the simulator. */
@@ -862,8 +1069,9 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
   const threads: Thread[] = []
   const watchers: (() => void)[] = [] // run every tick: button edge detection
   let stopped = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const now = () => Date.now()
+  let timer: number | undefined
+  const clock = cb.clock ?? REAL_TIME
+  const now = clock.now
 
   const warn = (key: string, msg: string) => {
     if (warned.has(key)) return
@@ -1323,7 +1531,20 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     if (!xs.length && !emptyOk) throw err(line, 'ValueError', `${fn}() got an empty list.`)
     return xs
   }
+  /** Everything a for loop would visit. */
+  const iterate = (v: Value, line: number): Value[] => {
+    if (typeof v === 'string') return [...v]
+    if (typeof v === 'object' && v?.t === 'list') return v.items
+    if (isDict(v)) return [...v.map.values()].map(([k]) => k)
+    throw err(line, 'TypeError', `Can’t loop over ${typeName(v)}. Use range(), e.g. for i in range(10):`)
+  }
+  const sortValues = (xs: Value[], reverse: Value | undefined, line: number) => {
+    const out = [...xs].sort((a, b) => (compare('<', a, b, line) ? -1 : compare('<', b, a, line) ? 1 : 0))
+    return reverse !== undefined && truthy(reverse) ? out.reverse() : out
+  }
+  const exception = (type: string, message: string): PyObj => ({ t: 'obj', cls: 'exception', get: (n) => (n === 'message' ? message : n === 'type' ? type : undefined) })
   const BUILTINS: Record<string, Value> = {
+    ...Object.fromEntries(['Exception', 'ValueError', 'TypeError', 'IndexError', 'KeyError', 'ZeroDivisionError', 'RuntimeError'].map((type) => [type, native(type, (args) => exception(type, args[0] === undefined ? '' : pyStr(args[0])))])),
     print: native('print', (args, kw) => {
       const sep = kw.sep !== undefined ? pyStr(kw.sep) : ' '
       const end = kw.end !== undefined ? pyStr(kw.end) : '\n'
@@ -1351,6 +1572,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       const v = args[0]
       if (typeof v === 'string') return v.length
       if (typeof v === 'object' && v !== null && v.t === 'list') return v.items.length
+      if (isDict(v)) return v.map.size
       throw err(line, 'TypeError', `${typeName(v)} has no length.`)
     }),
     int: native('int', (args, _kw, line) => toInt(args[0] ?? 0, line)),
@@ -1360,7 +1582,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     abs: native('abs', (args, _kw, line) => (isFloat(args[0]) ? fl(Math.abs(args[0].v)) : Math.abs(num(args[0], line)))),
     round: native('round', (args, _kw, line) => {
       const v = num(args[0], line)
-      if (args[1] === undefined) return Math.round(v)
+      if (args[1] === undefined) return roundHalfEven(v)
       const d = toInt(args[1], line)
       return fl(Math.round(v * 10 ** d) / 10 ** d)
     }),
@@ -1372,14 +1594,41 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       return xs.some(isFloat) ? fl(total) : total
     }),
     __name__: '__main__',
-    input: native('input', (_a, _k, line) => {
-      throw err(line, 'RuntimeError', 'input() needs a keyboard on the Pi. The simulator can’t type for you, so set the value in the code instead.')
+    input: native('input', function* (args, _k, line) {
+      if (!cb.readLine) throw err(line, 'RuntimeError', 'input() needs a keyboard on the Pi. The simulator can’t type for you here, so set the value in the code instead.')
+      if (args[0] !== undefined) cb.onOutput?.(pyStr(args[0]))
+      let typed: string | null = null
+      yield { until: () => (typed = cb.readLine!()) !== null }
+      return typed
     }),
+    list: native('list', (args, _k, line) => list(args[0] === undefined ? [] : [...iterate(args[0], line)])),
+    tuple: native('tuple', (args, _k, line) => list(args[0] === undefined ? [] : [...iterate(args[0], line)], true)),
+    dict: native('dict', (args, kw, line) => {
+      const d: PyDict = { t: 'dict', map: new Map(isDict(args[0]) ? args[0].map : []) }
+      for (const [k, v] of Object.entries(kw)) d.map.set(keyOf(k, line), [k, v])
+      return d
+    }),
+    sorted: native('sorted', (args, kw, line) => list(sortValues(iterate(args[0], line), kw.reverse, line))),
+    reversed: native('reversed', (args, _k, line) => list([...iterate(args[0], line)].reverse())),
+    enumerate: native('enumerate', (args, kw, line) => {
+      const first = toInt(kw.start ?? args[1] ?? 0, line)
+      return list(iterate(args[0], line).map((x, i) => list([first + i, x], true)))
+    }),
+    zip: native('zip', (args, _k, line) => {
+      const all = args.map((a) => iterate(a, line))
+      return list(Array.from({ length: Math.min(...all.map((a) => a.length)) }, (_, i) => list(all.map((a) => a[i]), true)))
+    }),
+    type: native('type', (args) => ({ t: 'obj', cls: 'exception', get: (n) => (n === 'message' ? `<class '${typeName(args[0])}'>` : n === '__name__' ? typeName(args[0]) : undefined) })),
+    ord: native('ord', (args) => pyStr(args[0]).codePointAt(0) ?? 0),
+    chr: native('chr', (args, _k, line) => String.fromCodePoint(toInt(args[0], line))),
   }
 
   // ----- evaluation -----
-  const lookup = (scope: Map<string, Value> | null, id: string, line: number): Value => {
+  const lookup = (scope: Scope | null, id: string, line: number): Value => {
     if (scope?.has(id)) return scope.get(id)!
+    if (scope?.locals.has(id)) throw err(line, 'UnboundLocalError', globals.has(id)
+      ? `This function changes ${id}, so Python treats ${id} as a new variable that has no value yet. Pass it in as an input, or add "global ${id}" at the top of the function.`
+      : `${id} is used before it has a value.`)
     if (globals.has(id)) return globals.get(id)!
     if (id in BUILTINS) return BUILTINS[id]
     const known = [...(scope?.keys() ?? []), ...globals.keys(), ...Object.keys(BUILTINS)]
@@ -1406,6 +1655,9 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       const s = obj
       const m: Record<string, () => Value> = {
         strip: () => s.trim(),
+        title: () => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()),
+        capitalize: () => s.slice(0, 1).toUpperCase() + s.slice(1).toLowerCase(),
+        isdigit: () => /^\d+$/.test(s),
         lower: () => s.toLowerCase(),
         upper: () => s.toUpperCase(),
         decode: () => s,
@@ -1414,6 +1666,12 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       if (m[name]) return native(name, () => m[name]())
       if (name === 'split')
         return native('split', (a) => ({ t: 'list', items: (a[0] === undefined ? s.trim().split(/\s+/).filter(Boolean) : s.split(pyStr(a[0]))) as Value[] }))
+      if (name === 'join') return native(name, (a, _k, ln) => iterate(a[0], ln).map((x) => {
+        if (typeof x !== 'string') throw err(ln, 'TypeError', `join() only joins text, but the list has a ${typeName(x)} in it. Use str() on each item first.`)
+        return x
+      }).join(s))
+      if (name === 'count') return native(name, (a) => (a[0] === '' ? s.length + 1 : s.split(pyStr(a[0])).length - 1))
+      if (name === 'find') return native(name, (a) => s.indexOf(pyStr(a[0])))
       if (name === 'startswith') return native(name, (a) => s.startsWith(pyStr(a[0])))
       if (name === 'endswith') return native(name, (a) => s.endsWith(pyStr(a[0])))
       if (name === 'replace') return native(name, (a) => s.split(pyStr(a[0])).join(pyStr(a[1])))
@@ -1431,11 +1689,41 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     }
     if (typeof obj === 'object' && obj !== null && obj.t === 'list') {
       const l = obj
+      const where = (v: Value, ln: number) => {
+        const i = l.items.findIndex((x) => eq(x, v))
+        if (i < 0) throw err(ln, 'ValueError', `${pyStr(v, true)} is not in the list.`)
+        return i
+      }
+      if (name === 'index') return native(name, (a, _k, ln) => where(a[0], ln))
+      if (name === 'count') return native(name, (a) => l.items.filter((x) => eq(x, a[0])).length)
+      if (l.tuple) throw err(line, 'AttributeError', `A tuple can’t be changed, so it has no "${name}". Use a list with square brackets instead.`)
+      if (name === 'insert') return native(name, (a, _k, ln) => (l.items.splice(toInt(a[0], ln), 0, a[1]), null))
+      if (name === 'remove') return native(name, (a, _k, ln) => (l.items.splice(where(a[0], ln), 1), null))
+      if (name === 'extend') return native(name, (a, _k, ln) => (l.items.push(...iterate(a[0], ln)), null))
+      if (name === 'clear') return native(name, () => ((l.items.length = 0), null))
+      if (name === 'reverse') return native(name, () => (l.items.reverse(), null))
+      if (name === 'sort') return native(name, (_a, kw, ln) => ((l.items = sortValues(l.items, kw.reverse, ln)), null))
       if (name === 'append') return native('append', (a) => (l.items.push(a[0]), null))
       if (name === 'pop') return native('pop', (a, _k, ln) => {
         if (!l.items.length) throw err(ln, 'IndexError', 'pop from an empty list.')
         const i = a[0] === undefined ? l.items.length - 1 : toInt(a[0], ln)
-        return l.items.splice(i, 1)[0]
+        const j = i < 0 ? l.items.length + i : i
+        if (j < 0 || j >= l.items.length) throw err(ln, 'IndexError', `There is no item ${i} to remove. The list has ${l.items.length}.`)
+        return l.items.splice(j, 1)[0]
+      })
+    }
+    if (isDict(obj)) {
+      const pairs = () => [...obj.map.values()]
+      if (name === 'keys') return native(name, () => list(pairs().map(([k]) => k)))
+      if (name === 'values') return native(name, () => list(pairs().map(([, v]) => v)))
+      if (name === 'items') return native(name, () => list(pairs().map(([k, v]) => list([k, v], true))))
+      if (name === 'get') return native(name, (a, _k, ln) => obj.map.get(keyOf(a[0], ln))?.[1] ?? a[1] ?? null)
+      if (name === 'pop') return native(name, (a, _k, ln) => {
+        const key = keyOf(a[0], ln)
+        const hit = obj.map.get(key)
+        if (!hit && a[1] === undefined) throw err(ln, 'KeyError', `There is no ${pyStr(a[0], true)} in the dictionary.`)
+        obj.map.delete(key)
+        return hit ? hit[1] : a[1]
       })
     }
     if (typeof obj === 'object' && obj !== null && obj.t === 'obj') {
@@ -1483,6 +1771,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
         let r: boolean
         if (typeof b === 'string') r = b.includes(pyStr(a))
         else if (typeof b === 'object' && b?.t === 'list') r = b.items.some((x) => eq(x, a))
+        else if (isDict(b)) r = b.map.has(keyOf(a, line))
         else throw err(line, 'TypeError', `Can’t look inside ${typeName(b)}.`)
         return op === 'in' ? r : !r
       }
@@ -1490,12 +1779,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     if (typeof a === 'string' && typeof b === 'string') {
       return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b
     }
+    if ((typeof a === 'string') !== (typeof b === 'string')) throw err(line, 'TypeError', `Can’t compare text with a number. ${pyStr(typeof a === 'string' ? a : b, true)} is text, so turn it into a number with int() or float() first.`)
     const x = num(a, line)
     const y = num(b, line)
     return op === '<' ? x < y : op === '>' ? x > y : op === '<=' ? x <= y : x >= y
   }
 
-  function* ev(e: Expr, scope: Map<string, Value> | null): Generator<Yield, Value, unknown> {
+  function* ev(e: Expr, scope: Scope | null): Generator<Yield, Value, unknown> {
     switch (e.k) {
       case 'num': return e.f ? fl(e.v) : e.v
       case 'str': return e.v
@@ -1504,11 +1794,50 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       case 'list': {
         const items: Value[] = []
         for (const x of e.items) items.push(yield* ev(x, scope))
-        return { t: 'list', items }
+        return list(items, e.tuple)
       }
+      case 'dict': {
+        const d: PyDict = { t: 'dict', map: new Map() }
+        for (const [k, v] of e.pairs) {
+          const key = yield* ev(k, scope)
+          d.map.set(keyOf(key, e.line), [key, yield* ev(v, scope)])
+        }
+        return d
+      }
+      case 'comp': {
+        const items: Value[] = []
+        // The loop variable belongs to the list, not to the code around it.
+        const inner = new Scope(scope ?? { locals: new Set(), globals: new Set() })
+        scope?.forEach((v, k) => inner.set(k, v))
+        for (const v of iterate(yield* ev(e.iter, scope), e.line)) {
+          unpack(e.names, v, e.line, (n, x) => inner.set(n, x))
+          if (!e.cond || truthy(yield* ev(e.cond, inner))) items.push(yield* ev(e.e, inner))
+        }
+        return list(items)
+      }
+      case 'ternary': return yield* ev(truthy(yield* ev(e.cond, scope)) ? e.a : e.b, scope)
+      case 'slice': return null
       case 'attr': return getAttr(yield* ev(e.obj, scope), e.name, e.line)
       case 'index': {
         const o = yield* ev(e.obj, scope)
+        if (e.idx.k === 'slice') {
+          const at = (x: Expr | null) => (x ? ev(x, scope) : null)
+          const [a, b, c] = [at(e.idx.from), at(e.idx.to), at(e.idx.step)]
+          const from = a ? toInt(yield* a, e.line) : undefined
+          const to = b ? toInt(yield* b, e.line) : undefined
+          const step = c ? toInt(yield* c, e.line) : 1
+          const xs = typeof o === 'string' ? [...o] : typeof o === 'object' && o?.t === 'list' ? o.items : null
+          if (!xs) throw err(e.line, 'TypeError', `Can’t take a slice of ${typeName(o)}.`)
+          if (step !== 1 && !(step === -1 && from === undefined && to === undefined)) throw err(e.line, 'ValueError', 'The simulator only knows slices like [1:4] and [::-1].')
+          const part = step === -1 ? [...xs].reverse() : xs.slice(from, to)
+          return typeof o === 'string' ? part.join('') : list(part, (o as PyList).tuple)
+        }
+        if (isDict(o)) {
+          const key = yield* ev(e.idx, scope)
+          const hit = o.map.get(keyOf(key, e.line))
+          if (!hit) throw err(e.line, 'KeyError', `There is no ${pyStr(key, true)} in the dictionary. It has: ${[...o.map.values()].map(([k]) => pyStr(k, true)).join(', ') || 'nothing yet'}.`)
+          return hit[1]
+        }
         const i = toInt(yield* ev(e.idx, scope), e.line)
         const seq = typeof o === 'string' ? o.split('') : typeof o === 'object' && o?.t === 'list' ? o.items : null
         if (!seq) throw err(e.line, 'TypeError', `Can’t use [ ] on ${typeName(o)}.`)
@@ -1553,6 +1882,18 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     }
   }
 
+  let depth = 0
+  function unpack(names: string[], v: Value, line: number, set: (name: string, v: Value) => void) {
+    if (names.length === 1) return set(names[0], v)
+    const parts = iterate(v, line)
+    if (parts.length !== names.length) throw err(line, 'ValueError', `There are ${names.length} names on the left but ${parts.length} value${parts.length === 1 ? '' : 's'} to put in them.`)
+    names.forEach((n, i) => set(n, parts[i]))
+  }
+  const store = (scope: Scope | null, name: string, v: Value) => {
+    if (scope && !scope.globals.has(name)) scope.set(name, v)
+    else globals.set(name, v)
+  }
+
   function* callValue(f: Value, args: Value[], kw: Record<string, Value>, line: number): Generator<Yield, Value, unknown> {
     if (typeof f === 'object' && f !== null && f.t === 'native') {
       const r = f.fn(args, kw, line)
@@ -1560,24 +1901,42 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       return r as Value
     }
     if (typeof f === 'object' && f !== null && f.t === 'func') {
-      if (args.length !== f.params.length) throw err(line, 'TypeError', `${f.name}() takes ${f.params.length} input${f.params.length === 1 ? '' : 's'} but got ${args.length}.`)
-      const local = new Map<string, Value>()
-      f.params.forEach((p, i) => local.set(p, args[i]))
+      const unknown = Object.keys(kw).find((k) => !f.params.some((p) => p.name === k))
+      if (unknown) throw err(line, 'TypeError', `${f.name}() has no input called ${unknown}.`)
+      const local = new Scope(f)
+      f.params.forEach((p, i) => {
+        if (args[i] !== undefined) local.set(p.name, args[i])
+        else if (kw[p.name] !== undefined) local.set(p.name, kw[p.name])
+        else if (p.def !== undefined) local.set(p.name, p.def)
+        else {
+          const n = f.params.length
+          throw err(line, 'TypeError', `${f.name}() needs ${n} input${n === 1 ? '' : 's'} but got ${args.length + Object.keys(kw).length}. ${p.name} is missing.`)
+        }
+      })
+      if (args.length > f.params.length) throw err(line, 'TypeError', `${f.name}() takes ${f.params.length} input${f.params.length === 1 ? '' : 's'} but got ${args.length}.`)
+      if (++depth > 200) throw err(line, 'RecursionError', `${f.name}() keeps calling itself and never stops.`)
       try {
         yield* exec(f.body, local)
       } catch (s) {
         if (s instanceof ReturnSignal) return s.v
         throw s
+      } finally {
+        depth--
       }
       return null
     }
     throw err(line, 'TypeError', `${pyStr(f, true)} can’t be called like a function. Did you add () where it isn’t needed?`)
   }
 
-  function* assign(t: Target, v: Value, scope: Map<string, Value> | null): Generator<Yield, void, unknown> {
+  function* assign(t: Target, v: Value, scope: Scope | null): Generator<Yield, void, unknown> {
     if (t.k === 'name') {
-      if (scope) scope.set(t.id, v)
-      else globals.set(t.id, v)
+      store(scope, t.id, v)
+      return
+    }
+    if (t.k === 'many') {
+      const parts = iterate(v, t.line)
+      if (parts.length !== t.items.length) throw err(t.line, 'ValueError', `There are ${t.items.length} names on the left but ${parts.length} value${parts.length === 1 ? '' : 's'} on the right.`)
+      for (let i = 0; i < parts.length; i++) yield* assign(t.items[i], parts[i], scope)
       return
     }
     const obj = yield* ev(t.obj, scope)
@@ -1585,7 +1944,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       if (typeof obj === 'object' && obj !== null && obj.t === 'obj' && obj.set?.(t.name, v, t.line)) return
       throw err(t.line, 'AttributeError', `Can’t set "${t.name}" on ${typeName(obj)}.`)
     }
+    if (isDict(obj)) {
+      const key = yield* ev(t.idx, scope)
+      obj.map.set(keyOf(key, t.line), [key, v])
+      return
+    }
     if (typeof obj === 'object' && obj?.t === 'list') {
+      if (obj.tuple) throw err(t.line, 'TypeError', 'A tuple can’t be changed. Use a list with square brackets instead.')
       const i = toInt(yield* ev(t.idx, scope), t.line)
       const j = i < 0 ? obj.items.length + i : i
       if (j < 0 || j >= obj.items.length) throw err(t.line, 'IndexError', `Index ${i} is out of range.`)
@@ -1595,7 +1960,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     throw err(t.line, 'TypeError', `Can’t use [ ] = on ${typeName(obj)}.`)
   }
 
-  function* exec(list: Stmt[], scope: Map<string, Value> | null): Generator<Yield, void, unknown> {
+  function* exec(list: Stmt[], scope: Scope | null): Generator<Yield, void, unknown> {
     for (const s of list) {
       yield { line: s.line }
       switch (s.k) {
@@ -1606,6 +1971,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
           yield* assign(s.target, yield* ev(s.e, scope), scope)
           break
         case 'aug': {
+          if (s.target.k === 'many') throw err(s.line, 'SyntaxError', `${s.op}= works on one variable at a time.`)
           const cur = yield* ev(s.target, scope)
           yield* assign(s.target, binop(s.op, cur, yield* ev(s.e, scope), s.line), scope)
           break
@@ -1634,12 +2000,8 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
           }
           break
         case 'for': {
-          const it = yield* ev(s.iter, scope)
-          const items = typeof it === 'string' ? it.split('') : typeof it === 'object' && it?.t === 'list' ? [...it.items] : null
-          if (!items) throw err(s.line, 'TypeError', `Can’t loop over ${typeName(it)}. Use range(), e.g. for i in range(10):`)
-          for (const v of items) {
-            if (scope) scope.set(s.v, v)
-            else globals.set(s.v, v)
+          for (const v of [...iterate(yield* ev(s.iter, scope), s.line)]) {
+            unpack(s.names, v, s.line, (n, x) => store(scope, n, x))
             try {
               yield* exec(s.body, scope)
             } catch (sig) {
@@ -1651,10 +2013,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
           break
         }
         case 'def': {
-          let fn: Value = { t: 'func', name: s.name, params: s.params, body: s.body }
+          const params: PyFunc['params'] = []
+          for (const p of s.params) params.push({ name: p.name, def: p.def && (yield* ev(p.def, scope)) })
+          const names = namesIn(s.body)
+          s.params.forEach((p) => names.locals.add(p.name))
+          let fn: Value = { t: 'func', name: s.name, params, body: s.body, ...names }
           for (const d of [...(s.decorators ?? [])].reverse()) fn = yield* callValue(yield* ev(d, scope), [fn], {}, s.line)
-          if (scope) scope.set(s.name, fn)
-          else globals.set(s.name, fn)
+          store(scope, s.name, fn)
           break
         }
         case 'return':
@@ -1666,6 +2031,15 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
         case 'pass':
         case 'global':
           break
+        case 'raise': {
+          let x = s.e ? yield* ev(s.e, scope) : null
+          if (typeof x === 'object' && x?.t === 'native') x = yield* callValue(x, [], {}, s.line)
+          if (typeof x !== 'object' || x?.t !== 'obj' || x.cls !== 'exception') throw err(s.line, 'TypeError', 'raise needs an error, like: raise ValueError("Too hot")')
+          throw err(s.line, String(x.get('type', s.line)), pyStr(x))
+        }
+        case 'assert':
+          if (!truthy(yield* ev(s.e, scope))) throw err(s.line, 'AssertionError', s.message ? pyStr(yield* ev(s.message, scope)) : 'This check is not true.')
+          break
         case 'try':
           try {
             yield* exec(s.body, scope)
@@ -1673,6 +2047,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
             if (!(x instanceof PyRuntimeError)) throw x
             const h = s.handlers.find((hh) => hh.type === null || hh.type === x.type || hh.type === 'Exception')
             if (!h) throw x
+            if (h.as) store(scope, h.as, exception(x.type, x.message))
             yield* exec(h.body, scope)
           } finally {
             if (s.fin) yield* exec(s.fin, scope)
@@ -1753,7 +2128,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
         cb.onDone?.()
         return
       }
-      timer = setTimeout(tick, 10)
+      timer = clock.later(tick, 10)
     } catch (e) {
       stopped = true
       if (e instanceof PyRuntimeError) cb.onError?.({ line: e.line, message: `${e.type}: ${e.message}` })
@@ -1799,7 +2174,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
   return {
     stop: () => {
       stopped = true
-      if (timer) clearTimeout(timer)
+      if (timer !== undefined) clock.cancel(timer)
       if (app) cb.onServing?.(false)
     },
     request,

@@ -66,3 +66,38 @@
   .lab-workspace .scope-screen { max-height: 36dvh; }
   .lab-workspace .meter-lcd { min-height: 74px; }
 }
+
+/* Graphs */
+.plot { margin: 0; background: var(--dark); border-radius: 12px; overflow: hidden; }
+.plot svg { display: block; width: 100%; }
+.plot figcaption { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 16px 12px; font-size: 13.5px; font-weight: 550; color: #e6e5f4; }
+.plot figcaption span { display: flex; align-items: center; gap: 7px; }
+.plot figcaption i { width: 16px; height: 4px; border-radius: 2px; }
+.try-it .lab-diagram text, .lab-bench .wide-text text { font-size: 16px; }
+.try-it .lab-diagram .small, .lab-bench .wide-text .small { font-size: 14px; font-weight: 550; }
+.switch-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.switch-row button { display: grid; gap: 3px; justify-items: center; min-width: 66px; min-height: 58px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: white; font: inherit; font-size: 13px; color: var(--body); cursor: pointer; }
+.switch-row button b { font: 650 21px/1 var(--mono); color: var(--ink); }
+.switch-row button[aria-pressed='true'] { background: #f1edff; border-color: var(--teal); }
+.switch-row button[aria-pressed='true'] b { color: var(--teal); }
+.switch-row button:disabled { opacity: .5; }
+.pixels { display: grid; grid-template-columns: repeat(8, minmax(0, 40px)); gap: 3px; background: #0b0d12; padding: 10px; border-radius: 10px; width: fit-content; max-width: 100%; }
+.pixels button { aspect-ratio: 1; min-width: 26px; padding: 0; border: 1px solid #2b3040; border-radius: 4px; background: #161a24; cursor: pointer; }
+.pixels button[aria-pressed='true'] { background: #ddf2ff; }
+.http { font: 13.5px/1.6 var(--mono); background: var(--dark); color: #e6e5f4; border-radius: 12px; padding: 14px 16px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.http b { color: #96f6c6; font-weight: 600; }
+.pixel-pair { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.pixel-pair p { font-size: 14px; margin-bottom: 8px; }
+.mini-oled { display: block; width: 150px; }
+@keyframes spin-motor { to { transform: rotate(360deg); } }
+.spin { animation: spin-motor 1.6s linear infinite; }
+@keyframes walk { from { transform: translate(70px, 120px); } to { transform: translate(410px, 120px); } }
+.walker { animation: walk 4s linear infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .spin, .walker { animation: none; } .walker { transform: translate(300px, 120px); } }
+.request-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font: 15px var(--mono); }
+.request-bar input { flex: 1; min-width: 130px; min-height: 44px; font: inherit; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 9px; }
+.plot-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+@media (min-width: 961px) { .lab-workspace > .lab-bench > .plot svg { max-height: 34dvh; } .lab-workspace > .lab-bench > .lab-diagram:not(.pcb) { max-height: 40dvh; } }
+.prose table { border-collapse: collapse; font-size: 15px; line-height: 1.45; width: 100%; background: white; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 9px 13px; text-align: left; }
+.prose th { background: var(--soft); font-weight: 650; }

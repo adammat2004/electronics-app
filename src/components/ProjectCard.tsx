@@ -1,6 +1,6 @@
-import { Bookmark, Check, CircuitBoard, Clock3, Cpu } from 'lucide-react'
+import { Bookmark, Check, CircuitBoard, Clock3, CodeXml, Cpu } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { projectProgress, type CourseProject, type Difficulty } from '../content/path'
+import { projectProgress, type CourseProject, type Difficulty, type Platform } from '../content/path'
 import { useProgress } from '../state/progress'
 
 export function DifficultyIcon({ level }: { level: Difficulty }) {
@@ -8,6 +8,11 @@ export function DifficultyIcon({ level }: { level: Difficulty }) {
   return <svg width="15" height="15" viewBox="0 0 15 15" fill="currentColor" aria-hidden="true">
     {[0, 1, 2].map(n => <rect key={n} x={1 + n * 5} y={9 - n * 3.5} width="3" height={5 + n * 3.5} rx="1" opacity={n < count ? 1 : 0.3} />)}
   </svg>
+}
+
+export function PlatformIcon({ platform }: { platform: Platform }) {
+  const Icon = platform === 'Circuits' ? CircuitBoard : platform === 'Programming' ? CodeXml : Cpu
+  return <Icon />
 }
 
 export function SaveProject({ project }: { project: CourseProject }) {
@@ -23,7 +28,6 @@ export function SaveProject({ project }: { project: CourseProject }) {
 export default function ProjectCard({ project }: { project: CourseProject }) {
   const [p] = useProgress()
   const { done, started, count } = projectProgress(project, p)
-  const Board = project.platform === 'Circuits' ? CircuitBoard : Cpu
   return (
     <article className="project-card card">
       <Link to={project.href} aria-label={project.title}>
@@ -37,7 +41,7 @@ export default function ProjectCard({ project }: { project: CourseProject }) {
           </div>
           <h3>{project.title}</h3>
           <p>{project.blurb}</p>
-          <div className="card-bottom"><span><Board />{project.platform}</span><span><Clock3 />{project.minutes} min</span></div>
+          <div className="card-bottom"><span><PlatformIcon platform={project.platform} />{project.platform}</span><span><Clock3 />{project.minutes} min</span></div>
         </div>
       </Link>
       <SaveProject project={project} />

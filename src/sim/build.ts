@@ -2,7 +2,7 @@
 // the result matches a project's circuit. Pure logic: no drawing here.
 import { BB_COLS, BB_ROWS, PITCH, RAIL_HOLES, bbHole, bbRail, type BbRow, type Point, type RailId } from '../components/hardware/geometry'
 
-export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn' | 'pot' | 'ldr' | 'tmp36' | 'diode' | 'motor' | 'servo' | 'bme280' | 'lcd'
+export type PartKind = 'wire' | 'resistor' | 'led' | 'button' | 'npn' | 'pot' | 'ldr' | 'tmp36' | 'diode' | 'motor' | 'servo' | 'bme280' | 'lcd' | 'buzzer' | 'ultrasonic' | 'pir' | 'relay' | 'oled'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 
 export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC21A', green: '#2BD46A', blue: '#2F7BFF' }
@@ -23,6 +23,9 @@ export const LED_HEX: Record<LedColor, string> = { red: '#FF3B30', yellow: '#FFC
  *  - servo: [GND (brown), +5V (red), signal (orange)]
  *  - bme280: [VIN, GND, SCL, SDA]
  *  - lcd: [GND, VCC, SDA, SCL] (its leads; the screen sits on the desk)
+ *  - buzzer: [leg, leg] (a passive piezo works either way round)
+ *  - ultrasonic: [VCC, TRIG, ECHO, GND], pir: [VCC, OUT, GND], relay: [VCC, GND, IN],
+ *    oled: [GND, VCC, SCL, SDA] (leads again)
  */
 export interface Placed {
   id: string
@@ -82,10 +85,10 @@ export function stripOf(id: string): string {
 
 // ---------- placing ----------
 
-export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1, pot: 1, ldr: 2, tmp36: 1, diode: 2, motor: 2, servo: 1, bme280: 1, lcd: 1 }
+export const LEGS_TO_CLICK: Record<PartKind, number> = { wire: 2, resistor: 2, led: 2, button: 1, npn: 1, pot: 1, ldr: 2, tmp36: 1, diode: 2, motor: 2, servo: 1, bme280: 1, lcd: 1, buzzer: 2, ultrasonic: 1, pir: 1, relay: 1, oled: 1 }
 
 /** Parts that sit in a few holes side by side in one row, and how many. */
-export const IN_A_ROW: Partial<Record<PartKind, number>> = { npn: 3, pot: 3, tmp36: 3, servo: 3, bme280: 4, lcd: 4 }
+export const IN_A_ROW: Partial<Record<PartKind, number>> = { npn: 3, pot: 3, tmp36: 3, servo: 3, bme280: 4, lcd: 4, ultrasonic: 4, pir: 3, relay: 3, oled: 4 }
 
 /** Holes a one-click part fills when its first leg goes in `id`; null if it doesn't fit. */
 export function expandLegs(kind: PartKind, id: string): string[] | null {
@@ -124,6 +127,7 @@ export function placementProblem(kind: PartKind, sofar: string[], id: string, pa
   if (sofar.length === 1) {
     if (kind === 'ldr' && pitchDistance(sofar[0], id) > 3.01) return 'The light sensor’s legs only reach a few holes apart. Pick a hole closer to the first leg.'
     if (kind === 'led' && pitchDistance(sofar[0], id) > 3.01) return 'An LED’s legs only reach a few holes apart. Pick a hole closer to the first leg.'
+    if (kind === 'buzzer' && Math.abs(pitchDistance(sofar[0], id) - 3) > .1) return 'The buzzer’s legs are stiff and three holes apart. Pick a hole three away from the first leg.'
     if (kind === 'diode' && pitchDistance(sofar[0], id) > 8.01) return 'A diode’s legs reach about 8 holes at most. Pick a hole closer to the first leg.'
     if (kind === 'resistor' && pitchDistance(sofar[0], id) > 8.01) return 'A resistor’s legs reach about 8 holes at most. Pick a hole closer to the first leg.'
   }
@@ -182,6 +186,11 @@ const TERMINALS: Record<Exclude<PartKind, 'wire'>, string[]> = {
   servo: ['gnd', 'vcc', 'sig'],
   bme280: ['vin', 'gnd', 'scl', 'sda'],
   lcd: ['gnd', 'vcc', 'sda', 'scl'],
+  buzzer: ['a', 'b'],
+  ultrasonic: ['vcc', 'trig', 'echo', 'gnd'],
+  pir: ['vcc', 'out', 'gnd'],
+  relay: ['vcc', 'gnd', 'in'],
+  oled: ['gnd', 'vcc', 'scl', 'sda'],
 }
 
 /** The leg (point id) behind a terminal of a placed part. */
@@ -286,7 +295,8 @@ function label(t: string, parts: Record<string, ExpectedPart>) {
   if (part?.kind === 'motor') return `one lead of ${l}`
   if (part?.kind === 'diode') return `${l}’s ${term === 'anode' ? 'plain end (anode)' : 'striped end (cathode)'}`
   if (part?.kind === 'servo') return `${l}’s ${term === 'gnd' ? 'brown wire (GND)' : term === 'vcc' ? 'red wire (+5V)' : 'orange wire (signal)'}`
-  if (part?.kind === 'bme280' || part?.kind === 'lcd') return `${l}’s ${term.toUpperCase()} pin`
+  if (part?.kind === 'buzzer') return `one leg of ${l}`
+  if (part && ['bme280', 'lcd', 'ultrasonic', 'pir', 'relay', 'oled'].includes(part.kind)) return `${l}’s ${term.toUpperCase()} pin`
   if (part?.kind === 'npn') return `${l}’s ${term === 'e' ? 'emitter (E, left leg)' : term === 'b' ? 'base (B, middle leg)' : 'collector (C, right leg)'}`
   switch (term) {
     case 'a': return `one end of ${l}`
@@ -314,6 +324,11 @@ const KIND_NAMES: Record<Exclude<PartKind, 'wire'>, [string, string]> = {
   servo: ['servo', 'servos'],
   bme280: ['BME280 sensor', 'BME280 sensors'],
   lcd: ['LCD screen', 'LCD screens'],
+  buzzer: ['buzzer', 'buzzers'],
+  ultrasonic: ['ultrasonic distance sensor', 'ultrasonic distance sensors'],
+  pir: ['PIR motion sensor', 'PIR motion sensors'],
+  relay: ['relay module', 'relay modules'],
+  oled: ['OLED screen', 'OLED screens'],
 }
 
 interface Candidate {
@@ -344,8 +359,8 @@ export function checkBuild(placed: Placed[], ch: Challenge, tryFlips = true): Ch
   // 2. Parts whose legs are shorted together by the strip they sit in.
   const net = netsOf(placed)
   for (const x of parts) {
-    if (['resistor', 'led', 'ldr', 'diode', 'motor'].includes(x.kind) && net(x.legs[0]) === net(x.legs[1])) {
-      const what = { led: 'the LED', ldr: 'the light sensor', diode: 'the diode', motor: 'the motor' }[x.kind as string] ?? 'a resistor'
+    if (['resistor', 'led', 'ldr', 'diode', 'motor', 'buzzer'].includes(x.kind) && net(x.legs[0]) === net(x.legs[1])) {
+      const what = { led: 'the LED', ldr: 'the light sensor', diode: 'the diode', motor: 'the motor', buzzer: 'the buzzer' }[x.kind as string] ?? 'a resistor'
       return fail([`Both legs of ${what} are connected to each other${stripOf(x.legs[0]) === stripOf(x.legs[1]) ? ' through the same breadboard column' : ''}, so current goes around it instead of through it. Move one leg to another column.`])
     }
   }
@@ -357,7 +372,7 @@ export function checkBuild(placed: Placed[], ch: Challenge, tryFlips = true): Ch
   for (const kind of Object.keys(KIND_NAMES)) {
     const exp = expectedByKind(kind)
     if (!exp.length) continue
-    const symmetric = kind === 'resistor' || kind === 'button' || kind === 'ldr' || kind === 'pot' || kind === 'motor'
+    const symmetric = kind === 'resistor' || kind === 'button' || kind === 'ldr' || kind === 'pot' || kind === 'motor' || kind === 'buzzer'
     const next: typeof mappings = []
     for (const m of mappings) {
       for (const perm of permutations(byKind(kind))) {
@@ -488,6 +503,7 @@ export function shapeProblem(part: Placed, legs: (string | null)[], others: Plac
   if (part.kind !== 'wire' && ls.some((l) => l.startsWith('uno:'))) return 'Only wires plug into the Arduino’s headers.'
   if (part.kind === 'button' && !sameLegs(expandLegs('button', ls[0]), ls)) return 'A button has to straddle the middle gap.'
   if (IN_A_ROW[part.kind] && !sameLegs(expandLegs(part.kind, ls[0]), ls) && !sameLegs(expandLegs(part.kind, ls[ls.length - 1]), [...ls].reverse())) return 'This part needs its holes side by side in one row.'
+  if (part.kind === 'buzzer' && Math.abs(pitchDistance(ls[0], ls[1]) - 3) > .1) return 'The buzzer’s legs are three holes apart.'
   if ((part.kind === 'led' || part.kind === 'ldr') && pitchDistance(ls[0], ls[1]) > 3.01) return 'Those legs would be too far apart.'
   if ((part.kind === 'resistor' || part.kind === 'diode') && pitchDistance(ls[0], ls[1]) > 8.01) return 'Those legs would be too far apart.'
   return null

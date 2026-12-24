@@ -3,32 +3,9 @@
  * something to do (answer, build, run or code), a Check, hints and a solution.
  */
 
-export interface CodeCheck {
-  /** Tested against the code with comments removed. */
-  re: RegExp
-  /** Pass when the pattern is NOT found. */
-  not?: boolean
-  /** Shown when this check fails. */
-  hint: string
-}
-
-export type Task =
-  | { kind: 'quiz'; q: string; options: string[]; answer: number; why: string }
-  /** Wire the project's circuit from the parts tray. */
-  | { kind: 'build' }
-  /** Press Run and see it work. press: the button must be pressed while it runs. */
-  | { kind: 'run'; press?: boolean }
-  /** Change the code so every check passes, then run it. */
-  | { kind: 'code'; checks: CodeCheck[] }
-
-export interface StepTask {
-  instructions: string[]
-  task: Task
-  hints?: string[]
-  /** Full code that passes a code task. */
-  solution?: string
-}
-
+export type { CodeCheck, StepTask, Task } from './taskhelpers'
+import { build, quiz, run, type CodeCheck, type StepTask, type Task } from './taskhelpers'
+import { KIT_TASKS } from './kittasks'
 import { FADER_SKETCH } from './fader'
 import { DIMMER_SKETCH } from './dimmer'
 import { NIGHT_SKETCH } from './nightlight'
@@ -43,23 +20,6 @@ import { SHIFT_SKETCH } from './shiftreg'
 import { PI_ALARM_SKETCH } from './pialarm'
 import { PI_REACTION_SKETCH } from './pireaction'
 
-const build = (what: string, hints: string[] = []): StepTask => ({
-  instructions: [what, 'Use the placement guide if you need a starting layout, then check your circuit.'],
-  task: { kind: 'build' },
-  hints: ['Drag a part from the tray onto the breadboard, or click it and then click the holes.', 'Click any hole to light up everything joined to it. Use it to follow each path from a pin to GND.', ...hints],
-})
-
-const run = (what: string, press = false): StepTask => ({
-  instructions: ['Press Run to start the program.', what],
-  task: { kind: 'run', press },
-  hints: press ? ['Hold the button in the picture (or the Hold button under it) while the sketch runs.'] : ['If the program stops, check the message below the code. You can use Reset to restore the starter code.'],
-})
-
-const quiz = (q: string, options: string[], answer: number, why: string): StepTask => ({
-  instructions: ['Read the step, then answer the question.'],
-  task: { kind: 'quiz', q, options, answer, why },
-})
-
 const stripComments = (code: string) => code.replace(/\/\/[^\n]*/g, '').replace(/(^|\s)#(?!include)[^\n]*/g, '$1')
 
 export function failedCheck(task: Extract<Task, { kind: 'code' }>, code: string): CodeCheck | null {
@@ -68,6 +28,7 @@ export function failedCheck(task: Extract<Task, { kind: 'code' }>, code: string)
 }
 
 export const TASKS: Record<string, StepTask[]> = {
+  ...KIT_TASKS,
   'blink-led': [
     quiz('Which LED leg goes towards the + side of the circuit?', ['The long leg (anode)', 'The short leg (cathode)', 'Either, it does not matter'], 0, 'The long leg faces the positive side. The short leg connects back to ground.'),
     quiz('Which resistor gives about 14 mA through this LED?', ['22 Ω', '220 Ω', '10 kΩ'], 1, '3 V ÷ 220 Ω gives 0.0136 A, or about 14 mA. The 22 Ω resistor would let too much current through.'),

@@ -73,7 +73,7 @@ void loop(){ n++; n += 2; if (n > 10) n = 0; else if (n == 3) digitalWrite(LED_B
   })
 
   it('says when a feature is not supported yet', () => {
-    expect(errorOf('String s; void setup(){} void loop(){}').message).toContain('String')
+    expect(errorOf('struct S; void setup(){} void loop(){}').message).toContain('struct')
     expect(errorOf('void setup(){ Serial.Println(1); } void loop(){}').message).toContain('Serial.println')
     expect(errorOf('void setup(){ int x = "hi"; } void loop(){}').message).toContain('text')
   })

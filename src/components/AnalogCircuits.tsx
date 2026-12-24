@@ -12,6 +12,10 @@ export interface Look {
   humidity: number
   /** air pressure in hPa, for a BME280 */
   pressure: number
+  /** cm to the nearest object, for an ultrasonic sensor */
+  distance: number
+  /** Someone is moving in front of a PIR sensor. */
+  motion: boolean
 }
 
 /** 5V and GND from the Uno's bottom header to the bottom power rails. */

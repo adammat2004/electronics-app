@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, Check, ChevronRight, CircuitBoard, Clock3 } from 'lucide-react'
 import { CONCEPTS, projectProgress, projectsFor, relatedConcepts, type Concept } from '../content/path'
 import { activeTrack, trackHref, unitOf } from '../content/tracks'
+import { PlatformIcon } from './ProjectCard'
 import { useProgress } from '../state/progress'
 
 export default function LessonSpace({ concept, children }: { concept: Concept; children: ReactNode }) {
@@ -43,7 +44,7 @@ export default function LessonSpace({ concept, children }: { concept: Concept; c
             <span className="eyebrow">{done ? 'Completed project' : started ? `Project · Step ${step + 1} of ${project.steps}` : 'Put it into practice'}</span>
             <h2>{project.title}</h2>
             <p>{project.blurb}</p>
-            <div className="card-bottom"><span><CircuitBoard />{project.platform}</span><span><Clock3 />{project.minutes} min</span></div>
+            <div className="card-bottom"><span><PlatformIcon platform={project.platform} />{project.platform}</span><span><Clock3 />{project.minutes} min</span></div>
             <Link to={project.href} className="btn btn-primary" aria-label={`${action} ${project.title}`}>
               {done ? 'Review project' : started ? 'Return to project' : 'Start project'} <ArrowRight size={16} />
             </Link>

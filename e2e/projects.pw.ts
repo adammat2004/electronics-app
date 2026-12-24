@@ -70,6 +70,44 @@ async function useInput(page: Page, id: string, coding: boolean) {
       }
       break
     }
+    case 'parking-sensor':
+      await slider.press('Home')
+      break
+    case 'security-light': {
+      const walk = page.getByLabel('Someone is walking past')
+      await slider.press(coding ? 'End' : 'Home')
+      await walk.check()
+      await page.waitForTimeout(coding ? 400 : 200)
+      await walk.uncheck()
+      if (coding) {
+        await slider.press('Home')
+        await walk.check()
+      } else await expect(page.locator('.ide-serial')).toContainText('lamp off', { timeout: 9000 })
+      break
+    }
+    case 'turntable':
+      await expect(page.locator('.ide-serial')).toContainText(coding ? 'Photo 1\nPhoto 2\nPhoto 3\nPhoto 4\nPhoto 5\nPhoto 6\nPhoto 7\nPhoto 8\nPhoto 1' : 'Photo 3', { timeout: 20_000 })
+      break
+    case 'rover':
+      await expect(page.getByRole('button', { name: /Next step|Finish project/ })).toBeVisible({ timeout: 40_000 })
+      break
+    case 'oled-gauge':
+      await slider.press('End')
+      break
+    case 'wifi-lamp': {
+      const output = page.frameLocator('.browser-frame').locator('body')
+      await expect(output).toContainText('The lamp is OFF', { timeout: 15_000 })
+      if (coding) {
+        await page.getByLabel('Page path').fill('/temp')
+        await page.getByRole('button', { name: 'Refresh' }).click()
+        await expect(output).toHaveText(/^\d+\.\d$/)
+      } else {
+        await output.getByRole('link', { name: 'Turn on' }).click()
+        await expect(output).toContainText('The lamp is ON')
+        await output.getByRole('link', { name: 'Turn off' }).click()
+      }
+      break
+    }
   }
 }
 
@@ -106,7 +144,7 @@ for (const [id, tasks] of Object.entries(TASKS)) {
             break
           case 'run':
             await button('Run').click()
-            if (task.press || ['dimmer','thermometer','night-light','fan','servo-dial','weather','pi-dashboard'].includes(id)) {
+            if (task.press || ['dimmer','thermometer','night-light','fan','servo-dial','weather','pi-dashboard','parking-sensor','security-light','oled-gauge','wifi-lamp'].includes(id)) {
               await expect(button('Next step')).toHaveCount(0)
             }
             await useInput(page, id, false)

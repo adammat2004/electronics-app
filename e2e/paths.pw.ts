@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { button, check, completeLesson, finish, next, pick, slide } from './helpers'
 
 test.describe.configure({ mode: 'parallel' })
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const pick = (page: Page, name: string, value: string) => page.getByRole('combobox', { name, exact: true }).selectOption(value)
-const slide = (page: Page, name: string, value: string) => page.getByRole('slider', { name, exact: true }).fill(value)
 
 test('choose a career path, finish its first lesson and carry on', async ({ page }) => {
   await page.goto('/')
@@ -23,7 +21,7 @@ test('choose a career path, finish its first lesson and carry on', async ({ page
   await expect(page.locator('.spotlight h2')).toHaveText('Series and parallel circuits')
   await expect(page.getByRole('heading', { name: 'Coming up in Electrical engineer' })).toBeVisible()
   await page.locator('.progress-panel').getByRole('link', { name: 'View your path' }).click()
-  await expect(page.getByText('1 of 29 finished')).toBeVisible()
+  await expect(page.getByText('1 of 50 finished')).toBeVisible()
   await expect(page.getByText('This is your current path')).toBeVisible()
   // The old address still works.
   await page.goto('/#/path')
@@ -132,39 +130,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
   },
 }
 
-for (const [id, run] of Object.entries(LESSONS)) {
-  test(`complete the ${id} lesson`, async ({ page }) => {
-    const errors: string[] = []
-    page.on('pageerror', e => errors.push(e.message))
-    await page.goto('/#/theory/' + id)
-    await expect(button(page, 'Finish the experiments first')).toBeDisabled()
-    await run(page)
-    await expect(page.locator('.try-goals li:not(.met)')).toHaveCount(0)
-    const questions = page.locator('fieldset')
-    for (let i = 0; i < await questions.count(); i++) {
-      const options = questions.nth(i).getByRole('button')
-      for (let k = 0; k < await options.count(); k++) {
-        await options.nth(k).click()
-        if ((await questions.nth(i).getByRole('status').textContent())!.startsWith('Correct')) break
-      }
-    }
-    await button(page, 'Mark lesson complete').click()
-    await expect(page.locator('.next-up')).toBeVisible()
-    expect(errors).toEqual([])
-  })
-}
-
-async function check(page: Page) { await page.locator('.step-actions').getByText('Check result').click() }
-async function next(page: Page) {
-  await check(page)
-  await page.locator('.step-actions').getByText('Next step').click()
-}
-async function finish(page: Page) {
-  await check(page)
-  await button(page, 'Finish project').click()
-  await page.reload()
-  await expect(page.getByText('Project complete.')).toBeVisible()
-}
+for (const [id, run] of Object.entries(LESSONS)) test(`complete the ${id} lesson`, ({ page }) => completeLesson(page, id, run))
 
 test('predict every value in the loaded divider', async ({ page }) => {
   await page.goto('/#/projects/circuit-analysis')
