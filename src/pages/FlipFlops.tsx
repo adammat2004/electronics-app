@@ -44,7 +44,7 @@ export default function FlipFlops() {
       ['Connect D to the opposite of Q and pulse the clock 4 times. Q runs at half the speed.', toggle && pulses >= 4],
     ]}>
       <Plot x={[0, 15]} y={[0, 3]} xTicks={[[0, 'Earlier'], [15, 'Now']]} yTicks={[[.35, 'Q'], [1.35, 'clk'], [2.35, 'D']]} label={`Timing diagram. D is ${+(toggle ? !q : d)}, Q is ${+q}.`}
-        lines={[{ label: 'D, the input', color: '#a99bff', points: line(x => x.d, 2.1) }, { label: 'Clock', color: '#fbbe68', points: line(x => x.clk, 1.1) }, { label: 'Q, the stored bit', color: '#50efc7', points: line(x => x.q, .1) }]} />
+        lines={[{ label: 'D, the input', color: '#7fa0ff', points: line(x => x.d, 2.1) }, { label: 'Clock', color: '#fbbe68', points: line(x => x.clk, 1.1) }, { label: 'Q, the stored bit', color: '#50efc7', points: line(x => x.q, .1) }]} />
       <div className="switch-row">
         <button type="button" aria-pressed={toggle ? !q : d} disabled={toggle} onClick={flipD} aria-label={`D is ${+d}`}><b>{+(toggle ? !q : d)}</b>D</button>
         <button type="button" onClick={clock}><b>⎍</b>Pulse the clock</button>

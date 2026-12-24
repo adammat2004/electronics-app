@@ -14,7 +14,7 @@ const SEG_WIRES: { pin: number; seg: string; to: [row: 'a' | 'j', col: number]; 
   { pin: 5, seg: 'c', to: ['j', 19], color: '#F0B90B' },
   { pin: 6, seg: 'd', to: ['j', 17], color: '#3A9A47' },
   { pin: 7, seg: 'e', to: ['j', 16], color: '#2F6FD0' },
-  { pin: 8, seg: 'f', to: ['a', 17], color: '#7C5CFC' },
+  { pin: 8, seg: 'f', to: ['a', 17], color: '#0b37c4' },
   { pin: 9, seg: 'g', to: ['a', 16], color: '#9AA1AC' },
 ]
 

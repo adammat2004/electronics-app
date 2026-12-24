@@ -32,7 +32,7 @@ export default function Rectifiers() {
       ['Add a capacitor so the ripple is under 1 V at 100 mA.', rectifier !== 'none' && load === 100 && s.ripple < 1],
     ]}>
       <Scope min={-15} max={15} seconds={.04} label={`9 volt AC input and the output after ${rectifier === 'none' ? 'no rectifier' : rectifier === 'half' ? 'one diode' : 'a bridge rectifier'}. Output from ${s.raw.min.toFixed(1)} to ${s.raw.max.toFixed(1)} volts.`}
-        traces={[{ label: 'AC in', color: '#8f8bb8', points: s.samples.map(p => ({ t: p.t, v: p.ac })) }, { label: 'Output', color: '#50efc7', points: s.samples.map(p => ({ t: p.t, v: p.raw })) }]} />
+        traces={[{ label: 'AC in', color: '#9fb4e8', points: s.samples.map(p => ({ t: p.t, v: p.ac })) }, { label: 'Output', color: '#50efc7', points: s.samples.map(p => ({ t: p.t, v: p.raw })) }]} />
       <div className="lab-controls">
         <Pick label="Rectifier" value={rectifier} options={[['none', 'None'], ['half', 'One diode (half-wave)'], ['bridge', 'Four diodes (bridge)']] as const} onChange={v => { setRectifier(v); if (v === 'none') setCapacitance(0) }} />
         <label>Smoothing capacitor<select value={capacitance} disabled={rectifier === 'none'} onChange={e => setCapacitance(Number(e.target.value))}>

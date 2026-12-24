@@ -17,7 +17,7 @@ function Blocks({ s, chip }: { s: SupplySettings; chip: number }) {
   return <svg className="lab-diagram" viewBox="0 0 640 116" role="img" aria-label={blocks.map(([a, b]) => `${a}: ${b}`).join(', ')}>
     <path d="M30 52H610" stroke="#343d61" strokeWidth="3" />
     {blocks.map(([name, value, on], i) => <g key={name} transform={`translate(${12 + i * 126} 18)`}>
-      <rect width="112" height="68" rx="10" fill={!on ? '#fff' : name === 'Regulator' && chip > 125 ? '#fbdcd5' : '#ece8ff'} stroke={on ? '#6046e8' : '#9aa1b8'} strokeWidth="2" strokeDasharray={on ? undefined : '5 4'} />
+      <rect width="112" height="68" rx="10" fill={!on ? '#fff' : name === 'Regulator' && chip > 125 ? '#fbdcd5' : '#e8eefd'} stroke={on ? '#0b37c4' : '#9aa1b8'} strokeWidth="2" strokeDasharray={on ? undefined : '5 4'} />
       <text x="56" y="28" textAnchor="middle" style={{ fontSize: 13, fontWeight: 500 }}>{name}</text><text x="56" y="50" textAnchor="middle">{value}</text>
     </g>)}
     {s.regulator !== 'none' && <text x="446" y="106" textAnchor="middle" style={{ fill: chip > 125 ? '#b42318' : undefined }}>{chip.toFixed(0)} °C</text>}
@@ -32,7 +32,7 @@ export default function PowerSupply() {
   const steps: Experiment[] = [
     {
       title: 'Block the negative half',
-      body: 'A sealed adapter gives 9 V AC. The purple trace on the scope swings from +12.7 V to −12.7 V, 50 times a second. A diode only conducts one way.',
+      body: 'A sealed adapter gives 9 V AC. The pale blue trace on the scope swings from +12.7 V to −12.7 V, 50 times a second. A diode only conducts one way.',
       task: 'Fit a single diode as the rectifier. Look at the gaps it leaves in the green output.',
       hint: 'Use the Rectifier menu. The output should never go below zero.',
       error: s.rectifier === 'none' ? 'The output still goes negative. Fit a diode.' : s.rectifier === 'bridge' ? 'That’s the next step. Try the single diode first.' : null,
@@ -84,7 +84,7 @@ export default function PowerSupply() {
   </>}>
     <Blocks s={s} chip={m.chip} />
     <Scope min={-15} max={15} seconds={.04} label={`Oscilloscope. AC input, raw supply from ${m.raw.min.toFixed(1)} to ${m.raw.max.toFixed(1)} volts, output from ${m.out.min.toFixed(1)} to ${m.out.max.toFixed(1)} volts.`} traces={[
-      { label: 'AC in', color: '#8f8bb8', points: m.samples.map(p => ({ t: p.t, v: p.ac })) },
+      { label: 'AC in', color: '#9fb4e8', points: m.samples.map(p => ({ t: p.t, v: p.ac })) },
       ...(regulated ? [{ label: 'Raw', color: '#fbbe68', points: m.samples.map(p => ({ t: p.t, v: p.raw })) }] : []),
       { label: 'Output', color: '#50efc7', points: m.samples.map(p => ({ t: p.t, v: p.out })) },
     ]} />

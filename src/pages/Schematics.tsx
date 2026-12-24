@@ -81,8 +81,8 @@ export default function Schematics() {
             role: 'button', tabIndex: 0, 'aria-pressed': on, 'aria-label': `Point ${s.id}`, onClick: flip,
             onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip() } },
           })}>
-            <circle r="13" fill={given ? '#0c7a58' : on ? '#6046e8' : 'white'} stroke={given ? '#0c7a58' : '#6046e8'} strokeWidth="2.5" />
-            <text y="5" textAnchor="middle" style={{ fill: given || on ? 'white' : '#4c33c8', fontSize: 13 }}>{s.id}</text>
+            <circle r="13" fill={given ? '#0c7a58' : on ? '#0b37c4' : 'white'} stroke={given ? '#0c7a58' : '#0b37c4'} strokeWidth="2.5" />
+            <text y="5" textAnchor="middle" style={{ fill: given || on ? 'white' : '#082b9c', fontSize: 13 }}>{s.id}</text>
           </g>
         })}
       </svg>

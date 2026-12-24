@@ -44,7 +44,7 @@ export default function Kirchhoff() {
         <text x="220" y="36" textAnchor="middle">R₁ {ohmsText(r1)}</text><text x="220" y="96" textAnchor="middle">{v1.toFixed(2)} V drop</text>
         <text x="354" y="157" textAnchor="end">R₂ {ohmsText(r2)}</text><text x="354" y="178" textAnchor="end">{i2.toFixed(2)} mA</text>
         <text x="514" y="157" textAnchor="end">R₃ {ohmsText(r3)}</text><text x="514" y="178" textAnchor="end">{i3.toFixed(2)} mA</text>
-        <text x="380" y="38" textAnchor="middle" style={{ fill: '#4c33c8' }}>Junction {node.toFixed(2)} V</text>
+        <text x="380" y="38" textAnchor="middle" style={{ fill: '#082b9c' }}>Junction {node.toFixed(2)} V</text>
         <text x="240" y="298" textAnchor="middle">Ground, 0 V</text>
       </svg>
       <div className="lab-controls">

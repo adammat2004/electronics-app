@@ -72,7 +72,8 @@ export default function Layout() {
         }
       }}>
         <div className="header-inner">
-          <Link to="/" className="brand"><img src="/favicon.svg" width="36" height="36" alt="" />Spark Lab</Link>
+          <Link to="/" className="brand"><img src="/favicon.svg" width="34" height="34" alt="" />Spark Lab</Link>
+          <span className="brand-tag">Electronics Learning App</span>
           <nav id="navigation" className={`nav${open ? ' open' : ''}`} aria-label="Main">
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/paths">Paths</NavLink>

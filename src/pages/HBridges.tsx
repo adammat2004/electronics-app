@@ -40,7 +40,7 @@ export default function HBridges() {
         {short && <path d={tl && bl ? 'M120 24V246' : 'M360 24V246'} stroke="#e5484d" strokeWidth="9" opacity=".5" />}
         {sw(120, 70, 0)}{sw(360, 70, 1)}{sw(120, 200, 2)}{sw(360, 200, 3)}
         <circle cx="240" cy="135" r="40" fill={short ? '#fbdcd5' : '#fff'} stroke={WIRE} strokeWidth="4" />
-        {(forward || reverse) ? <path className="spin" style={{ animationDirection: reverse ? 'reverse' : undefined, transformOrigin: '240px 135px' }} d="M240 109A26 26 0 1 1 214 135M233 101L243 109L233 118" fill="none" stroke="#6046e8" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /> : <text x="240" y="142" textAnchor="middle" style={{ fontSize: 22 }}>M</text>}
+        {(forward || reverse) ? <path className="spin" style={{ animationDirection: reverse ? 'reverse' : undefined, transformOrigin: '240px 135px' }} d="M240 109A26 26 0 1 1 214 135M233 101L243 109L233 118" fill="none" stroke="#0b37c4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /> : <text x="240" y="142" textAnchor="middle" style={{ fontSize: 22 }}>M</text>}
         <text x="52" y="30" textAnchor="end">+</text><text x="52" y="252" textAnchor="end">−</text>
       </svg>
       <div className="switch-row">{['Top left', 'Top right', 'Bottom left', 'Bottom right'].map((n, i) => <button key={n} type="button" aria-pressed={s[i]} aria-label={`S${i + 1}, ${n.toLowerCase()}`} onClick={() => setS(s.map((v, k) => k === i ? !v : v))}><b>S{i + 1}</b>{s[i] ? 'Closed' : 'Open'}</button>)}</div>

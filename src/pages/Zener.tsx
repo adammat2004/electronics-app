@@ -37,12 +37,12 @@ export default function Zener() {
         <Wire mA={r.zenerCurrent} d="M360 55V110" /><Wire mA={r.loadCurrent} d="M360 55H510V110" />
         <Wire mA={r.zenerCurrent} d="M360 190V235" /><Wire mA={r.loadCurrent} d="M510 190V235H360" /><Wire mA={r.zenerCurrent + r.loadCurrent} d="M360 235H90V185" />
         {hot && <circle cx="360" cy="150" r="38" fill="#ff3b30" opacity=".3" />}
-        <Sym kind="battery" x={90} y={145} rot={90} /><Sym kind="resistor" x={210} y={55} /><Sym kind="zener" x={360} y={150} rot={270} color={r.holding ? '#6046e8' : undefined} /><Sym kind="resistor" x={510} y={150} rot={90} />
+        <Sym kind="battery" x={90} y={145} rot={90} /><Sym kind="resistor" x={210} y={55} /><Sym kind="zener" x={360} y={150} rot={270} color={r.holding ? '#0b37c4' : undefined} /><Sym kind="resistor" x={510} y={150} rot={90} />
         <Dot x={360} y={55} /><Dot x={360} y={235} />
         <text x="120" y="150">{input} V</text><text x="210" y="90" textAnchor="middle">{ohmsText(series)}</text>
         <text x="332" y="146" textAnchor="end">5.1 V Zener</text><text x="332" y="167" textAnchor="end">{r.zenerCurrent.toFixed(1)} mA</text>
         <text x="484" y="146" textAnchor="end">Load</text><text x="484" y="167" textAnchor="end">{r.loadCurrent.toFixed(1)} mA</text>
-        <text x="510" y="38" textAnchor="middle" style={{ fill: '#4c33c8' }}>{r.output.toFixed(2)} V out</text>
+        <text x="510" y="38" textAnchor="middle" style={{ fill: '#082b9c' }}>{r.output.toFixed(2)} V out</text>
       </svg>
       <div className="lab-controls">
         <Slide label="Input" value={input} min={3} max={15} unit="V" onChange={setInput} />

@@ -47,7 +47,7 @@ export default function Search() {
   return (
     <>
       <button className="search-trigger" type="button" onClick={show} aria-label="Search projects, lessons and parts">
-        <SearchIcon size={18} /><span>Search</span><kbd>{mac ? '⌘ K' : 'Ctrl K'}</kbd>
+        <SearchIcon size={18} /><span>Search lessons, projects, parts…</span><kbd>{mac ? '⌘ K' : 'Ctrl K'}</kbd>
       </button>
       <dialog className="search-dialog" aria-label="Search Spark Lab" ref={dialog} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close() }}>
         <div role="search">

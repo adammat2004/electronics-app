@@ -94,9 +94,9 @@ export default function Capacitors() {
           <text x={W} y={H - 0.632 * H - 5} textAnchor="end" fontSize="12" fill="#9A5B00" fontWeight="700">63% after 1τ</text>
           <text x="-8" y="4" textAnchor="end" fontSize="12" fill="#4A5361">5 V</text>
           <text x="-8" y={H + 4} textAnchor="end" fontSize="12" fill="#4A5361">0 V</text>
-          <path d={curve} fill="none" stroke="#7C5CFC" strokeWidth="3" opacity={charging ? 1 : 0.35} />
-          {charging && v0 === 0 && <circle cx={Math.min(t / tau / 5, 1) * W} cy={H - pct * H} r="7" fill="#7C5CFC" />}
-          <rect x={W + 8} y={H - pct * H} width="10" height={pct * H} fill="#7C5CFC" opacity="0.5" />
+          <path d={curve} fill="none" stroke="#0b37c4" strokeWidth="3" opacity={charging ? 1 : 0.35} />
+          {charging && v0 === 0 && <circle cx={Math.min(t / tau / 5, 1) * W} cy={H - pct * H} r="7" fill="#0b37c4" />}
+          <rect x={W + 8} y={H - pct * H} width="10" height={pct * H} fill="#0b37c4" opacity="0.5" />
         </svg>
         <dl className="lab-metrics" aria-live="polite">
           <div><dt>τ = R × C</dt><dd>{tau < 1 ? `${(tau * 1000).toFixed(0)} ms` : `${tau.toFixed(1)} s`}</dd></div>

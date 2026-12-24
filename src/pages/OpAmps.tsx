@@ -51,7 +51,7 @@ export default function OpAmps() {
       </svg>
       <Plot x={[0, 100]} y={[0, 10]} xTicks={[[0, '0'], [50, '50'], [100, '100 mV in']]} yTicks={[[0, '0 V'], [5, '5 V'], [10, '10 V']]} label={`Output against input. The output flattens at the ${supply} volt supply.`}
         lines={[{ label: 'Output', color: '#50efc7', points: curve(0, 100, v => clamp(v / 1000 * gain, 0, supply)) }]}>
-        {(sx, sy) => <circle cx={sx(mV)} cy={sy(out)} r="8" fill={clipped ? '#ff6b5e' : '#fbbe68'} stroke="#171932" strokeWidth="2.5" />}
+        {(sx, sy) => <circle cx={sx(mV)} cy={sy(out)} r="8" fill={clipped ? '#ff6b5e' : '#fbbe68'} stroke="#10131f" strokeWidth="2.5" />}
       </Plot>
       <div className="lab-controls">
         <Slide label="Sensor signal" value={mV} min={0} max={100} step={5} unit="mV" onChange={setMV} />
