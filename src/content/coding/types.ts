@@ -7,6 +7,9 @@ import type { Question } from '../../components/Quiz'
  */
 export type Block = string | { code: string } | { tip: string }
 
+/** fade: LED on pin 9. button: LED on 13, button on 2. dial: knob on A0, LED on 9. pi: LED on GPIO17, button on GPIO2. */
+export type Rig = 'fade' | 'button' | 'dial' | 'pi'
+
 export interface Exercise {
   /** What to do, in order. */
   task: string[]
@@ -16,6 +19,8 @@ export interface Exercise {
   tests: CodeTest[]
   /** Show an Arduino with an LED on pin 13. */
   led?: boolean
+  /** Or a different circuit to go with the code. */
+  rig?: Rig
   /** Said when it works. */
   well: string
 }
@@ -36,7 +41,7 @@ export interface CodeLessonContent {
   real: Block[]
 }
 
-export interface CodeStep extends Omit<Exercise, 'starter' | 'led'> {
+export interface CodeStep extends Omit<Exercise, 'starter' | 'led' | 'rig'> {
   title: string
   text: Block[]
 }

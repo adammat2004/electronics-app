@@ -7,7 +7,6 @@ import { CROSSING_SKETCH } from './crossing'
 import { SHIFT_SKETCH } from './shiftreg'
 import { PI_ALARM_SKETCH } from './pialarm'
 import { PI_REACTION_SKETCH } from './pireaction'
-import { TASKS } from './tasks'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -53,16 +52,12 @@ function python(id: string, src: string, presses: [number, number][], ms: number
 }
 
 const measure = (evidence: Evidence, serial = '') => ({ evidence, inputChanged: false, serial, lcdText: '' })
-const solution = (id: string) => TASKS[id].at(-1)!.solution!
 
 describe('new projects run in the simulator', () => {
   it('buzzer counter counts presses and beeps', () => {
     const { evidence, error } = arduino('buzzer-counter', BUZZER_COUNTER_SKETCH, [[100, 200], [800, 900]], 1500)
     expect(error).toBeNull()
-    expect(remainingTask('buzzer-counter', false, measure(evidence))).toBeNull()
-    expect(remainingTask('buzzer-counter', true, measure(evidence))).not.toBeNull()
-    const better = arduino('buzzer-counter', solution('buzzer-counter'), [[100, 200], [800, 900]], 1500)
-    expect(remainingTask('buzzer-counter', true, measure(better.evidence))).toBeNull()
+    expect(remainingTask('buzzer-counter', measure(evidence))).toBeNull()
   })
 
   it('crossing waits for the button, then runs amber and red', () => {
@@ -70,18 +65,14 @@ describe('new projects run in the simulator', () => {
     expect(idle.evidence.amber).toBeFalsy()
     const { evidence, error } = arduino('crossing', CROSSING_SKETCH, [[500, 700]], 6000)
     expect(error).toBeNull()
-    expect(remainingTask('crossing', false, measure(evidence))).toBeNull()
-    const uk = arduino('crossing', solution('crossing'), [[500, 700]], 12000)
-    expect(remainingTask('crossing', true, measure(uk.evidence))).toBeNull()
+    expect(remainingTask('crossing', measure(evidence))).toBeNull()
   })
 
   it('shift register counts, and the chaser walks one bit', () => {
     const { evidence, pins, error } = arduino('shift-register', SHIFT_SKETCH, [], 1100)
     expect(error).toBeNull()
     expect(pins[11].shift).toBe(4)
-    expect(remainingTask('shift-register', false, measure(evidence))).toBeNull()
-    const chase = arduino('shift-register', solution('shift-register'), [], 1000)
-    expect(remainingTask('shift-register', true, measure(chase.evidence))).toBeNull()
+    expect(remainingTask('shift-register', measure(evidence))).toBeNull()
   })
 
   it('pi reaction game plays three rounds', () => {
@@ -89,8 +80,6 @@ describe('new projects run in the simulator', () => {
     const { out, error } = python('pi-reaction', PI_REACTION_SKETCH, presses, 16000)
     expect(error).toBeNull()
     expect(out).toMatch(/Best: \d+ ms/)
-    const avg = python('pi-reaction', solution('pi-reaction'), presses, 16000)
-    expect(avg.out).toMatch(/Average: \d+ ms/)
   })
 
   it('pi alarm arms, sounds and re-arms', () => {
@@ -98,9 +87,6 @@ describe('new projects run in the simulator', () => {
     expect(error).toBeNull()
     expect(out).toContain('Armed')
     expect(evidence.buzz).toBe(true)
-    expect(remainingTask('pi-alarm', false, measure(evidence, out))).toBeNull()
-    const warn = python('pi-alarm', solution('pi-alarm'), [[4000, 9000]], 10000)
-    expect(warn.error).toBeNull()
-    expect(remainingTask('pi-alarm', true, measure(warn.evidence, warn.out))).toBeNull()
+    expect(remainingTask('pi-alarm', measure(evidence, out))).toBeNull()
   })
 })

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import LevelEyebrow from '../components/LevelEyebrow'
-import LessonEnd from '../components/LessonEnd'
+import Lesson from '../components/Lesson'
+import { Metrics, Pick, Prose, TryIt } from '../components/LessonKit'
+import { ohmsOptions } from '../content/format'
 import type { Question } from '../components/Quiz'
-import '../labs/labs.css'
 
-const LESSON_ID = 'power'
+const ID = 'power'
 
 const QUIZ: Question[] = [
   { text: 'A motor runs on 5 V and draws 0.4 A. How much power is that?', opts: ['2 W', '12.5 W', '0.08 W'], right: 0, why: 'P = V × I = 5 × 0.4 = 2 watts.' },
@@ -21,85 +21,59 @@ const BATTERIES = [
   { name: 'USB power bank (5 V)', v: 5, mah: 10000 },
 ]
 
+const PARTS = [[0, 'Just the LED'], [45, 'LED and Arduino Uno (about 45 mA)'], [600, 'LED and Raspberry Pi 4 (about 600 mA)']] as const
+
 export default function Power() {
-  const [ohms, setOhms] = useState(220)
-  const [battery, setBattery] = useState(2)
-  const [extra, setExtra] = useState(0)
+  const [ohms, setOhms] = useState(1000)
+  const [battery, setBattery] = useState(0)
+  const [extra, setExtra] = useState<number>(0)
   // An LED on 5 V: about 2 V across the LED, the rest across the resistor.
-  const vr = 3
-  const i = vr / ohms
-  const pr = vr * i
-  const pLed = 2 * i
-  const hot = pr > 0.25
-  const warm = pr > 0.125
+  const mA = 3000 / ohms
+  const mW = 3 * mA
+  const hot = mW > 250
+  const warm = mW > 125
   const b = BATTERIES[battery]
-  const totalMa = i * 1000 + extra
+  const totalMa = mA + extra
   const hours = b.mah / totalMa
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Power and watts</h1>
-        <p className="lead">Voltage is the push, current is the flow. Multiply them and you get power: how fast energy is used. It tells you how hot a part gets and how long a battery lasts.</p>
+  return <Lesson id={ID} goals={4} quiz={QUIZ} lead="Voltage is the push, current is the flow. Multiply them and you get power: how fast energy is used. It tells you how hot a part gets and how long a battery lasts.">
+    <Prose>
+      <h2>P = V × I</h2>
+      <p>Power is measured in <strong>watts</strong> (W). One volt pushing one amp is one watt. An LED uses a few hundredths of a watt; a Raspberry Pi uses 3 to 7 W; a kettle 2,000 W.</p>
+      <p>Every part has a power limit. Most breadboard resistors are rated <strong>¼ W</strong>, which is 250 mW. Push more through them and the energy has to go somewhere: it turns into heat, and the resistor gets hot, changes colour and can burn.</p>
+      <div className="tip">Combine with Ohm’s law and you get two handy versions: P = I² × R and P = V² ÷ R.</div>
+    </Prose>
+    <TryIt lesson={ID} title="How hot is that resistor?" goals={[
+      ['Burn the resistor: push it past 250 mW.', hot],
+      ['Make the LED as bright as you can at 20 mA or less.', ohms === 220],
+    ]}>
+      <p>An LED on a 5 V pin. The LED takes about 2 V, so the resistor has 3 V across it.</p>
+      <div className="lab-controls"><Pick label="Resistor" value={ohms} options={ohmsOptions(RESISTORS)} onChange={setOhms} /></div>
+      <svg viewBox="0 0 400 90" role="img" aria-label={`A ${ohms} ohm resistor using ${mW.toFixed(0)} milliwatts. ${hot ? 'Too hot: it will burn.' : warm ? 'Warm.' : 'Cool.'}`} style={{ width: '100%', maxWidth: 420, margin: '0 auto' }}>
+        <line x1="20" y1="45" x2="380" y2="45" stroke="#A9AEB5" strokeWidth="4" />
+        {warm && <ellipse cx="200" cy="45" rx="110" ry="40" fill={hot ? '#ff3b30' : '#ffb02e'} opacity={hot ? 0.35 : 0.2} />}
+        <rect x="130" y="25" width="140" height="40" rx="18" fill={hot ? '#7a3b23' : '#D9BB8C'} />
+        {hot && <path d="M170 18q-8-10 0-18M200 16q-8-10 0-18M230 18q-8-10 0-18" stroke="#9aa1ac" strokeWidth="3" fill="none" />}
+      </svg>
+      <Metrics items={[['Current', `${mA.toFixed(1)} mA`, mA > 20 ? 'bad' : undefined], ['Resistor power', `${mW.toFixed(0)} mW`, hot ? 'bad' : undefined], ['Resistor', hot ? 'Burning' : warm ? 'Warm' : 'Cool', hot ? 'bad' : 'good']]} />
+      <p className={`verdict ${mA > 20 ? 'bad' : ''}`}>{mA > 20 ? `The LED and the Arduino pin are both in trouble too. Neither should carry ${mA.toFixed(0)} mA.` : 'A ¼ W resistor stays cool at under half its rating. The LED and the pin are happy as well.'}</p>
+    </TryIt>
+    <Prose>
+      <h2>How long will the battery last?</h2>
+      <p>Battery capacity is in milliamp-hours (mAh): how many milliamps it can supply for one hour. Divide by your circuit’s current for a rough running time.</p>
+    </Prose>
+    <TryIt lesson={ID} first={2} title="Plan a battery" goals={[
+      ['Run the LED and an Uno for more than a week.', extra === 45 && hours > 168],
+      ['Find a combination that goes flat in under an hour.', hours < 1],
+    ]}>
+      <div className="lab-controls">
+        <Pick label="Battery" value={battery} options={BATTERIES.map((x, n) => [n, `${x.name}, ${x.mah} mAh`] as const)} onChange={setBattery} />
+        <Pick label="It powers" value={extra} options={PARTS} onChange={setExtra} />
       </div>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>P = V × I</h2>
-        <p>Power is measured in <strong>watts</strong> (W). One volt pushing one amp is one watt. An LED uses a few hundredths of a watt; a Raspberry Pi uses 3 to 7 W; a kettle 2,000 W.</p>
-        <p>Every part has a power limit. Most breadboard resistors are rated <strong>¼ W</strong> (0.25 W). Push more through them and the energy has to go somewhere: it turns into heat, and the resistor gets hot, changes colour and can burn.</p>
-        <div className="tip">Combine with Ohm’s law and you get two handy versions: P = I² × R and P = V² ÷ R.</div>
-      </section>
-
-      <section className="card stack" style={{ gap: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: 22 }}>How hot is that resistor?</h2>
-          <span className="pill teal">Interactive</span>
-        </div>
-        <p style={{ margin: 0 }}>An LED on a 5 V pin. The LED takes about 2 V, so the resistor has 3 V across it.</p>
-        <div className="lab-controls">
-          <label>Resistor<select value={ohms} onChange={(e) => setOhms(Number(e.target.value))}>
-            {RESISTORS.map((r) => <option key={r} value={r}>{r} Ω</option>)}
-          </select></label>
-        </div>
-        <svg viewBox="0 0 400 90" role="img" aria-label={`A ${ohms} ohm resistor using ${(pr * 1000).toFixed(0)} milliwatts. ${hot ? 'Too hot: it will burn.' : warm ? 'Warm.' : 'Cool.'}`} style={{ width: '100%', maxWidth: 420 }}>
-          <line x1="20" y1="45" x2="380" y2="45" stroke="#A9AEB5" strokeWidth="4" />
-          {(hot || warm) && <ellipse cx="200" cy="45" rx="110" ry="40" fill={hot ? '#ff3b30' : '#ffb02e'} opacity={hot ? 0.35 : 0.2} />}
-          <rect x="130" y="25" width="140" height="40" rx="18" fill={hot ? '#7a3b23' : '#D9BB8C'} />
-          {hot && <path d="M170 18q-8-10 0-18M200 16q-8-10 0-18M230 18q-8-10 0-18" stroke="#9aa1ac" strokeWidth="3" fill="none" />}
-        </svg>
-        <dl className="lab-metrics" aria-live="polite">
-          <div><dt>Current</dt><dd>{(i * 1000).toFixed(1)} mA</dd></div>
-          <div><dt>Resistor power</dt><dd>{(pr * 1000).toFixed(0)} mW</dd></div>
-          <div><dt>Verdict</dt><dd style={{ color: hot ? 'var(--bad)' : warm ? '#9A5B00' : 'var(--good)' }}>{hot ? 'Burning' : warm ? 'Warm' : 'Fine'}</dd></div>
-        </dl>
-        <p className="muted" style={{ fontSize: 14, margin: 0 }}>{ohms < 100 ? `At ${(i * 1000).toFixed(0)} mA the LED itself would also be damaged: most are rated for 20 mA. And an Arduino pin should stay under 20 mA too.` : `The LED uses about ${(pLed * 1000).toFixed(0)} mW. A ¼ W resistor is happy below 250 mW; keep it under half that and it stays cool.`}</p>
-      </section>
-
-      <section className="card stack" style={{ gap: 18 }}>
-        <h2 style={{ fontSize: 22 }}>How long will the battery last?</h2>
-        <p style={{ margin: 0 }}>Battery capacity is in milliamp-hours (mAh): how many milliamps it can supply for one hour. Divide by your circuit’s current for a rough running time.</p>
-        <div className="lab-controls">
-          <label>Battery<select value={battery} onChange={(e) => setBattery(Number(e.target.value))}>
-            {BATTERIES.map((x, n) => <option key={x.name} value={n}>{x.name}, {x.mah} mAh</option>)}
-          </select></label>
-          <label>Other parts<select value={extra} onChange={(e) => setExtra(Number(e.target.value))}>
-            <option value={0}>Just the LED</option>
-            <option value={45}>+ Arduino Uno (about 45 mA)</option>
-            <option value={600}>+ Raspberry Pi 4 (about 600 mA)</option>
-          </select></label>
-        </div>
-        <dl className="lab-metrics" aria-live="polite">
-          <div><dt>Total current</dt><dd>{totalMa.toFixed(0)} mA</dd></div>
-          <div><dt>Power</dt><dd>{((b.v * totalMa) / 1000).toFixed(2)} W</dd></div>
-          <div><dt>Running time</dt><dd>{hours >= 48 ? `${(hours / 24).toFixed(1)} days` : `${hours.toFixed(1)} h`}</dd></div>
-        </dl>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <p>Put it to work: the <Link to="/projects/flashlight">Pocket flashlight</Link> trades brightness for battery life, and the <Link to="/projects/fan">Smart fan controller</Link> switches a motor that draws far more than a pin can give.</p>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
-    </div>
-  )
+      <Metrics items={[['Total current', `${totalMa.toFixed(0)} mA`], ['Power', `${((b.v * totalMa) / 1000).toFixed(2)} W`], ['Running time', hours >= 48 ? `${(hours / 24).toFixed(1)} days` : `${hours.toFixed(1)} h`]]} />
+      <p>The LED’s share comes from the resistor you chose earlier. This sum ignores voltage: a real Uno or Pi also needs the right supply voltage, which <Link to="/theory/regulators">a regulator</Link> takes care of.</p>
+    </TryIt>
+    <Prose>
+      <p>Put it to work: the <Link to="/projects/flashlight">Pocket flashlight</Link> trades brightness for battery life, and the <Link to="/projects/fan">Smart fan controller</Link> switches a motor that draws far more than a pin can give.</p>
+    </Prose>
+  </Lesson>
 }

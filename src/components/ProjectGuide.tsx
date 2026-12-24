@@ -94,7 +94,7 @@ export function StepActions({ step, passed, goTo, finish, done, children }: Omit
 export function ConceptLinks({ project }: { project: CourseProject }) {
   return <section className="related-lessons">
     <h3>Related lessons</h3>
-    {relatedConcepts(project).map(c => <Link key={c.id} to={c.href}><BookOpen size={16} />{c.title}<ChevronRight size={15} /></Link>)}
+    {relatedConcepts(project).map(c => <Link key={c.id} to={c.href} state={{ project: project.id }}><BookOpen size={16} />{c.title}<ChevronRight size={15} /></Link>)}
   </section>
 }
 

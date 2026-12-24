@@ -1,7 +1,7 @@
 // A small interpreter for the beginner subset of Arduino C++.
 //
 // Supported: global and local int and float variables, setup() and loop(),
-// if / else if / else, switch, while, do and for, break and continue, comparisons and && || !, + - * / %,
+// if / else if / else, ? :, switch, static and enum, while, do and for, break and continue, comparisons and && || !, + - * / %,
 // x = …, x += … (and -=, *=, /=), x++ and x--, and the calls pinMode,
 // digitalWrite, digitalRead, analogWrite, analogRead, delay, millis, map,
 // constrain, abs, min, max, random, tone, pulseIn, Serial.begin / print / println,
@@ -30,7 +30,7 @@ interface Tok {
   line: number
 }
 
-const OPS = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '<', '>', '=', '!', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.']
+const OPS = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '<', '>', '=', '!', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.', '?']
 
 class ParseError extends Error {
   line: number
@@ -95,6 +95,12 @@ function tokenize(src: string): Tok[] {
       if (src[j] !== '"') throw new ParseError(line, 'This text is missing its closing " mark.')
       toks.push({ kind: 'str', text, line })
       i = j + 1
+    } else if (c === "'" && /^'(\\.|[^\\'\n])'/.test(src.slice(i, i + 4))) {
+      // One character, like '%'. It prints the same as text.
+      const esc = src[i + 1] === '\\'
+      const ch = esc ? src[i + 2] : src[i + 1]
+      toks.push({ kind: 'str', text: esc && ch === 'n' ? '\n' : esc && ch === 't' ? '\t' : ch, line })
+      i += esc ? 4 : 3
     } else if (/[A-Za-z_]/.test(c)) {
       let j = i
       while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++
@@ -124,12 +130,19 @@ export type Expr =
   | { k: 'call'; name: string; args: Expr[]; line: number; obj?: string; user?: boolean }
   | { k: 'un'; op: '!' | '-' | '~'; e: Expr }
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
+  /** test ? a : b */
+  | { k: 'cond'; test: Expr; a: Expr; b: Expr }
+  | { k: 'cast'; float: boolean; e: Expr }
+  /** sizeof(list), counted in items, so sizeof(a) / sizeof(a[0]) works. */
+  | { k: 'size'; name: string; line: number }
+  /** x++, ++x, x-- or --x used as a value. */
+  | { k: 'step'; of: Extract<Expr, { k: 'var' | 'idx' }>; by: 1 | -1; before: boolean }
 
 type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>=' | '++' | '--'
 const ASSIGN_OPS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>='])
 
 export type Stmt =
-  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number; size?: Expr | null; items?: Expr[]; text?: boolean }
+  | { k: 'decl'; name: string; init: Expr | null; float: boolean; line: number; size?: Expr | null; items?: Expr[]; text?: boolean; keep?: boolean }
   | { k: 'assign'; name: string; op: AssignOp; e: Expr | null; line: number; index?: Expr }
   | { k: 'call'; call: Extract<Expr, { k: 'call' }>; line: number }
   | { k: 'if'; cond: Expr; then: Stmt[]; else: Stmt[] | null; line: number }
@@ -266,9 +279,9 @@ export interface Program {
 
 export type ParseResult = { ok: true; program: Program } | { ok: false; error: SketchError }
 
-const TYPES = new Set(['volatile', 'int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double'])
+const TYPES = new Set(['volatile', 'int', 'byte', 'long', 'short', 'bool', 'boolean', 'unsigned', 'const', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'float', 'double', 'static', 'constexpr'])
 const STATEMENT_CALLS = new Set(['shiftOut', 'pinMode', 'digitalWrite', 'analogWrite', 'delay', 'delayMicroseconds', 'WiFi.mode', 'Serial.begin', 'Serial.print', 'Serial.println', 'Wire.begin', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'interrupts', 'noInterrupts'])
-const VALUE_CALLS = new Set(['String', 'pulseIn', 'analogReadMilliVolts', 'WiFi.status', 'WiFi.localIP', 'bitRead', 'digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
+const VALUE_CALLS = new Set(['round', 'sq', 'sqrt', 'pow', 'String', 'pulseIn', 'analogReadMilliVolts', 'WiFi.status', 'WiFi.localIP', 'bitRead', 'digitalRead', 'millis', 'micros', 'analogRead', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'digitalPinToInterrupt'])
 /** Calls that give a value you may ignore. */
 const EITHER_CALLS = new Set(['WiFi.begin'])
 /** Calls that give text rather than a number. */
@@ -278,14 +291,14 @@ const KNOWN = new Set([...STATEMENT_CALLS, ...VALUE_CALLS, ...EITHER_CALLS])
 const ARGS: Record<string, [number, number]> = {
   pinMode: [2, 2], digitalWrite: [2, 2], analogWrite: [2, 2], delay: [1, 1], digitalRead: [1, 1], millis: [0, 0], analogRead: [1, 1],
   map: [5, 5], constrain: [3, 3], abs: [1, 1], min: [2, 2], max: [2, 2], random: [1, 2], 'Serial.begin': [1, 1], 'Serial.print': [1, 2], 'Serial.println': [0, 2],
-  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0], shiftOut: [4, 4], bitRead: [2, 2],
+  'Wire.begin': [0, 1], tone: [2, 3], noTone: [1, 1], micros: [0, 0], shiftOut: [4, 4], bitRead: [2, 2], round: [1, 1], sq: [1, 1], sqrt: [1, 1], pow: [2, 2],
   delayMicroseconds: [1, 1], pulseIn: [2, 3], String: [1, 2], analogReadMilliVolts: [1, 1],
   'WiFi.begin': [1, 2], 'WiFi.status': [0, 0], 'WiFi.localIP': [0, 0], 'WiFi.mode': [1, 1],
   attachInterrupt: [3, 3], detachInterrupt: [1, 1], interrupts: [0, 0], noInterrupts: [0, 0], digitalPinToInterrupt: [1, 1],
 }
 const NOT_YET: Record<string, string> = { char: 'char variables (use String for text)' }
 const EDGES = new Set(['RISING', 'FALLING', 'CHANGE', 'LOW'])
-export const CONSTANTS: Record<string, number> = { SSD1306_SWITCHCAPVCC: 2, SSD1306_BLACK: 0, SSD1306_WHITE: 1, SSD1306_INVERSE: 2, WL_CONNECTED: 3, WIFI_STA: 1, MSBFIRST: 1, LSBFIRST: 0, RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
+export const CONSTANTS: Record<string, number> = { BIN: 2, OCT: 8, DEC: 10, HEX: 16, SSD1306_SWITCHCAPVCC: 2, SSD1306_BLACK: 0, SSD1306_WHITE: 1, SSD1306_INVERSE: 2, WL_CONNECTED: 3, WIFI_STA: 1, MSBFIRST: 1, LSBFIRST: 0, RISING: 3, FALLING: 2, CHANGE: 1, HIGH: 1, LOW: 0, true: 1, false: 0, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19 }
 const MODES = new Set(['OUTPUT', 'INPUT', 'INPUT_PULLUP'])
 
 const PREC: Record<string, number> = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
@@ -309,6 +322,9 @@ class Parser {
   toks: Tok[]
   constructor(toks: Tok[]) {
     this.toks = toks
+    // enum State { GO, STOP }; makes State another name for int.
+    const enums = new Set(toks.filter((t, i) => t.kind === 'id' && toks[i - 1]?.text === 'enum').map((t) => t.text))
+    toks.forEach((t, i) => { if (t.kind === 'id' && enums.has(t.text) && toks[i - 1]?.text !== 'enum') t.text = 'int' })
     let depth = 0
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i]
@@ -364,6 +380,7 @@ class Parser {
     while (this.peek().kind !== 'eof') {
       const t = this.peek()
       if (t.kind === 'id' && (t.text === 'void' || TYPES.has(t.text)) && this.isFunctionAhead()) {
+        if (this.skipPrototype()) continue
         const f = this.userFn()
         if (prog.functions[f.name]) throw new ParseError(f.line, `There are two functions called ${f.name}(). Give one a different name.`)
         prog.functions[f.name] = f
@@ -383,7 +400,9 @@ class Parser {
           sawLoop = true
         }
       } else if (t.kind === 'id' && TYPES.has(t.text)) {
-        prog.globals.push(this.decl())
+        prog.globals.push(...this.decls())
+      } else if (t.text === 'enum') {
+        prog.globals.push(...this.enumDecl())
       } else if (t.text === 'String') {
         prog.globals.push(this.textDecl())
       } else if (isClass(t.text)) {
@@ -422,6 +441,40 @@ class Parser {
     if (!sawSetup) throw new ParseError(1, 'Missing "void setup() { ... }".')
     if (!sawLoop) throw new ParseError(1, 'Missing "void loop() { ... }".')
     return prog
+  }
+
+  /** Step over a line like "void beep(int times);" that only announces a function. */
+  skipPrototype() {
+    let j = 0
+    while (this.peek(j).kind !== 'eof' && this.peek(j).text !== ')') j++
+    if (this.peek(j).kind === 'eof' || this.peek(j + 1).text !== ';') return false
+    this.i += j + 2
+    return true
+  }
+
+  /** enum State { GO, STOP }; is a run of constants counting up from 0. */
+  enumDecl(): Stmt[] {
+    this.next()
+    if (this.peek().kind === 'id') this.next()
+    this.expect('{')
+    const out: Stmt[] = []
+    let v = 0
+    while (!this.is('}')) {
+      const n = this.next()
+      if (n.kind !== 'id') throw new ParseError(n.line, 'List the names in an enum with commas between them, like: enum State { GO, STOP };')
+      if (this.is('=')) {
+        this.next()
+        const e = this.expr()
+        if (e.k !== 'num') throw new ParseError(n.line, 'Give the names in an enum plain numbers.')
+        v = e.v
+      }
+      out.push({ k: 'decl', name: n.text, init: { k: 'num', v: v++, f: false }, float: false, line: n.line })
+      if (this.is(',')) this.next()
+      else break
+    }
+    this.expect('}')
+    this.expect(';')
+    return out
   }
 
   /** Is this "type name(" — the start of a function? */
@@ -469,10 +522,16 @@ class Parser {
     const out: Stmt[] = []
     while (!this.is('}')) {
       if (this.peek().kind === 'eof') throw new ParseError(this.peek().line, 'Missing } to close a block.')
-      out.push(this.stmt())
+      out.push(...this.stmts())
     }
     this.next()
     return out
+  }
+
+  /** One statement, or a line like "int a = 1, b = 2;" that makes several. */
+  stmts(): Stmt[] {
+    const t = this.peek()
+    return t.kind === 'id' && TYPES.has(t.text) ? this.decls() : [this.stmt()]
   }
 
   /** A block in braces, or a single statement. */
@@ -482,11 +541,11 @@ class Parser {
 
   /** Text the learner can add to: a String variable, String(x) or a sum that contains one. */
   isString(e: Expr): boolean {
-    return (e.k === 'var' && this.strings.has(e.name)) || (e.k === 'call' && e.name === 'String') || (e.k === 'bin' && e.op === '+' && (this.isString(e.a) || this.isString(e.b)))
+    return (e.k === 'cond' && this.isString(e.a)) || (e.k === 'var' && this.strings.has(e.name)) || (e.k === 'call' && e.name === 'String') || (e.k === 'bin' && e.op === '+' && (this.isString(e.a) || this.isString(e.b)))
   }
   /** Any text, including plain quotes. */
-  isText(e: Expr) {
-    return e.k === 'str' || (e.k === 'call' && TEXT_CALLS.has(e.name)) || this.isString(e)
+  isText(e: Expr): boolean {
+    return e.k === 'str' || (e.k === 'call' && TEXT_CALLS.has(e.name)) || (e.k === 'cond' && this.isText(e.a)) || this.isString(e)
   }
 
   /** String page = "Hello"; */
@@ -507,14 +566,34 @@ class Parser {
     return { k: 'decl', name: name.text, init, float: false, line, text: true }
   }
 
-  decl(semi = true): Stmt {
+  /** int a = 1; or int a = 1, b = 2; */
+  decls(): Stmt[] {
+    const out = [this.decl(false)]
+    const first = out[0]
+    if (first.k !== 'decl' || first.text) return out // text ends its own line
+    while (this.is(',')) {
+      this.next()
+      out.push(this.decl(false, first))
+    }
+    this.expect(';')
+    return out
+  }
+
+  /** `like` is the first variable on the line, when this is one of several. */
+  decl(semi = true, like?: Extract<Stmt, { k: 'decl' }>): Stmt {
     const line = this.peek().line
-    let float = false
+    let float = like?.float ?? false
+    let keep = like?.keep
     while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) {
       const ty = this.next().text
       if (ty === 'float' || ty === 'double') float = true
+      if (ty === 'static') keep = true
     }
-    if (this.is('String')) return this.textDecl()
+    if (this.is('String') || (this.is('char') && this.peek(1).text === '*')) {
+      if (keep) throw new ParseError(line, 'The simulator can’t keep text in a static variable. Declare it at the top of the sketch instead.')
+      if (this.is('char')) this.next() // const char* name = "text" works like a String here
+      return this.textDecl()
+    }
     const nameTok = this.next()
     if (nameTok.kind !== 'id') throw new ParseError(nameTok.line, 'Expected a variable name.')
     if (NOT_YET[nameTok.text]) throw new ParseError(nameTok.line, `The simulator doesn't support ${NOT_YET[nameTok.text]} yet.`)
@@ -537,7 +616,7 @@ class Parser {
       if (!size && !items.length) throw new ParseError(line, `Give ${nameTok.text} a size, like ${nameTok.text}[8], or a list of values.`)
       if (items.some((x) => this.isText(x))) throw new ParseError(line, 'Arrays in the simulator hold numbers, not text.')
       if (semi) this.expect(';')
-      return { k: 'decl', name: nameTok.text, init: null, float, line, size, items }
+      return { k: 'decl', name: nameTok.text, init: null, float, line, size, items, keep }
     }
     let init: Expr | null = null
     if (this.is('=')) {
@@ -546,7 +625,7 @@ class Parser {
       if (this.isText(init)) throw new ParseError(line, 'Number variables can’t hold text in quotes.')
     }
     if (semi) this.expect(';')
-    return { k: 'decl', name: nameTok.text, init, float, line }
+    return { k: 'decl', name: nameTok.text, init, float, line, keep }
   }
 
   stmt(): Stmt {
@@ -597,7 +676,7 @@ class Parser {
         const test = c.text === 'case' ? this.expr() : null
         this.expect(':', `a colon after ${c.text}`)
         const body: Stmt[] = []
-        while (!this.is('case') && !this.is('default') && !this.is('}')) body.push(this.stmt())
+        while (!this.is('case') && !this.is('default') && !this.is('}')) body.push(...this.stmts())
         cases.push({ test, body })
       }
       this.next()
@@ -632,6 +711,7 @@ class Parser {
     }
     if (t.text === 'void' && this.isFunctionAhead()) throw new ParseError(t.line, 'Functions go outside setup() and loop(), not inside them. Move it below the closing } of loop().')
     if (t.kind === 'id' && isClass(t.text)) throw new ParseError(t.line, `Declare it at the top of the sketch, outside setup() and loop(): ${CLASSES[t.text].example}`)
+    if (t.kind === 'id' && /^bit(Set|Clear|Write)$/.test(t.text) && this.peek(1).text === '(') return this.bitChange()
     if (t.kind === 'id' && this.callAhead()) {
       const call = this.call()
       const shown = shownName(call)
@@ -641,6 +721,26 @@ class Parser {
     }
     if (t.kind === 'id' || t.text === '++' || t.text === '--') return this.assign(true)
     throw new ParseError(t.line, `Unexpected "${t.text}".`)
+  }
+
+  /** bitSet(x, n), bitClear(x, n) and bitWrite(x, n, b) change x, so they are sums in disguise. */
+  bitChange(): Stmt {
+    const { text: name, line } = this.next()
+    this.expect('(')
+    const x = this.expr()
+    this.expect(',')
+    const n = this.expr()
+    let on: Expr = { k: 'num', v: name === 'bitSet' ? 1 : 0, f: false }
+    if (name === 'bitWrite') {
+      this.expect(',')
+      on = this.expr()
+    }
+    this.expect(')')
+    this.expect(';')
+    if (x.k !== 'var' && x.k !== 'idx') throw new ParseError(line, `The first value of ${name}() is the variable to change.`)
+    const bit: Expr = { k: 'bin', op: '<<', a: { k: 'num', v: 1, f: false }, b: n, line }
+    const e: Expr = { k: 'cond', test: on, a: { k: 'bin', op: '|', a: x, b: bit, line }, b: { k: 'bin', op: '&', a: x, b: { k: 'un', op: '~', e: bit }, line } }
+    return { k: 'assign', name: x.name, op: '=', e, line, index: x.k === 'idx' ? x.index : undefined }
   }
 
   assign(semi: boolean): Stmt {
@@ -786,6 +886,14 @@ class Parser {
     for (;;) {
       const t = this.peek()
       const p = t.kind === 'op' ? PREC[t.text] : undefined
+      if (min === 0 && this.is('?')) {
+        this.next()
+        const yes = this.expr()
+        this.expect(':', 'a colon between the two choices')
+        const no = this.expr()
+        if (this.isText(yes) !== this.isText(no)) throw new ParseError(t.line, 'Both choices around the : need to be the same kind, two numbers or two pieces of text.')
+        return { k: 'cond', test: a, a: yes, b: no }
+      }
       if (p === undefined || p <= min) return a
       this.next()
       const b = this.expr(p)
@@ -798,7 +906,23 @@ class Parser {
     }
   }
 
+  /** The words of a type, like "unsigned long". True for a decimal type. */
+  typeWords() {
+    let float = false
+    while (this.peek().kind === 'id' && TYPES.has(this.peek().text)) if (/^(float|double)$/.test(this.next().text)) float = true
+    return float
+  }
+
   unary(): Expr {
+    const before = this.is('++') || this.is('--') ? this.next() : null
+    const e = this.single()
+    const op = before ?? (this.is('++') || this.is('--') ? this.next() : null)
+    if (!op) return e
+    if ((e.k !== 'var' && e.k !== 'idx') || this.strings.has(e.name)) throw new ParseError(op.line, `${op.text} only works on a number variable, like count${op.text}.`)
+    return { k: 'step', of: e, by: op.text === '++' ? 1 : -1, before: !!before }
+  }
+
+  private single(): Expr {
     const t = this.peek()
     if (t.kind === 'op' && (t.text === '!' || t.text === '-' || t.text === '~')) {
       this.next()
@@ -806,9 +930,38 @@ class Parser {
     }
     if (this.is('(')) {
       this.next()
+      if (this.peek().kind === 'id' && TYPES.has(this.peek().text)) {
+        const float = this.typeWords()
+        this.expect(')')
+        return { k: 'cast', float, e: this.unary() }
+      }
       const e = this.expr()
       this.expect(')')
       return e
+    }
+    if (t.kind === 'id' && TYPES.has(t.text)) {
+      const float = this.typeWords()
+      this.expect('(')
+      const e = this.expr()
+      this.expect(')')
+      return { k: 'cast', float, e }
+    }
+    if (t.kind === 'id' && t.text === 'F' && this.peek(1).text === '(' && this.peek(2).kind === 'str') {
+      this.i += 4 // F("text") keeps text out of a real board's working memory
+      return { k: 'str', v: this.peek(-2).text, line: t.line }
+    }
+    if (t.kind === 'id' && t.text === 'sizeof') {
+      this.next()
+      this.expect('(')
+      const name = this.next()
+      const item = this.is('[')
+      if (item) {
+        this.next()
+        this.expr()
+        this.expect(']')
+      }
+      this.expect(')')
+      return item ? { k: 'num', v: 1, f: false } : { k: 'size', name: name.text, line: t.line }
     }
     if (t.kind === 'num') {
       this.next()
@@ -854,7 +1007,10 @@ function checkNames(prog: Program) {
       visitE(e.index, scope)
     }
     if (e.k === 'call') e.args.forEach((x) => visitE(x, scope))
-    if (e.k === 'un') visitE(e.e, scope)
+    if (e.k === 'size' && !scope.has(e.name)) throw new ParseError(e.line, `"${e.name}" hasn't been declared.`)
+    if (e.k === 'un' || e.k === 'cast') visitE(e.e, scope)
+    if (e.k === 'step') visitE(e.of, scope)
+    if (e.k === 'cond') [e.test, e.a, e.b].forEach((x) => visitE(x, scope))
     if (e.k === 'bin') {
       visitE(e.a, scope)
       visitE(e.b, scope)
@@ -1006,6 +1162,8 @@ export interface RunnerCallbacks {
   onLcd?: (name: string, lcd: LcdView) => void
   /** Replaces real time, to run a sketch instantly. */
   clock?: Clock
+  /** How many lines may run before 10 ms pass, for a loop with no delay. */
+  slice?: number
 }
 
 export interface EnvReading {
@@ -1073,7 +1231,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
   const texts = new Map<string, string>() // global String variables
   let localTexts: Map<string, string> | null = null
   const isText = (e: Expr): boolean =>
-    e.k === 'str' || (e.k === 'var' && program.strings.has(e.name)) || (e.k === 'call' && TEXT_CALLS.has(e.name)) || (e.k === 'bin' && e.op === '+' && (isText(e.a) || isText(e.b)))
+    e.k === 'str' || (e.k === 'var' && program.strings.has(e.name)) || (e.k === 'call' && TEXT_CALLS.has(e.name)) || (e.k === 'cond' && isText(e.a)) || (e.k === 'bin' && e.op === '+' && (isText(e.a) || isText(e.b)))
   /** Pins that went HIGH then LOW since the last pulseIn(). */
   const triggered = new Set<number>()
   const steppers = new Map<string, { perTurn: number; pins: number[]; rpm: number; steps: number }>()
@@ -1152,7 +1310,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       case 'un': return e.op === '-' && isF(e.e)
       case 'bin': return ['+', '-', '*', '/'].includes(e.op) && (isF(e.a) || isF(e.b))
       case 'idx': return floats.has(e.name)
-      case 'call': return (!!e.user && program.functions[e.name]?.returns === 'float') || !!methodOf(e)?.float || (e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
+      case 'cond': return isF(e.a) || isF(e.b)
+      case 'cast': return e.float
+      case 'step': return isF(e.of)
+      case 'call': return (!!e.user && program.functions[e.name]?.returns === 'float') || !!methodOf(e)?.float || e.name === 'sqrt' || e.name === 'pow' || (e.name === 'sq' || e.name === 'abs' || e.name === 'min' || e.name === 'max' || e.name === 'constrain') && e.args.some(isF)
       default: return false
     }
   }
@@ -1177,7 +1338,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     const v = evalE(e)
     if (Number.isNaN(v)) return 'nan'
     if (isF(e)) return v.toFixed(digits ?? 2)
-    return String(Math.trunc(v))
+    return digits === 2 || digits === 8 || digits === 16 ? Math.trunc(v).toString(digits).toUpperCase() : String(Math.trunc(v))
   }
 
   /** The value of a text expression. */
@@ -1185,6 +1346,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     if (e.k === 'str') return e.v
     if (e.k === 'var') return localTexts?.get(e.name) ?? texts.get(e.name) ?? ''
     if (e.k === 'bin') return fmt(e.a) + fmt(e.b)
+    if (e.k === 'cond') return textOf(evalE(e.test) ? e.a : e.b)
     if (e.k === 'call' && e.name === 'WiFi.localIP') {
       needWifi(e.line, 'WiFi')
       return online() ? '192.168.1.42' : '0.0.0.0'
@@ -1216,9 +1378,20 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
         return 0
       case 'un':
         return e.op === '!' ? (evalE(e.e) ? 0 : 1) : e.op === '~' ? ~Math.trunc(evalE(e.e)) : -evalE(e.e)
+      case 'cond': return evalE(evalE(e.test) ? e.a : e.b)
+      case 'cast': return e.float ? evalE(e.e) : Math.trunc(evalE(e.e))
+      case 'size': return (localArrays?.get(e.name) ?? arrays.get(e.name))?.length ?? 1
       case 'idx': {
         const { a, i } = slot(e.name, e.index, e.line)
         return a[i]
+      }
+      case 'step': {
+        const { of } = e
+        const at = of.k === 'idx' ? slot(of.name, of.index, of.line) : null
+        const was = at ? at.a[at.i] : getVar(of.name) ?? 0
+        if (at) at.a[at.i] += e.by
+        else setVar(of.name, was + e.by)
+        return e.before ? was + e.by : was
       }
       case 'call': {
         if (e.obj) return objCall(e)
@@ -1252,6 +1425,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
             if (a[2] === a[1]) throw new RuntimeError(e.line, 'map() needs two different "from" numbers.')
             return Math.trunc(((a[0] - a[1]) * (a[4] - a[3])) / (a[2] - a[1]) + a[3])
           case 'constrain': return Math.min(Math.max(a[0], a[1]), a[2])
+          case 'round': return Math.sign(a[0]) * Math.round(Math.abs(a[0]))
+          case 'sq': return a[0] * a[0]
+          case 'sqrt': return Math.sqrt(a[0])
+          case 'pow': return a[0] ** a[1]
           case 'abs': return Math.abs(a[0])
           case 'min': return Math.min(a[0], a[1])
           case 'max': return Math.max(a[0], a[1])
@@ -1502,6 +1679,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     const savedTexts = localTexts
     localArrays = new Map()
     localTexts = new Map()
+    const savedKept = kept
+    kept = []
     const frame = new Map<string, number>()
     f.params.forEach((p, i) => {
       if (p.float) floats.add(p.name)
@@ -1518,6 +1697,8 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       if (x instanceof ReturnSignal) return f.returns === 'float' ? x.v : Math.trunc(x.v)
       throw x
     } finally {
+      storeKept()
+      kept = savedKept
       local = saved
       localArrays = savedArrays
       localTexts = savedTexts
@@ -1525,6 +1706,11 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     }
   }
   let depth = 0
+  /** Static variables keep their value here between calls, and `kept` lists the ones this call uses. */
+  const statics = new Map<Stmt, number>()
+  const staticArrays = new Map<Stmt, number[]>()
+  let kept: Extract<Stmt, { k: 'decl' }>[] = []
+  const storeKept = () => kept.forEach((s) => statics.set(s, local?.get(s.name) ?? 0))
 
   /** Run a function straight through (inside an expression, or as an interrupt). */
   const runSync = (gen: Generator<Yield, number>, why: 'value' | 'isr'): number => {
@@ -1558,8 +1744,14 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       }
     }
   }
-  // Interrupts need live inputs, which only a real-time run has.
   const isrTimer = cb.clock ? undefined : setInterval(pollIsrs, 4)
+  /** With a replacement clock, the pins are only watched while a sketch has an interrupt attached. */
+  let watching = false
+  const watchPins = () => {
+    pollIsrs()
+    watching = !stopped && isrs.size > 0
+    if (watching) time.later(watchPins, 4)
+  }
 
   /** One pass of a loop. True means a break ended the loop. */
   function* loopBody(body: Stmt[]): Generator<Yield, boolean> {
@@ -1585,16 +1777,22 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
       } else if (s.k === 'decl') {
         if (s.float) floats.add(s.name)
         else floats.delete(s.name)
+        if (s.keep && local && staticArrays.has(s)) {
+          ;(localArrays ??= new Map()).set(s.name, staticArrays.get(s)!)
+          continue
+        }
         if (s.size !== undefined || s.items) {
           const items = (s.items ?? []).map((x) => (s.float ? evalE(x) : Math.trunc(evalE(x))))
           const n = s.size ? Math.trunc(evalE(s.size)) : items.length
           if (n < 1 || n > 1024) throw new RuntimeError(s.line, `A list needs between 1 and 1024 items, not ${n}.`)
           if (items.length > n) throw new RuntimeError(s.line, `${s.name} has room for ${n} items but you gave ${items.length}.`)
           const arr = Array.from({ length: n }, (_, i) => items[i] ?? 0)
+          if (s.keep) staticArrays.set(s, arr)
           ;(local ? (localArrays ??= new Map()) : arrays).set(s.name, arr)
           continue
         }
-        const v = s.init ? evalE(s.init) : 0
+        if (s.keep && local && !kept.includes(s)) kept.push(s)
+        const v = (s.keep && local ? statics.get(s) : undefined) ?? (s.init ? evalE(s.init) : 0)
         ;(local ?? vars).set(s.name, s.float ? v : Math.trunc(v))
       } else if (s.k === 'assign') {
         const target = s.index ? slot(s.name, s.index, s.line) : null
@@ -1669,6 +1867,10 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
           const fn = (args[1] as { name: string }).name
           const mode = CONSTANTS[(args[2] as { name: string }).name]
           if (pins[pin]?.mode !== 'INPUT_PULLUP' && pins[pin]?.mode !== 'INPUT') warn(`isrmode${pin}`, `Set pinMode(${pin}, INPUT_PULLUP) before attaching the interrupt, or the pin floats and fires at random.`)
+          if (cb.clock && !watching) {
+            watching = true
+            time.later(watchPins, 4)
+          }
           isrs.set(pin, { fn, mode, last: read(pin) })
         } else if (name === 'detachInterrupt') {
           const n = evalE(args[0])
@@ -1801,11 +2003,13 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
     local = new Map()
     localArrays = new Map()
     localTexts = new Map()
+    kept = []
     try {
       yield* exec(list)
     } catch (x) {
       if (!(x instanceof ReturnSignal)) throw x
     }
+    storeKept()
   }
   // Drive the generator in real time. A loop() pass with no delay is paced
   // at ~10 ms so the page stays responsive (a real Uno runs it far faster).
@@ -1818,7 +2022,7 @@ export function runProgram(program: Program, cb: RunnerCallbacks): SketchRunner 
   const step = () => {
     if (stopped) return
     try {
-      for (let budget = 0; budget < 5000; budget++) {
+      for (let budget = 0; budget < (cb.slice ?? 5000); budget++) {
         const r = gen.next()
         if (r.done) {
           if (phase === 'globals') {

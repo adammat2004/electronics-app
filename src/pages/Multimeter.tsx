@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Prose, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Prose, TryIt } from '../components/LessonKit'
 import MeterBench from '../components/MeterBench'
 import { BENCH, across, readMeter } from '../sim/bench'
 import type { Question } from '../components/Quiz'

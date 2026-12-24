@@ -20,5 +20,5 @@ test('resume the last open project and count passed steps independently of navig
   expect(recommendation(progress)?.id).toBe('blink-led')
   for (const p of COURSE) progress.done[p.id] = true
   expect(recommendation(progress)).toBeUndefined()
-  expect(pathProgress(progress)).toMatchObject({complete:true,pct:100,steps:220})
+  expect(pathProgress(progress)).toMatchObject({complete:true,pct:100,steps:293})
 })

@@ -93,7 +93,7 @@ function level(name: string, difficulty: Difficulty, summary: string, projects: 
 // Levels are numbered by their place in this list.
 export const LEVELS = [
   level('Foundations', 'Beginner', 'Follow the current through a circuit, then switch it with code.', [
-    project('blink-led', 'Blink an LED', 'Wire your first circuit and write an Arduino program to make an LED blink.', 'Arduino', 20, 6, 'sky', ['ohms-law', 'breadboard', 'digital-pins'], 'LED polarity, resistance, C++ loops'),
+    project('blink-led', 'Blink an LED', 'Wire your first circuit and write an Arduino program to make an LED blink.', 'Arduino', 50, 9, 'sky', ['ohms-law', 'breadboard', 'digital-pins'], 'LED polarity, resistance, C++ loops'),
     project('flashlight', 'Pocket flashlight', 'Build a battery-powered LED circuit and find the right resistance for a pocket light.', 'Circuits', 15, 5, 'lemon', ['series-parallel', 'ohms-law', 'power'], 'Battery, switch, current, series wiring, power'),
   ]),
   level('Learn to code', 'Beginner', 'Start programming from zero, in the C++ that an Arduino runs.', [
@@ -101,9 +101,9 @@ export const LEVELS = [
     project('morse-lamp', 'Morse code lamp', 'Send SOS with an LED, using your own functions and an array.', 'Programming', 30, 5, 'lemon', ['code-functions', 'code-arrays', 'code-debugging'], 'C++, learn to code, functions, arrays, return values, debugging'),
   ]),
   level('Inputs and outputs', 'Beginner', 'Read a button, control brightness and time a sequence.', [
-    project('button-led', 'Button-controlled LED', 'Light an LED when you press a button, then reverse the logic.', 'Arduino', 20, 6, 'pink', ['pullups', 'digital-pins', 'breadboard'], 'Digital input, conditional logic'),
-    project('fader', 'LED fader', 'Use a loop to make an LED brighten and dim in a steady rhythm.', 'Arduino', 20, 5, 'lilac', ['pwm', 'digital-pins'], 'PWM, for loops, timing'),
-    project('traffic-light', 'Traffic light', 'Program a traffic light sequence with three LEDs and timed delays.', 'Arduino', 25, 5, 'mint', ['series-parallel', 'digital-pins'], 'Series circuits, digital outputs, sequencing'),
+    project('button-led', 'Button-controlled LED', 'Light an LED when you press a button, then reverse the logic.', 'Arduino', 50, 9, 'pink', ['pullups', 'digital-pins', 'breadboard'], 'Digital input, conditional logic'),
+    project('fader', 'LED fader', 'Use a loop to make an LED brighten and dim in a steady rhythm.', 'Arduino', 50, 8, 'lilac', ['pwm', 'digital-pins'], 'PWM, for loops, timing'),
+    project('traffic-light', 'Traffic light', 'Program a traffic light sequence with three LEDs and timed delays.', 'Arduino', 55, 8, 'mint', ['series-parallel', 'digital-pins'], 'Series circuits, digital outputs, sequencing'),
   ]),
   level('Analysis and measurement', 'Intermediate', 'Predict what a circuit will do, then prove it with a meter.', [
     project('circuit-analysis', 'Predict the circuit', 'Work out every voltage and current in a loaded divider before you switch it on.', 'Circuits', 30, 5, 'lilac', ['schematics', 'kirchhoff', 'dividers', 'thevenin'], 'Kirchhoff, Thévenin, node voltage, circuit analysis, loading'),
@@ -111,46 +111,46 @@ export const LEVELS = [
   ]),
   level('Logic, timing and displays', 'Intermediate', 'Think in bits, juggle tasks without delay() and drive more outputs than you have pins.', [
     project('logic-lab', 'Logic gate lab', 'Count in binary with switches, then build AND, OR, XOR and a circuit that adds.', 'Circuits', 20, 5, 'lilac', ['binary', 'logic-gates'], 'Binary, truth tables, logic gates, half adder'),
-    project('buzzer-counter', 'Buzzer and 7-segment counter', 'Count button presses on a 7-segment display and beep with tone().', 'Arduino', 30, 5, 'peach', ['binary', 'pullups', 'digital-pins'], 'tone(), arrays, 7-segment display, piezo buzzer'),
-    project('crossing', 'Pedestrian crossing', 'Add a WAIT button to the traffic light that answers instantly, using millis() instead of delay().', 'Arduino', 35, 6, 'mint', ['millis', 'pullups', 'capacitors'], 'millis(), debouncing, state machines'),
-    project('shift-register', 'Eight LEDs, three pins', 'Use a 74HC595 shift register to drive eight LEDs and count in binary.', 'Arduino', 35, 5, 'sky', ['binary', 'logic-gates'], '74HC595, shiftOut(), bytes, bit maths'),
+    project('buzzer-counter', 'Buzzer and 7-segment counter', 'Count button presses on a 7-segment display and beep with tone().', 'Arduino', 60, 8, 'peach', ['binary', 'pullups', 'digital-pins'], 'tone(), arrays, 7-segment display, piezo buzzer'),
+    project('crossing', 'Pedestrian crossing', 'Add a WAIT button to the traffic light that answers instantly, using millis() instead of delay().', 'Arduino', 65, 9, 'mint', ['millis', 'pullups', 'capacitors'], 'millis(), debouncing, state machines'),
+    project('shift-register', 'Eight LEDs, three pins', 'Use a 74HC595 shift register to drive eight LEDs and count in binary.', 'Arduino', 65, 8, 'sky', ['binary', 'logic-gates'], '74HC595, shiftOut(), bytes, bit maths'),
     project('metronome', 'Metronome', 'Build a beat you can hear with a 555 timer, then tune it to a musical note.', 'Circuits', 30, 5, 'lemon', ['timer-555', 'capacitors'], '555 timer, duty cycle, frequency, sound'),
     project('bit-memory', 'One-bit memory', 'Make a circuit that remembers, then grow it into a register and a counter.', 'Circuits', 25, 5, 'pink', ['flip-flops', 'logic-gates', 'binary'], 'Latch, flip-flop, register, counter, clock'),
   ]),
   level('Sensors and analog', 'Intermediate', 'Turn changes in light, heat and position into useful readings.', [
-    project('dimmer', 'Potentiometer dimmer', 'Use a dial to control the brightness of an LED.', 'Arduino', 25, 5, 'peach', ['dividers', 'analog-read', 'pwm'], 'Analog input, mapping values'),
-    project('night-light', 'Automatic night light', 'Make a light that switches on as the room gets dark.', 'Arduino', 30, 6, 'lemon', ['dividers', 'analog-read', 'pwm'], 'Light sensor, voltage dividers, thresholds'),
-    project('thermometer', 'Digital thermometer', 'Convert a sensor voltage into degrees and trigger a warning light.', 'Arduino', 30, 5, 'pink', ['analog-read', 'datasheets'], 'TMP36, temperature, serial data'),
-    project('parking-sensor', 'Parking sensor', 'Measure distance with sound and beep faster as something gets closer.', 'Arduino', 30, 5, 'sky', ['distance-sensors', 'digital-pins'], 'HC-SR04 ultrasonic sensor, pulseIn(), tone()'),
+    project('dimmer', 'Potentiometer dimmer', 'Use a dial to control the brightness of an LED.', 'Arduino', 55, 8, 'peach', ['dividers', 'analog-read', 'pwm'], 'Analog input, mapping values'),
+    project('night-light', 'Automatic night light', 'Make a light that switches on as the room gets dark.', 'Arduino', 60, 9, 'lemon', ['dividers', 'analog-read', 'pwm'], 'Light sensor, voltage dividers, thresholds'),
+    project('thermometer', 'Digital thermometer', 'Convert a sensor voltage into degrees and trigger a warning light.', 'Arduino', 60, 8, 'pink', ['analog-read', 'datasheets'], 'TMP36, temperature, serial data'),
+    project('parking-sensor', 'Parking sensor', 'Measure distance with sound and beep faster as something gets closer.', 'Arduino', 60, 8, 'sky', ['distance-sensors', 'digital-pins'], 'HC-SR04 ultrasonic sensor, pulseIn(), tone()'),
   ]),
   level('Learn Python', 'Beginner', 'Start again from zero in Python, the language of the Raspberry Pi.', [
     project('guessing-game', 'Number guessing game', 'Write a game that picks a secret number and gives you five tries to find it.', 'Programming', 25, 5, 'sky', ['python-basics', 'python-decisions', 'python-loops'], 'Python, learn to code, input, while loops, random, beginner programming'),
     project('sensor-log', 'Sensor log detective', 'Turn a messy file of readings into an average, a peak and a chart.', 'Programming', 35, 5, 'mint', ['python-functions', 'python-lists', 'python-errors'], 'Python, learn to code, lists, dictionaries, exceptions, data'),
   ]),
   level('Raspberry Pi basics', 'Intermediate', 'Control real pins with Python and respond to events.', [
-    project('pi-blink', 'Python button & LED', 'Control an LED with Python and a push button on the Raspberry Pi.', 'Raspberry Pi', 30, 5, 'sky', ['python-gpio', 'arduino-vs-pi', 'pullups'], 'GPIO, Python, event handlers'),
-    project('pi-reaction', 'Python reaction game', 'Write a two-round reflex game in Python with random waits, timing and a high score.', 'Raspberry Pi', 30, 5, 'lemon', ['python-gpio', 'arduino-vs-pi'], 'Python functions, lists, random, time.time()'),
-    project('pi-alarm', 'Door alarm', 'Arm and disarm a buzzer alarm with a button, using a state machine in Python.', 'Raspberry Pi', 35, 5, 'pink', ['python-gpio', 'millis', 'pullups'], 'gpiozero Buzzer, states, callbacks'),
+    project('pi-blink', 'Python button & LED', 'Control an LED with Python and a push button on the Raspberry Pi.', 'Raspberry Pi', 60, 8, 'sky', ['python-gpio', 'arduino-vs-pi', 'pullups'], 'GPIO, Python, event handlers'),
+    project('pi-reaction', 'Python reaction game', 'Write a two-round reflex game in Python with random waits, timing and a high score.', 'Raspberry Pi', 60, 8, 'lemon', ['python-gpio', 'arduino-vs-pi'], 'Python functions, lists, random, time.time()'),
+    project('pi-alarm', 'Door alarm', 'Arm and disarm a buzzer alarm with a button, using a state machine in Python.', 'Raspberry Pi', 65, 8, 'pink', ['python-gpio', 'millis', 'pullups'], 'gpiozero Buzzer, states, callbacks'),
   ]),
   level('Motors and power', 'Intermediate', 'Design a supply, run from a battery and switch a motor with a transistor.', [
     project('power-supply', '5 V power supply', 'Turn low-voltage AC into a steady 5 V and keep the regulator cool.', 'Circuits', 35, 5, 'lilac', ['capacitors', 'diodes', 'zener', 'rectifiers', 'regulators'], 'Bridge rectifier, smoothing capacitor, 7805, buck converter, ripple, AC'),
     project('portable-power', 'Battery-powered sensor', 'Choose a battery and regulator that keep a wireless sensor running for months.', 'Circuits', 30, 5, 'mint', ['power', 'batteries', 'regulators'], 'Battery life, lithium, sleep current, LDO, buck converter'),
-    project('servo-dial', 'Servo motor control', 'Turn a dial to control a servo motor’s position in real time.', 'Arduino', 35, 5, 'peach', ['motor-power', 'analog-read', 'dividers'], 'Servo pulses, angles, mapping values'),
-    project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 40, 5, 'mint', ['transistors', 'diodes', 'motor-power', 'pwm', 'power'], 'Transistors, flyback diodes, motor control'),
-    project('security-light', 'Security light', 'Switch a 12 V lamp with a relay when someone walks past in the dark.', 'Arduino', 35, 5, 'lemon', ['distance-sensors', 'relays', 'dividers', 'millis'], 'PIR motion sensor, relay module, millis()'),
-    project('turntable', 'Photo turntable', 'Turn an object to eight exact angles with a stepper motor.', 'Arduino', 30, 5, 'lilac', ['stepper-motors', 'motor-power'], '28BYJ-48 stepper, ULN2003, Stepper library'),
-    project('rover', 'Obstacle-avoiding rover', 'Program a two-wheeled robot that explores a room without hitting anything.', 'Arduino', 45, 5, 'pink', ['mosfets', 'h-bridges', 'distance-sensors', 'motor-power', 'pwm'], 'TB6612 motor driver, H-bridge, robot, functions'),
+    project('servo-dial', 'Servo motor control', 'Turn a dial to control a servo motor’s position in real time.', 'Arduino', 65, 8, 'peach', ['motor-power', 'analog-read', 'dividers'], 'Servo pulses, angles, mapping values'),
+    project('fan', 'Smart fan controller', 'Speed up a fan as the temperature rises.', 'Arduino', 80, 9, 'mint', ['transistors', 'diodes', 'motor-power', 'pwm', 'power'], 'Transistors, flyback diodes, motor control'),
+    project('security-light', 'Security light', 'Switch a 12 V lamp with a relay when someone walks past in the dark.', 'Arduino', 65, 8, 'lemon', ['distance-sensors', 'relays', 'dividers', 'millis'], 'PIR motion sensor, relay module, millis()'),
+    project('turntable', 'Photo turntable', 'Turn an object to eight exact angles with a stepper motor.', 'Arduino', 60, 8, 'lilac', ['stepper-motors', 'motor-power'], '28BYJ-48 stepper, ULN2003, Stepper library'),
+    project('rover', 'Obstacle-avoiding rover', 'Program a two-wheeled robot that explores a room without hitting anything.', 'Arduino', 75, 8, 'pink', ['mosfets', 'h-bridges', 'distance-sensors', 'motor-power', 'pwm'], 'TB6612 motor driver, H-bridge, robot, functions'),
   ]),
   level('AC and magnetics', 'Intermediate', 'Work with currents that alternate, and with the magnetic fields they make.', [
     project('power-grid', 'Power a village', 'Send 100 kW down a long cable and use transformers to waste almost none of it.', 'Circuits', 30, 5, 'mint', ['ac-signals', 'transformers', 'power'], 'AC, transformers, power lines, losses'),
     project('radio-tuner', 'Radio tuner', 'Tune a coil and capacitor to a station and turn its wave back into sound.', 'Circuits', 35, 5, 'lilac', ['ac-signals', 'inductors', 'impedance', 'capacitors', 'diodes'], 'Resonance, LC circuit, AM radio, Q factor'),
   ]),
   level('Connected devices', 'Advanced', 'Capture precise timings, connect displays and serve live data.', [
-    project('reaction-timer', 'Reaction timer', 'Time your reflexes and save your best score with an interrupt.', 'Arduino', 35, 5, 'lemon', ['interrupts', 'pullups'], 'Interrupts, millis, functions'),
-    project('weather', 'Weather station', 'Display temperature, humidity and pressure on an LCD.', 'Arduino', 45, 6, 'lilac', ['i2c-spi', 'datasheets'], 'BME280, LCD, I2C bus'),
-    project('oled-gauge', 'OLED gauge', 'Draw a live number and bar on a tiny graphic screen.', 'Arduino', 35, 5, 'sky', ['pixel-displays', 'i2c-spi', 'analog-read'], 'SSD1306 OLED, graphics, frame buffer, I2C'),
-    project('wifi-lamp', 'Wi-Fi lamp', 'Turn an ESP32 into a web server and switch a lamp from any phone at home.', 'Arduino', 40, 5, 'peach', ['wifi-boards', 'web-requests', 'analog-read'], 'ESP32, Wi-Fi, web server, HTTP'),
-    project('pi-dashboard', 'Home weather dashboard', 'Build a Python web server to share live readings over Wi-Fi.', 'Raspberry Pi', 50, 6, 'mint', ['wifi-boards', 'i2c-spi', 'pi-serial'], 'Python, Flask, sensor data'),
+    project('reaction-timer', 'Reaction timer', 'Time your reflexes and save your best score with an interrupt.', 'Arduino', 65, 8, 'lemon', ['interrupts', 'pullups'], 'Interrupts, millis, functions'),
+    project('weather', 'Weather station', 'Display temperature, humidity and pressure on an LCD.', 'Arduino', 75, 9, 'lilac', ['i2c-spi', 'datasheets'], 'BME280, LCD, I2C bus'),
+    project('oled-gauge', 'OLED gauge', 'Draw a live number and bar on a tiny graphic screen.', 'Arduino', 65, 8, 'sky', ['pixel-displays', 'i2c-spi', 'analog-read'], 'SSD1306 OLED, graphics, frame buffer, I2C'),
+    project('wifi-lamp', 'Wi-Fi lamp', 'Turn an ESP32 into a web server and switch a lamp from any phone at home.', 'Arduino', 70, 8, 'peach', ['wifi-boards', 'web-requests', 'analog-read'], 'ESP32, Wi-Fi, web server, HTTP'),
+    project('pi-dashboard', 'Home weather dashboard', 'Build a Python web server to share live readings over Wi-Fi.', 'Raspberry Pi', 80, 9, 'mint', ['wifi-boards', 'i2c-spi', 'pi-serial'], 'Python, Flask, sensor data'),
   ]),
   level('Signals and computer vision', 'Advanced', 'Separate signal from noise in a circuit and in a camera frame.', [
     project('sound-switch', 'Clap switch', 'Amplify a microphone and get one clean pulse from every clap.', 'Circuits', 35, 5, 'peach', ['op-amps', 'comparators', 'dividers', 'capacitors'], 'Op-amp, comparator, hysteresis, envelope, microphone'),

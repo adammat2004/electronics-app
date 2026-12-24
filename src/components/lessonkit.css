@@ -6,15 +6,6 @@
 .prose .danger { background: var(--bad-soft); color: #7a1a12; }
 .table-scroll { overflow-x: auto; }
 .formula { font: 600 17px/1.6 var(--mono); background: var(--teal-soft); color: var(--teal-ink); padding: 12px 16px; border-radius: 5px; overflow-wrap: anywhere; }
-.try-it { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.try-it > p { line-height: 1.55; font-size: 15px; color: var(--body); }
-.try-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.try-head h2 { font-size: 22px; }
-.pill.done { background: var(--good-soft); color: #096142; }
-.try-goals { list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 10px; background: #f6f8fe; border: 1px solid #e3eafb; border-radius: 5px; font-size: 14.5px; line-height: 1.5; }
-.try-goals li { display: flex; gap: 10px; }
-.try-goals .met { color: #096142; }
-.try-goals .met .tick { background: #0c7a58; border-color: #0c7a58; color: white; }
 .lab-metrics dd.good { color: #096142; }
 .lab-metrics dd.bad { color: var(--bad); }
 .scope-screen { display: block; width: 100%; background: var(--dark); border-radius: 5px; }
@@ -101,3 +92,16 @@
 .prose table { border-collapse: collapse; font-size: 15px; line-height: 1.45; width: 100%; background: white; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 9px 13px; text-align: left; }
 .prose th { background: var(--soft); font-weight: 650; }
+
+/* Choices, holdable buttons and code in lessons */
+.choice { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+.hold-button { touch-action: none; user-select: none; -webkit-user-select: none; min-width: 210px; }
+.hold-button[aria-pressed='true'] { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-ink); }
+.code-board .lab-controls, .code-board .hold-button { margin-top: 12px; }
+.samples { display: flex; gap: 3px; flex-wrap: wrap; min-height: 24px; }
+.samples span { width: 17px; height: 24px; border-radius: 3px; background: #e4e7ee; color: var(--ink); font: 700 10px/24px var(--mono); text-align: center; }
+.samples .on { background: var(--teal); color: white; }
+.side-by-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; align-items: center; }
+.side-by-side > * { min-width: 0; }
+.side-by-side .lab-metrics { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.stacked { display: grid; gap: 16px; }

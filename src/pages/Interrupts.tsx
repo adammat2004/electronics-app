@@ -1,10 +1,11 @@
-import LevelEyebrow from '../components/LevelEyebrow'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import Lesson from '../components/Lesson'
+import { Activity, Metrics, Prose, TryIt } from '../components/LessonKit'
+import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 
-const LESSON_ID = 'interrupts'
+const ID = 'interrupts'
 
 const QUIZ: Question[] = [
   { text: 'loop() checks the button, then waits with delay(1000). A quick tap lasts 100 ms. What happens?', opts: ['The tap is usually missed', 'It’s always caught', 'The Arduino resets'], right: 0, why: 'The button is only looked at once a second. A short tap in between is never seen.' },
@@ -67,81 +68,65 @@ function Timeline() {
   const visible = (t: number) => t >= t0 && t <= now
   const rowY = { poll: 40, isr: 120 }
 
-  return (
-    <section className="card stack" style={{ gap: 14 }}>
-      <h2 style={{ fontSize: 22 }}>Try it: tap the button</h2>
-      <p className="muted" style={{ fontSize: 15 }}>Both sketches spend most of their time in delay(1000). Start the clock, then tap the button quickly a few times and compare what each one notices.</p>
-      <svg viewBox={`0 0 ${W} 180`} role="img" aria-label={`Timeline. Polling has caught ${pollCaught} of ${settled} taps. The interrupt has run ${isrTotal} times for ${presses.length} taps.`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
-        <text x="12" y={rowY.poll + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Polling</text>
-        <text x="12" y={rowY.poll + 20} fontSize="11" fill="#7A8592">digitalRead, delay</text>
-        <text x="12" y={rowY.isr + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Interrupt</text>
-        <text x="12" y={rowY.isr + 20} fontSize="11" fill="#7A8592">attachInterrupt</text>
-        {[rowY.poll, rowY.isr].map((y) => (
-          <rect key={y} x={left} y={y - 12} width={Math.max(0, X(now) - left)} height="24" rx="4" fill="#DCE9F7" />
-        ))}
-        {checks.filter(visible).map((c) => (
-          <g key={c}>
-            <line x1={X(c)} y1={rowY.poll - 16} x2={X(c)} y2={rowY.poll + 16} stroke="#2F6FD0" strokeWidth="2.5" />
+  return <TryIt lesson={ID} title="Tap the button" goals={[
+    ['Start the clock and tap until polling misses at least two taps.', settled - pollCaught >= 2],
+    ['Switch to a real, bouncy button and get one tap counted more than once.', bouncy && !debounce && isrTotal > presses.length],
+    ['Turn on debouncing and tap three times or more. The interrupt should count each tap once.', bouncy && debounce && settled >= 3],
+  ]}>
+    <p>Both sketches spend most of their time in delay(1000). Tap quickly and compare what each one notices.</p>
+    <svg viewBox={`0 0 ${W} 180`} role="img" aria-label={`Timeline. Polling has caught ${pollCaught} of ${settled} taps. The interrupt has run ${isrTotal} times for ${presses.length} taps.`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
+      <text x="12" y={rowY.poll + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Polling</text>
+      <text x="12" y={rowY.poll + 20} fontSize="11" fill="#7A8592">digitalRead, delay</text>
+      <text x="12" y={rowY.isr + 4} fontSize="13" fontWeight="700" fill="var(--ink)">Interrupt</text>
+      <text x="12" y={rowY.isr + 20} fontSize="11" fill="#7A8592">attachInterrupt</text>
+      {[rowY.poll, rowY.isr].map((y) => (
+        <rect key={y} x={left} y={y - 12} width={Math.max(0, X(now) - left)} height="24" rx="4" fill="#DCE9F7" />
+      ))}
+      {checks.filter(visible).map((c) => (
+        <g key={c}>
+          <line x1={X(c)} y1={rowY.poll - 16} x2={X(c)} y2={rowY.poll + 16} stroke="#2F6FD0" strokeWidth="2.5" />
+        </g>
+      ))}
+      {presses.filter((p) => visible(p.t) || visible(p.t + TAP)).map((p, i) => {
+        const done = p.t + TAP < now
+        const ok = caughtByPoll(p)
+        const x = X(Math.max(p.t, t0))
+        return (
+          <g key={i}>
+            <rect x={x} y={rowY.poll - 12} width={Math.max(2, X(Math.min(p.t + TAP, now)) - x)} height="24" fill="#F5A524" opacity="0.55" />
+            {done && <text x={X(p.t) + 4} y={rowY.poll - 18} fontSize="14" fontWeight="700" fill={ok ? '#1E8E4E' : '#D13B33'}>{ok ? '✓' : '✗'}</text>}
+            {[p.t, ...(debounce ? [] : p.bounces)].filter(visible).map((b, j) => (
+              <g key={j}>
+                <line x1={X(b)} y1={rowY.isr - 16} x2={X(b)} y2={rowY.isr + 16} stroke="#1E8E4E" strokeWidth="2.5" />
+              </g>
+            ))}
+            {visible(p.t) && <text x={X(p.t) + 4} y={rowY.isr - 18} fontSize="12" fontWeight="700" fill="#1E8E4E">{isrCount(p) > 1 ? `✓ ×${isrCount(p)}` : '✓'}</text>}
           </g>
-        ))}
-        {presses.filter((p) => visible(p.t) || visible(p.t + TAP)).map((p, i) => {
-          const done = p.t + TAP < now
-          const ok = caughtByPoll(p)
-          const x = X(Math.max(p.t, t0))
-          return (
-            <g key={i}>
-              <rect x={x} y={rowY.poll - 12} width={Math.max(2, X(Math.min(p.t + TAP, now)) - x)} height="24" fill="#F5A524" opacity="0.55" />
-              {done && <text x={X(p.t) + 4} y={rowY.poll - 18} fontSize="14" fontWeight="700" fill={ok ? '#1E8E4E' : '#D13B33'}>{ok ? '✓' : '✗'}</text>}
-              {[p.t, ...(debounce ? [] : p.bounces)].filter(visible).map((b, j) => (
-                <g key={j}>
-                  <line x1={X(b)} y1={rowY.isr - 16} x2={X(b)} y2={rowY.isr + 16} stroke="#1E8E4E" strokeWidth="2.5" />
-                </g>
-              ))}
-              {visible(p.t) && <text x={X(p.t) + 4} y={rowY.isr - 18} fontSize="12" fontWeight="700" fill="#1E8E4E">{isrCount(p) > 1 ? `✓ ×${isrCount(p)}` : '✓'}</text>}
-            </g>
-          )
-        })}
-        <text x={left} y="168" fontSize="11" fill="#7A8592">Blue: the sketch reads the button · Orange: button held · ✗: tap missed · Green: interrupt runs</text>
-      </svg>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" className="btn btn-ghost" onClick={running ? () => setRunning(false) : begin}>{running ? 'Stop clock' : now ? 'Start again' : 'Start the clock'}</button>
-        <button type="button" className="btn btn-amber" onClick={press} disabled={!running}>Tap the button</button>
-        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 15 }}>
-          <input type="checkbox" checked={bouncy} onChange={(e) => setBouncy(e.target.checked)} /> Real, bouncy button
-        </label>
-        {bouncy && (
-          <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 15 }}>
-            <input type="checkbox" checked={debounce} onChange={(e) => setDebounce(e.target.checked)} /> Debounce in code
-          </label>
-        )}
-      </div>
-      <dl aria-live="polite" style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', background: 'var(--bg)', borderRadius: 12, padding: 14, fontSize: 15 }}>
-        <dt className="muted">Polling noticed</dt><dd style={{ margin: 0, fontWeight: 700 }}>{pollCaught} of {settled} taps</dd>
-        <dt className="muted">Interrupt ran</dt><dd style={{ margin: 0, fontWeight: 700 }}>{isrTotal} times for {presses.length} taps</dd>
-      </dl>
-    </section>
-  )
+        )
+      })}
+      <text x={left} y="168" fontSize="11" fill="#7A8592">Blue: the sketch reads the button · Orange: button held · ✗: tap missed · Green: interrupt runs</text>
+    </svg>
+    <div className="lab-controls">
+      <button type="button" className="btn btn-ghost" onClick={running ? () => setRunning(false) : begin}>{running ? 'Stop clock' : now ? 'Start again' : 'Start the clock'}</button>
+      <button type="button" className="btn btn-primary" onClick={press} disabled={!running}>Tap the button</button>
+      <label className="inline"><input type="checkbox" checked={bouncy} onChange={e => { setBouncy(e.target.checked); setPresses([]) }} />Real, bouncy button</label>
+      <label className="inline"><input type="checkbox" checked={debounce} disabled={!bouncy} onChange={e => { setDebounce(e.target.checked); setPresses([]) }} />Debounce in code</label>
+    </div>
+    <Metrics items={[['You tapped', `${presses.length} times`], ['Polling noticed', `${pollCaught} of ${settled}`], ['Interrupt ran', `${isrTotal} times`]]} />
+  </TryIt>
 }
 
 export default function Interrupts() {
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Interrupts</h1>
-        <p className="lead">So far your sketches have checked the button when they got round to it. An interrupt is the Arduino dropping everything the instant a pin changes, even in the middle of delay().</p>
-      </div>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <p>Checking an input over and over in loop() is called <strong>polling</strong>. It works while loop() is fast. But as soon as loop() spends time on something else, like a delay(), a slow sensor or updating a screen, short events slip through the gaps.</p>
-        <p>With an <strong>interrupt</strong>, the chip itself watches the pin. When it changes, the Arduino pauses whatever it’s doing, runs a function you wrote, then carries on exactly where it left off.</p>
-      </section>
-
-      <Timeline />
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Writing one</h2>
-        <pre className="code-block">{`volatile int presses = 0;      // shared with the interrupt
+  return <Lesson id={ID} goals={4} quiz={QUIZ} lead="So far your sketches have checked the button when they got round to it. An interrupt is the Arduino dropping everything the instant a pin changes, even in the middle of delay().">
+    <Prose>
+      <h2>Polling and interrupts</h2>
+      <p>Checking an input over and over in loop() is called <strong>polling</strong>. It works while loop() is fast. But as soon as loop() spends time on something else, like a delay(), a slow sensor or updating a screen, short events slip through the gaps.</p>
+      <p>With an <strong>interrupt</strong>, the chip itself watches the pin. When it changes, the Arduino pauses whatever it’s doing, runs a function you wrote, then carries on exactly where it left off.</p>
+    </Prose>
+    <Activity title="Tap the button" goals={3}><Timeline /></Activity>
+    <Prose>
+      <h2>Writing one</h2>
+      <pre className="code-block" tabIndex={0}>{`volatile int presses = 0;      // shared with the interrupt
 
 void onPress() {               // your own function
   presses++;                   // short and quick
@@ -151,22 +136,22 @@ void setup() {
   pinMode(2, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(2), onPress, FALLING);
 }`}</pre>
-        <p><strong>void onPress()</strong> is a function you write yourself: a named block of code. <strong>attachInterrupt</strong> connects it to pin 2. The last value says which change to react to:</p>
-        <ul style={{ margin: 0, paddingLeft: 22 }}>
-          <li><strong>FALLING</strong>: HIGH to LOW. With INPUT_PULLUP, that’s the moment the button is pressed.</li>
-          <li><strong>RISING</strong>: LOW to HIGH, the moment it’s let go.</li>
-          <li><strong>CHANGE</strong>: either way.</li>
-        </ul>
-        <h2 style={{ fontSize: 24 }}>Three rules</h2>
-        <ul style={{ margin: 0, paddingLeft: 22 }}>
-          <li><strong>Keep it short.</strong> Set a flag or note millis(), then return. No delay(), and avoid Serial.print inside it.</li>
-          <li><strong>Mark shared variables volatile</strong>, so loop() always sees the latest value.</li>
-          <li><strong>Debounce.</strong> Button contacts bounce, firing several times per press. Ignore presses within about 50 ms of the last: <code className="code-inline">if (millis() - lastPress &gt; 50)</code>.</li>
-        </ul>
-        <p>Put it to work: the <Link to="/projects/reaction-timer">Reaction timer</Link> uses an interrupt to time your press to the millisecond.</p>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
-    </div>
-  )
+      <p><strong>void onPress()</strong> is a function you write yourself: a named block of code. <strong>attachInterrupt</strong> connects it to pin 2. The last value says which change to react to:</p>
+      <ul>
+        <li><strong>FALLING</strong>: HIGH to LOW. With INPUT_PULLUP, that’s the moment the button is pressed.</li>
+        <li><strong>RISING</strong>: LOW to HIGH, the moment it’s let go.</li>
+        <li><strong>CHANGE</strong>: either way.</li>
+      </ul>
+    </Prose>
+    <LessonCode lesson={ID} n={3} title="Catch every tap" />
+    <Prose>
+      <h2>Three rules</h2>
+      <ul>
+        <li><strong>Keep it short.</strong> Set a flag or note millis(), then return. No delay(), and avoid Serial.print inside it.</li>
+        <li><strong>Mark shared variables volatile</strong>, so loop() always sees the latest value.</li>
+        <li><strong>Debounce.</strong> Button contacts bounce, firing several times per press. Ignore presses within about 50 ms of the last: <code className="code-inline">if (millis() - lastPress &gt; 50)</code>. The simulated button you tapped is a clean one; a real one needs this.</li>
+      </ul>
+      <p>Put it to work: the <Link to="/projects/reaction-timer">Reaction timer</Link> uses an interrupt to time your press to the millisecond.</p>
+    </Prose>
+  </Lesson>
 }

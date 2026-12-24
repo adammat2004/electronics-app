@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { CheckCircle2, ChevronDown, Copy, Lightbulb, Play, RotateCcw, Square, ZoomIn, ZoomOut } from 'lucide-react'
 import { PROJECTS, type AnalogControl, type Project } from '../content/projects'
 import { projectById, projectProgress } from '../content/path'
-import { TASKS, failedCheck } from '../content/tasks'
+import { TASKS } from '../content/tasks'
 import { useProjectProgress } from '../state/progress'
 import { useSimulation } from '../sim/useSimulation'
+import { mark, type HardwareTest, type Marking } from '../sim/marker'
 import { remainingTask } from '../sim/observe'
 import { useBuzzer } from '../sim/useBuzzer'
 import { describeLightLevel, echoMicros, tmp36Volts, lightReading, potReading, tmp36Reading } from '../sim/analog'
@@ -15,10 +16,12 @@ import { ConceptLinks, ProjectBar, SectionLinks, StepActions, StepNav } from '..
 import PiBrowser from '../components/PiBrowser'
 import NextUp from '../components/NextUp'
 import CodeEditor from '../components/CodeEditor'
+import CodeVerdict from '../components/CodeVerdict'
 import BlinkTutor from '../components/BlinkTutor'
 import { MotorWiring } from '../components/MotorCircuits'
 import Workbench from '../components/Workbench'
 import SerialMonitor from '../components/SerialMonitor'
+import '../components/coding.css'
 
 export default function ProjectRoute() {
   const { id } = useParams()
@@ -35,22 +38,34 @@ export default function ProjectRoute() {
 }
 
 function ProjectPage({ project }: { project: Project }) {
-  const { id, sketch: starter, steps, parts, Circuit, build } = project
+  const { id, steps, parts, Circuit, build } = project
   const meta = projectById(id)!
   const [p, update] = useProjectProgress(id)
   const { step, done } = projectProgress(meta, p)
   const sim = p.mode === 'sim'
-  const code = p.sketches[id] ?? starter
   const cur = steps[step]
   const tasks = TASKS[id]
   const st = tasks[step]
   const task = st.task
-  const passed = steps.map((_, i) => done || !!p.passed[id]?.[i])
+  // Every challenge keeps its own code. The other steps share the project's program.
+  const own = (i: number) => {
+    const t = tasks[i].task
+    return t.kind === 'code' && !!t.own
+  }
+  const codeKey = own(step) ? `${id}:${step}` : id
+  const starter = (task.kind === 'code' && task.starter) || project.sketch
+  const code = p.sketches[codeKey] ?? starter
+  // A project finished before it had challenges stays finished, with the challenges still open.
+  const passed = steps.map((_, i) => !!p.passed[id]?.[i] || (done && !own(i)))
   const isPassed = passed[step]
   const last = step === steps.length - 1
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copyStatus, setCopyStatus] = useState('Copy')
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [marking, setMarking] = useState<Marking | null>(null)
+  const [checking, setChecking] = useState(false)
+  /** Goes up whenever a check in progress no longer matters. */
+  const attempt = useRef(0)
   const [hints, setHints] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [solution, setSolution] = useState(false)
@@ -69,8 +84,18 @@ function ProjectPage({ project }: { project: Project }) {
   const motor = id === 'servo-dial' || id === 'fan'
   const usesSerial = /Serial\s*\./.test(code) || python
   const { soundOn, toggleSound } = useBuzzer(project.sound, pins, sim && running)
+  const forgetCheck = () => {
+    attempt.current++
+    setChecking(false)
+    setMarking(null)
+  }
+  const halt = () => {
+    if (checking) forgetCheck()
+    stop()
+  }
   const chooseCircuit = (own: boolean, edit = own) => {
     stop()
+    forgetCheck()
     setEditBoard(edit)
     setFeedback(null)
     setZoom(false)
@@ -78,6 +103,7 @@ function ProjectPage({ project }: { project: Project }) {
   }
   const goTo = (i: number) => {
     stop()
+    forgetCheck()
     const wire = tasks[i].task.kind === 'build'
     update(s => ({
       ...s, projectStep: { ...s.projectStep, [id]: i },
@@ -102,9 +128,10 @@ function ProjectPage({ project }: { project: Project }) {
   const fail = (text: string) => setFeedback({ ok: false, text })
   const setCode = (value: string) => {
     stop()
+    forgetCheck()
     setFeedback(null)
     setSolution(false)
-    update(s => ({ ...s, sketches: { ...s.sketches, [id]: value } }))
+    update(s => ({ ...s, sketches: { ...s.sketches, [codeKey]: value } }))
   }
   const copy = async () => {
     try {
@@ -116,6 +143,20 @@ function ProjectPage({ project }: { project: Project }) {
     setTimeout(() => setCopyStatus('Copy'), 1800)
   }
   const blocked = diy && !buildResult?.ok
+  /** Run the code through the step's checks, quicker than real time. */
+  const markCode = async (tests: HardwareTest[]) => {
+    forgetCheck()
+    const mine = attempt.current
+    setChecking(true)
+    // Long enough to see the program start before the verdict arrives.
+    await new Promise(r => setTimeout(r, 700))
+    if (attempt.current !== mine) return
+    const result = await mark(project, code, tests)
+    if (attempt.current !== mine) return
+    setChecking(false)
+    setMarking(result)
+    if (result.ok) update(s => ({ ...s, passed: { ...s.passed, [id]: { ...s.passed[id], [step]: true } } }))
+  }
   const tryRun = () => {
     if (blocked) {
       setEditBoard(true)
@@ -125,12 +166,11 @@ function ProjectPage({ project }: { project: Project }) {
     setEditBoard(false)
     setFeedback(null)
     run()
+    if (task.kind === 'code') void markCode(task.tests)
   }
-  const badCode = task.kind === 'code' ? failedCheck(task, code) : null
-  const pending = remainingTask(id, task.kind === 'code', measurements)
-  const autoPass = sim && (running || finished) && !runError && !isPassed && !blocked && !pending && !badCode &&
-    (task.kind === 'run' || task.kind === 'code')
-  const success = task.kind === 'code' ? 'Your change worked in the simulator.' : 'The circuit responded as expected.'
+  const pending = task.kind === 'run' ? remainingTask(id, measurements) : null
+  const autoPass = sim && (running || finished) && !runError && !isPassed && !blocked && !pending && task.kind === 'run'
+  const success = 'The circuit responded as expected.'
   useEffect(() => {
     if (!autoPass) return
     const t = setTimeout(() => pass(success), 350)
@@ -148,26 +188,31 @@ function ProjectPage({ project }: { project: Project }) {
       if (buildResult?.ok) return pass('Your circuit is connected correctly. You can now run your code on this build.')
       return fail(buildResult?.messages[0] ?? 'Finish wiring the circuit, then check it again.')
     }
-    if (badCode) return fail(badCode.hint)
+    if (task.kind === 'code') {
+      if (sim) return tryRun()
+      setFeedback(null)
+      return void markCode(task.tests)
+    }
     if (!parsed.ok) return fail(`Check line ${parsed.error.line}. ${parsed.error.message}`)
-    if (!sim) return pass(task.kind === 'run' ? 'Hardware test recorded.' : 'Code checked. Test your changes on your board.')
+    if (!sim) return pass('Hardware test recorded.')
     if (!running && !finished) return tryRun()
     if (pending) return fail(pending)
     pass(success)
   }
 
   const checkLabel = task.kind === 'quiz' ? 'Check answer'
-    : !sim ? task.kind === 'code' ? 'Check code' : 'I’ve done it'
+    : task.kind === 'code' ? checking ? 'Checking…' : sim ? 'Run & check' : 'Check code'
+    : !sim ? 'I’ve done it'
       : task.kind === 'build' ? diy ? 'Check wiring' : 'Start wiring'
         : running ? 'Check result' : 'Run & check'
   const tip = sim ? cur.tip : cur.buildTip ?? cur.tip
-  const instructions = sim ? st.instructions : task.kind === 'code'
-    ? [st.instructions[0], python ? 'Test the edited script on your Pi.' : 'Upload your edited sketch and check the result.']
+  const instructions = sim ? own(step) ? [...st.instructions, 'Press Run to check it.'] : st.instructions : task.kind === 'code'
+    ? [...st.instructions.filter(x => !/^(Press Run|Run it)/.test(x)), python ? 'Test the edited script on your Pi.' : 'Upload your edited sketch and check the result.']
     : [task.kind === 'build' ? 'Compare every connection with the wiring diagram.' : 'Check the result on your board.']
   const help = sim || task.kind === 'code' ? st.hints ?? [] : []
 
   const runButton = sim && (running ?
-    <button className="btn btn-ghost run-btn" onClick={stop}><Square size={13} fill="currentColor" />Stop</button> :
+    <button className="btn btn-ghost run-btn" onClick={halt}><Square size={13} fill="currentColor" />Stop</button> :
     <button className="btn btn-primary run-btn" onClick={tryRun}><Play size={14} fill="currentColor" />Run</button>)
 
   return (
@@ -208,19 +253,21 @@ function ProjectPage({ project }: { project: Project }) {
                 {!isPassed && hints < help.length && <button className="hint-button" onClick={() => setHints(h => h + 1)}><Lightbulb size={16} />{hints ? 'Another hint' : 'Get a hint'}</button>}
                 {!isPassed && st.solution && <>
                   <button className="hint-button" aria-expanded={solution} onClick={() => setSolution(!solution)}>{solution ? 'Hide solution' : 'Show solution'}</button>
-                  {solution && <><pre className="code-snippet">{st.solution}</pre>
+                  {solution && <><pre className="code-snippet" tabIndex={0}>{st.solution}</pre>
                     <button className="btn btn-ghost" onClick={() => setCode(st.solution!)}>Replace my code</button></>}
                 </>}
               </div>
             )}
-            {feedback ? <p className={`feedback ${feedback.ok ? 'good' : 'bad'}`} role="status">{feedback.text}</p>
+            {marking ? <CodeVerdict marking={marking} well={sim ? 'Try it out in the simulator too.' : 'Now test it on your board.'} />
+              : checking ? <p className="step-status" role="status">Checking your code…</p>
+              : feedback ? <p className={`feedback ${feedback.ok ? 'good' : 'bad'}`} role="status">{feedback.text}</p>
               : isPassed && task.kind === 'quiz' ? <p className="feedback good">{task.why}</p>
-              : !isPassed && running && (task.kind === 'run' || task.kind === 'code') && <p className="step-status" role="status">{badCode?.hint ?? pending}</p>}
+              : !isPassed && running && task.kind === 'run' && <p className="step-status" role="status">{pending}</p>}
             <StepActions {...{ step, passed, goTo, finish, done }}>
-              <button type="button" className="btn btn-primary" onClick={check}>{checkLabel}</button>
+              <button type="button" className="btn btn-primary" onClick={check} disabled={checking}>{checkLabel}</button>
             </StepActions>
           </article>
-          {done && last ? <><p className="feedback good" role="status">Project complete.</p><NextUp after={id} /></> : <ConceptLinks project={meta} />}
+          {done && last && isPassed ? <><p className="feedback good" role="status">Project complete.</p><NextUp after={id} /></> : <ConceptLinks project={meta} />}
         </aside>
 
         <section className="ide-centre" ref={board} tabIndex={-1} aria-label="Circuit">

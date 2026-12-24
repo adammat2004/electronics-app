@@ -411,7 +411,7 @@ export function Piezo({ plus, minus, sounding = false }: { plus: Point; minus: P
       <circle cx={cx} cy={cy} r="29" fill="none" stroke="#45474C" strokeWidth="1.5" />
       <circle cx={cx} cy={cy} r="6" fill="#0E0F10" />
       <circle cx={cx} cy={cy} r="12" fill="none" stroke="#323438" strokeWidth="1" />
-      <text x={cx - 18} y={cy - 12} fontSize="11" fontWeight="700" fill="#C9CDD3" fontFamily="Inter, sans-serif">+</text>
+      <text x={cx - 18} y={cy - 12} fontSize="11" fontWeight="700" fill="#C9CDD3" fontFamily="Figtree Variable, sans-serif">+</text>
       <ellipse cx={cx - 10} cy={cy - 14} rx="10" ry="5" fill="#fff" opacity="0.08" />
     </g>
   )

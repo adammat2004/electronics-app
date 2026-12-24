@@ -172,6 +172,7 @@ export type Expr =
   | { k: 'bin'; op: string; a: Expr; b: Expr; line: number }
   | { k: 'cmp'; ops: string[]; items: Expr[]; line: number }
   | { k: 'bool'; op: 'and' | 'or'; a: Expr; b: Expr }
+  | { k: 'lambda'; params: Param[]; body: Stmt[]; line: number }
   | { k: 'fstr'; parts: (string | { e: Expr; spec: string })[]; line: number }
 
 type Target = { k: 'name'; id: string; line: number } | { k: 'attr'; obj: Expr; name: string; line: number } | { k: 'index'; obj: Expr; idx: Expr; line: number }
@@ -208,7 +209,7 @@ interface Handler {
   body: Stmt[]
 }
 
-const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'and', 'or', 'not', 'True', 'False', 'None', 'try', 'except', 'finally', 'global', 'is', 'raise', 'assert'])
+const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'pass', 'break', 'continue', 'import', 'from', 'as', 'and', 'or', 'not', 'True', 'False', 'None', 'try', 'except', 'finally', 'global', 'is', 'raise', 'assert', 'lambda'])
 
 class Parser {
   i = 0
@@ -525,12 +526,32 @@ class Parser {
     return { k: 'list', items, tuple: true }
   }
   expr(): Expr {
+    if (this.is('lambda')) return this.lambda()
     const a = this.or()
     if (!this.is('if')) return a
     this.next()
     const cond = this.or()
     this.expect('else', 'Expected "else", as in: "on" if lit else "off"')
     return { k: 'ternary', cond, a, b: this.expr() }
+  }
+  /** lambda x: x * 2 is a function with one line and no name. */
+  lambda(): Expr {
+    const line = this.next().line
+    const params: Param[] = []
+    while (!this.is(':')) {
+      const n = this.next()
+      if (n.k !== 'name' || KEYWORDS.has(n.t)) throw new PyParseError(line, 'Write a lambda like this: lambda x: x * 2')
+      let def: Expr | undefined
+      if (this.is('=')) {
+        this.next()
+        def = this.expr()
+      }
+      params.push({ name: n.t, def })
+      if (this.is(',')) this.next()
+      else break
+    }
+    this.expect(':')
+    return { k: 'lambda', params, body: [{ k: 'return', e: this.expr(), line }], line }
   }
   or(): Expr {
     let a = this.and()
@@ -1039,6 +1060,8 @@ export interface PyCallbacks {
   readLine?: () => string | null
   /** Replaces real time, to run a script instantly. */
   clock?: Clock
+  /** How many lines may run before 10 ms pass, for a loop with no sleep. */
+  slice?: number
 }
 
 /** A page fetched from a Flask app running in the simulator. */
@@ -1208,6 +1231,12 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       const v = readPin(pin, pullUp ? 'up' : 'down')
       return pullUp ? v === 0 : v === 1
     }
+    const orTimeout = (test: () => boolean, args: Value[], kw: Record<string, Value>) => {
+      const limit = kw.timeout ?? args[0] ?? null
+      if (limit === null) return test
+      const end = now() + num(limit, 0) * 1000
+      return () => test() || now() >= end
+    }
     let last = pressed()
     watchers.push(() => {
       const p = pressed()
@@ -1227,15 +1256,15 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
           case 'value': return name === 'value' ? (pressed() ? 1 : 0) : pressed()
           case 'wait_for_press':
           case 'wait_for_active':
-            return native(name, function* () {
-              yield { until: pressed }
-              return null
+            return native(name, function* (args, kw) {
+              yield { until: orTimeout(pressed, args, kw) }
+              return pressed()
             })
           case 'wait_for_release':
           case 'wait_for_inactive':
-            return native(name, function* () {
-              yield { until: () => !pressed() }
-              return null
+            return native(name, function* (args, kw) {
+              yield { until: orTimeout(() => !pressed(), args, kw) }
+              return !pressed()
             })
           case 'when_pressed': return whenPressed
           case 'when_released': return whenReleased
@@ -1385,7 +1414,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     get: (name) => {
       if (name === 'sleep') return BUILTINS.sleep
       if (name === 'time') return native('time', () => fl(now() / 1000))
-      if (name === 'monotonic') return native('monotonic', () => fl(now() / 1000))
+      if (name === 'monotonic' || name === 'perf_counter') return native(name, () => fl(now() / 1000))
       if (name === 'strftime')
         return native('strftime', (a) => {
           const d = new Date()
@@ -1407,6 +1436,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     cls: 'module',
     get: (n) => {
       if (n === 'randint') return native('randint', (a, _k, l) => num(a[0], l) + Math.floor(Math.random() * (num(a[1], l) - num(a[0], l) + 1)))
+      if (n === 'uniform') return native('uniform', (a, _k, l) => fl(num(a[0], l) + Math.random() * (num(a[1], l) - num(a[0], l))))
       if (n === 'random') return native('random', () => fl(Math.random()))
       if (n === 'choice') return native('choice', (a, _k, l) => {
         const xs = a[0]
@@ -1505,7 +1535,17 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
     },
   }
 
-  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule, board: boardModule, busio: busioModule, adafruit_bme280: bmeModule, 'adafruit_bme280.basic': bmeModule, flask: flaskModule }
+  const statisticsModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (n) => (n === 'mean' ? native('mean', (a, _k, l) => {
+      const xs = a[0]
+      if (typeof xs !== 'object' || xs === null || xs.t !== 'list' || !xs.items.length) throw err(l, 'StatisticsError', 'mean() needs a list with at least one number in it.')
+      const m = xs.items.reduce<number>((sum, x) => sum + num(x, l), 0) / xs.items.length
+      return Number.isInteger(m) && !xs.items.some(isFloat) ? m : fl(m)
+    }) : undefined),
+  }
+  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule, statistics: statisticsModule, board: boardModule, busio: busioModule, adafruit_bme280: bmeModule, 'adafruit_bme280.basic': bmeModule, flask: flaskModule }
 
   // ----- builtins -----
   const toInt = (v: Value, line: number): number => {
@@ -1817,6 +1857,11 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       }
       case 'ternary': return yield* ev(truthy(yield* ev(e.cond, scope)) ? e.a : e.b, scope)
       case 'slice': return null
+      case 'lambda': {
+        const params: PyFunc['params'] = []
+        for (const p of e.params) params.push({ name: p.name, def: p.def && (yield* ev(p.def, scope)) })
+        return { t: 'func', name: 'lambda', params, body: e.body, locals: new Set(params.map((p) => p.name)), globals: new Set() }
+      }
       case 'attr': return getAttr(yield* ev(e.obj, scope), e.name, e.line)
       case 'index': {
         const o = yield* ev(e.obj, scope)
@@ -2061,13 +2106,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
               continue
             }
             const m = MODULES[n.mod]
-            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, board, busio, adafruit_bme280 and flask.`)
+            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, statistics, board, busio, adafruit_bme280 and flask.`)
             globals.set(n.as, m)
           }
           break
         case 'from': {
           const m = MODULES[s.mod]
-          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, board, busio, adafruit_bme280 and flask.`)
+          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, statistics, board, busio, adafruit_bme280 and flask.`)
           for (const n of s.names) {
             if (n === '*') {
               if (s.mod === 'gpiozero') for (const [k, v] of Object.entries(gpiozero)) globals.set(k, v)
@@ -2097,7 +2142,7 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
         if (th.wake > t) continue
         if (th.until && !th.until()) continue
         th.until = undefined
-        let budget = 3000
+        let budget = cb.slice ?? 3000
         for (;;) {
           const r = th.gen.next()
           if (r.done) {

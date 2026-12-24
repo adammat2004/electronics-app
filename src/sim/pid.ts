@@ -50,7 +50,7 @@ export function simulateArm({ p, i, d }: Gains, { target = 90, seconds = 5, load
   }
 }
 
-export type HeatMode = 'onoff' | 'p' | 'pi'
+export type HeatMode = 'off' | 'onoff' | 'p' | 'pi'
 
 /** A small box with a heater. Room 20 °C, full power would reach 80 °C. The sensor lags behind the air. */
 export function simulateHeater(mode: HeatMode, p: number, target = 50, minutes = 40) {
@@ -59,13 +59,13 @@ export function simulateHeater(mode: HeatMode, p: number, target = 50, minutes =
   const points: { t: number; temp: number; power: number }[] = []
   for (let s = 0; s <= minutes * 60; s += dt) {
     const error = target - sensor
-    let power: number
+    let power = 0
     if (mode === 'onoff') {
       const next: boolean = on ? error > -.5 : error > .5
       if (next !== on) switches++
       on = next
       power = on ? 1 : 0
-    } else {
+    } else if (mode !== 'off') {
       const wanted = p / 100 * error + (mode === 'pi' ? sum : 0)
       power = Math.max(0, Math.min(1, wanted))
       if (mode === 'pi' && wanted === power) sum += error * dt * .00012

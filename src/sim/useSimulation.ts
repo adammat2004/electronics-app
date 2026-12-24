@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Look } from '../components/AnalogCircuits'
 import { appendSerial } from './serial'
 import type { Project } from '../content/projects'
-import { echoMicros, esp32Tmp36Reading, lightReading, potReading, tmp36Reading } from './analog'
+import { START_LOOK, circuitInputs } from './inputs'
 import type { OledView } from './oled'
-import { ROVER_START, driveRover, rangeAhead, wheels } from './rover'
+import { ROVER_START, driveRover, rangeAhead } from './rover'
 import { pinObserver, type Evidence, type Observation } from './observe'
 import { parsePython, runPython, type PyRunner, type Stmt } from './python'
 import { parseSketch, runProgram, type LcdView, type PinState, type Program } from './sketch'
 
 export function useSimulation(project: Project, code: string, sim: boolean) {
-  const { id, lang, buttonPin, analog, env, board, sonar, motionPin, oled: hasOled, rover: hasRover } = project
+  const { id, lang, board, rover: hasRover } = project
   const python = lang === 'python'
   const [pressed, setPressedState] = useState(false)
   const pressedRef = useRef(false)
@@ -26,7 +26,7 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
   const [warning, setWarning] = useState<string | null>(null)
   const [runError, setRunError] = useState<{ line: number; message: string } | null>(null)
   const [inputChanged, setInputChanged] = useState(false)
-  const [look, setLookState] = useState<Look>({ pot: 0.5, light: 0.7, temp: 21, humidity: 48, pressure: 1013, distance: 90, motion: false })
+  const [look, setLookState] = useState<Look>(START_LOOK)
   const [oled, setOled] = useState<OledView | null>(null)
   const [rover, setRover] = useState(ROVER_START)
   const roverTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
@@ -71,59 +71,44 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     setEvidence({})
     setInputChanged(false)
     let current: Record<number, PinState> = {}
-    let motionUntil = 0
     let robot = ROVER_START
     const observe = pinObserver(id, record)
+    let moved = Date.now()
+    // Small steps, so a slow frame can't jump the robot through a wall.
+    const move = () => {
+      const now = Date.now()
+      for (let left = Math.min(.5, (now - moved) / 1000); left > 0; left -= .02) robot = driveRover(robot, current, Math.min(.02, left))
+      moved = now
+    }
     const onPins = (v: Record<number, PinState>) => {
+      if (hasRover) move() // up to now it drove with the old pin levels
       current = v
-      observe(v, pressedRef.current, lookRef.current.temp, lookRef.current)
+      observe(v, pressedRef.current, lookRef.current.temp)
       setPins(v)
     }
-    const readAnalog = (pin: number) => {
-      const c = analog?.find(a => a.pin === pin)
-      if (!c) return null
-      const l = lookRef.current
-      return c.kind === 'pot' ? potReading(l.pot) : c.kind === 'light' ? lightReading(l.light) : board === 'esp32' ? esp32Tmp36Reading(l.temp) : tmp36Reading(l.temp)
-    }
-    const readInput = (pin: number) => {
-      if (pin === motionPin) {
-        // A PIR module holds its output HIGH for a few seconds after the last movement.
-        if (lookRef.current.motion) motionUntil = Date.now() + 2500
-        return Date.now() < motionUntil ? 1 : 0
-      }
-      return buttonPin === pin && pressedRef.current ? 0 : null
-    }
-    const readPulse = (pin: number, fired: ReadonlySet<number>) =>
-      sonar && pin === sonar.echo && fired.has(sonar.trig) ? echoMicros(hasRover ? rangeAhead(robot) : lookRef.current.distance) : null
-    const readEnv = () => {
-      const l = lookRef.current
-      const jitter = () => (Math.random() - 0.5) * 0.1
-      return { temperature: l.temp + 0.3 + jitter(), humidity: l.humidity + jitter() * 4, pressure: l.pressure * 100 + jitter() * 30 }
-    }
-    const i2c = (addr: number) => !!env && (addr === 0x76 || (!python && addr === 0x27)) || (!!hasOled && addr === 0x3c)
+    const inputs = circuitInputs(project, {
+      look: () => lookRef.current, pressed: () => pressedRef.current, now: Date.now,
+      range: hasRover ? () => rangeAhead(robot) : undefined,
+      noise: () => (Math.random() - 0.5) * 0.1,
+    })
     const onError = (e: { line: number; message: string }) => {
       setRunError(e)
       setRunning(false)
       setServing(false)
     }
     const output = (t: string) => setSerial(s => appendSerial(s, t))
-    const common = { readInput, i2c, readEnv, onPins, onLine: setLine, onWarning: setWarning, onError }
+    const common = { ...inputs, onPins, onLine: setLine, onWarning: setWarning, onError }
     runner.current = python
       ? runPython(parsed.program as Stmt[], { ...common, onServing: setServing, onOutput: output, onDone: () => { setRunning(false); setFinished(true); setLine(null) } })
-      : runProgram(parsed.program as Program, { ...common, board, readAnalog, readPulse, onServing: setServing, onOled: setOled, onLcd: (_name, v) => setLcd(v), onSerial: output })
+      : runProgram(parsed.program as Program, { ...common, board, onServing: setServing, onOled: setOled, onLcd: (_name, v) => setLcd(v), onSerial: output })
     if (!hasRover) return
     let near = false
     let turnedFrom = 0
-    let last = Date.now()
+    let shown = robot
     roverTimer.current = setInterval(() => {
-      const now = Date.now()
-      const before = robot
-      // Small steps, so a slow frame can't jump the robot through a wall.
-      for (let left = Math.min(.5, (now - last) / 1000); left > 0; left -= .02) robot = driveRover(robot, current, Math.min(.02, left))
-      last = now
-      if (robot === before) return
-      const { left, right } = wheels(current)
-      if (left < 0 && right < 0) record('backed')
+      move()
+      if (robot === shown) return
+      shown = robot
       const range = rangeAhead(robot)
       if (robot.stuck) near = false
       else if (range < 32 && !near) {
@@ -141,16 +126,8 @@ export function useSimulation(project: Project, code: string, sim: boolean) {
     const current = runner.current
     const response = current?.request?.(path)
     if (!response) return null
-    const temp = lookRef.current.temp
     return response.then(page => {
-      if (current === runner.current && page.status === 200) {
-        if (manual) record('refresh')
-        if (path === '/temp' && /-?\d+\.\d/.test(page.body)) record('tempPage')
-        if (path === '/hot') {
-          if (temp > 25 && page.body.trim() === 'Yes') record('hotPage')
-          if (temp < 25 && page.body.trim() === 'No') record('coldPage')
-        }
-      }
+      if (manual && current === runner.current && page.status === 200) record('refresh')
       return page
     })
   }, [record])

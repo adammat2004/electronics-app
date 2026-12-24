@@ -1,10 +1,12 @@
-import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import Lesson from '../components/Lesson'
+import { Activity, Metrics, Pick, Prose, Sort, TryIt } from '../components/LessonKit'
+import { ohmsOptions } from '../content/format'
+import { sorted, type SortCase } from '../content/sort'
 import type { Question } from '../components/Quiz'
 
-const LESSON_ID = 'wifi-boards'
+const ID = 'wifi-boards'
 
 const QUIZ: Question[] = [
   { text: 'You want a battery sensor that posts readings over Wi-Fi. Which board fits best?', opts: ['An ESP32 or Pico W', 'An Arduino Uno', 'A Raspberry Pi 4'], right: 0, why: 'Microcontrollers with Wi-Fi use little power and start instantly. A Pi 4 is a whole computer and drains a battery fast.' },
@@ -21,10 +23,15 @@ const STEPS = [
   { title: 'Show it', text: 'The page travels back through the router and your phone draws it. Every refresh repeats steps 3 to 5.', active: ['board', 'router', 'phone'] },
 ]
 
+// The order the choices are listed in: a fixed shuffle of STEPS.
+const CHOICES = [3, 0, 4, 2, 1]
+
+/** Rebuild a page request one step at a time, choosing what happens next. */
 function Journey() {
-  const [i, setI] = useState(0)
-  const step = STEPS[i]
-  const on = (k: string) => step.active.includes(k)
+  const [placed, setPlaced] = useState(0)
+  const [wrong, setWrong] = useState<number | null>(null)
+  const step = STEPS[Math.max(0, placed - 1)]
+  const on = (k: string) => placed > 0 && step.active.includes(k)
   const box = (k: string, x: number, label: string, sub: string, color: string) => (
     <g>
       <rect x={x - 70} y="50" width="140" height="80" rx="12" fill={on(k) ? color : '#E4E7EB'} stroke={on(k) ? '#0F172A' : 'none'} strokeWidth="2" />
@@ -35,27 +42,56 @@ function Journey() {
   const link = (a: number, b: number, k1: string, k2: string) => (
     <line x1={a + 72} y1="90" x2={b - 72} y2="90" stroke={on(k1) && on(k2) ? '#F5A524' : '#C9CED5'} strokeWidth="4" strokeDasharray="8 6" />
   )
-  return (
-    <section className="card stack" style={{ gap: 14 }}>
-      <h2 style={{ fontSize: 22 }}>How your phone reaches the board</h2>
-      <svg viewBox="0 0 640 190" role="img" aria-label={`Step ${i + 1}: ${step.title}. ${step.text}`} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 12 }}>
-        {link(100, 320, 'phone', 'router')}
-        {link(320, 540, 'router', 'board')}
-        {box('phone', 100, 'Your phone', 'browser', '#2F6FD0')}
-        {box('router', 320, 'Wi-Fi router', 'hands out addresses', '#5B6573')}
-        {box('board', 540, 'ESP32', '192.168.1.42', '#0F7C8A')}
-        <rect x="490" y="150" width="100" height="30" rx="6" fill={on('sensor') ? '#6E3FA8' : '#E4E7EB'} />
-        <text x="540" y="170" textAnchor="middle" fontSize="12" fontWeight="700" fill={on('sensor') ? '#fff' : '#9AA3AD'}>BME280</text>
-        <line x1="540" y1="130" x2="540" y2="150" stroke={on('sensor') ? '#6E3FA8' : '#C9CED5'} strokeWidth="3" />
-      </svg>
-      <div className="tip" aria-live="polite"><strong>{i + 1}. {step.title}.</strong> {step.text}</div>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="button" className="btn btn-ghost" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>Back</button>
-        <button type="button" className="btn btn-primary" onClick={() => setI((i + 1) % STEPS.length)}>{i === STEPS.length - 1 ? 'Start again' : 'Next step'}</button>
+  return <TryIt lesson={ID} title="How your phone reaches the board" goals={[['Put the five steps in order, from switching the board on to seeing the page.', placed === STEPS.length]]}>
+    <svg viewBox="0 0 640 190" role="img" aria-label={placed ? `Step ${placed}: ${step.title}. ${step.text}` : 'A phone, a Wi-Fi router and an ESP32 with a sensor.'} style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 5 }}>
+      {link(100, 320, 'phone', 'router')}
+      {link(320, 540, 'router', 'board')}
+      {box('phone', 100, 'Your phone', 'browser', '#2F6FD0')}
+      {box('router', 320, 'Wi-Fi router', 'hands out addresses', '#5B6573')}
+      {box('board', 540, 'ESP32', '192.168.1.42', '#0F7C8A')}
+      <rect x="490" y="150" width="100" height="30" rx="6" fill={on('sensor') ? '#6E3FA8' : '#E4E7EB'} />
+      <text x="540" y="170" textAnchor="middle" fontSize="12" fontWeight="700" fill={on('sensor') ? '#fff' : '#9AA3AD'}>BME280</text>
+      <line x1="540" y1="130" x2="540" y2="150" stroke={on('sensor') ? '#6E3FA8' : '#C9CED5'} strokeWidth="3" />
+    </svg>
+    <ol className="stacked" style={{ margin: 0, paddingLeft: 22, gap: 8 }}>
+      {STEPS.slice(0, placed).map(s => <li key={s.title}><strong>{s.title}.</strong> {s.text}</li>)}
+    </ol>
+    {placed < STEPS.length && <div className="stacked">
+      <strong>{placed ? 'What happens next?' : 'The board has just been switched on. What happens first?'}</strong>
+      <div className="choice-row">
+        {CHOICES.filter(c => c >= placed).map(c => <button key={c} type="button" onClick={() => {
+          if (c === placed) { setPlaced(placed + 1); setWrong(null) } else setWrong(c)
+        }}>{STEPS[c].title}</button>)}
       </div>
-    </section>
-  )
+    </div>}
+    {wrong !== null && <p className="verdict bad" role="status">“{STEPS[wrong].title}” comes later. Something else has to happen before it can.</p>}
+  </TryIt>
 }
+
+const OHMS = ohmsOptions([1000, 2200, 3300, 4700, 10000])
+
+/** Bring a 5 V sensor signal down to something a 3.3 V pin can take. */
+function LevelDivider() {
+  const [r1, setR1] = useState(1000)
+  const [r2, setR2] = useState(10000)
+  const pin = (5 * r2) / (r1 + r2)
+  const over = pin > 3.3
+  return <TryIt lesson={ID} first={1} title="Protect a 3.3 V pin" goals={[['A distance sensor sends 5 V pulses. Choose two resistors that put between 2.8 and 3.3 V on the pin.', pin >= 2.8 && !over]]}>
+    <div className="lab-controls">
+      <Pick label="R1, from sensor to pin" value={r1} options={OHMS} onChange={setR1} />
+      <Pick label="R2, from pin to GND" value={r2} options={OHMS} onChange={setR2} />
+    </div>
+    <Metrics items={[['Sensor output', '5.00 V'], ['On the ESP32 pin', `${pin.toFixed(2)} V`, over ? 'bad' : 'good'], ['Reads as', over ? 'Too high' : pin >= 2.5 ? 'HIGH' : 'Unreliable', over || pin < 2.5 ? 'bad' : 'good']]} />
+    <p className={`verdict ${over ? 'bad' : ''}`} role="status">{over ? 'That’s over 3.3 V and could damage the chip. Give R2 a smaller share.' : pin < 2.5 ? 'Safe, but too low to count as a definite HIGH.' : 'High enough to read as HIGH.'} It’s the same <Link to="/theory/dividers">voltage divider</Link> as ever.</p>
+  </TryIt>
+}
+
+const JOBS: SortCase[] = [
+  ['A plant sensor on batteries that sends a reading to your phone each hour.', 'ESP32 or Pico W', 'Wi-Fi, and it can sleep between readings to save the battery.'],
+  ['A first project: a traffic light with three LEDs.', 'Uno', 'No network needed. 5 V pins and simple tools make it a friendly start.'],
+  ['A home server that stores a year of readings and runs a camera.', 'Raspberry Pi 4', 'Files, video and several programs at once need a full computer.'],
+  ['A lamp you can switch from any phone in the house.', 'ESP32 or Pico W', 'It serves a small web page and switches one pin. A Pi 4 could, but it’s far more than you need.'],
+]
 
 const ESP32_CODE = `#include <WiFi.h>
 #include <WebServer.h>
@@ -84,44 +120,41 @@ void loop() {
 }`
 
 export default function WifiBoards() {
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Wi-Fi boards: ESP32 and Pico W</h1>
-        <p className="lead">The Uno can’t talk to your network on its own. Boards like the ESP32 and the Raspberry Pi Pico W put Wi-Fi on a cheap microcontroller, so a sensor can send readings to your phone from anywhere in the house.</p>
-      </div>
-
-      <section className="card" style={{ padding: 0, overflowX: 'auto' }}>
-        <table className="compare">
-          <thead>
-            <tr><th scope="col"></th><th scope="col">Arduino Uno</th><th scope="col">ESP32</th><th scope="col">Pico W</th><th scope="col">Raspberry Pi 4</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">What it is</th><td>Microcontroller</td><td>Microcontroller</td><td>Microcontroller</td><td>Full computer</td></tr>
-            <tr><th scope="row">Wi-Fi</th><td>No</td><td>Yes, plus Bluetooth</td><td>Yes</td><td>Yes</td></tr>
-            <tr><th scope="row">Pin voltage</th><td>5 V</td><td>3.3 V</td><td>3.3 V</td><td>3.3 V</td></tr>
-            <tr><th scope="row">Programmed in</th><td>Arduino C++</td><td>Arduino C++ or MicroPython</td><td>MicroPython or C++</td><td>Python and anything else</td></tr>
-            <tr><th scope="row">Good for</th><td>Learning, simple gadgets</td><td>Wi-Fi sensors and gadgets</td><td>Wi-Fi sensors, in Python</td><td>Dashboards, cameras, servers</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <p>Everything you’ve learned carries over. digitalWrite, analogRead, I2C sensors and the Servo library all work on an ESP32 through the Arduino IDE (add the ESP32 boards in the Boards Manager). The Pico W runs MicroPython, which is very close to the Python you wrote for the Pi.</p>
-        <p>Two things change. Pins run at <strong>3.3 V</strong>, so a 5 V sensor output needs a voltage divider first. And analog readings go from 0 to 4095 instead of 0 to 1023, because the converter has 12 bits instead of 10.</p>
-      </section>
-
-      <Journey />
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>A web page from an ESP32</h2>
-        <p>This is the ESP32 version of the Pi dashboard: join the network, print the address, answer requests for <code className="code-inline">/</code>. The simulator doesn’t run Wi-Fi boards yet, so try the same idea in the <Link to="/projects/pi-dashboard">Home dashboard on the Pi</Link> project, then upload this to a real ESP32.</p>
-        <pre className="code-block">{ESP32_CODE}</pre>
-        <div className="tip">Keep your network name and password in a separate secrets.h file, and leave that file out when you share your code.</div>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
+  const [jobs, setJobs] = useState<Record<number, string>>({})
+  return <Lesson id={ID} goals={3} quiz={QUIZ} lead="The Uno can’t talk to your network on its own. Boards like the ESP32 and the Raspberry Pi Pico W put Wi-Fi on a cheap microcontroller, so a sensor can send readings to your phone from anywhere in the house.">
+    <Prose>
+      <h2>Meet the boards</h2>
+      <p>Two of these four boards are microcontrollers with Wi-Fi built in. Compare them with the ones you know.</p>
+    </Prose>
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Boards compared">
+      <table className="compare">
+        <thead>
+          <tr><td></td><th scope="col">Arduino Uno</th><th scope="col">ESP32</th><th scope="col">Pico W</th><th scope="col">Raspberry Pi 4</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">What it is</th><td>Microcontroller</td><td>Microcontroller</td><td>Microcontroller</td><td>Full computer</td></tr>
+          <tr><th scope="row">Wi-Fi</th><td>No</td><td>Yes, plus Bluetooth</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Pin voltage</th><td>5 V</td><td>3.3 V</td><td>3.3 V</td><td>3.3 V</td></tr>
+          <tr><th scope="row">Programmed in</th><td>Arduino C++</td><td>Arduino C++ or MicroPython</td><td>MicroPython or C++</td><td>Python and anything else</td></tr>
+          <tr><th scope="row">Good for</th><td>Learning, simple gadgets</td><td>Wi-Fi sensors and gadgets</td><td>Wi-Fi sensors, in Python</td><td>Dashboards, cameras, servers</td></tr>
+        </tbody>
+      </table>
     </div>
-  )
+    <Activity title="How your phone reaches the board" goals={1}><Journey /></Activity>
+    <Prose>
+      <h2>What changes from an Uno</h2>
+      <p>Everything you’ve learned carries over. digitalWrite, analogRead, I2C sensors and servo control all work on an ESP32 through the Arduino IDE (add the ESP32 boards in the Boards Manager). The Pico W runs MicroPython, which is very close to the Python you wrote for the Pi.</p>
+      <p>Two things change. Pins run at <strong>3.3 V</strong>, so a 5 V sensor output needs a voltage divider first. And analog readings go from 0 to 4095 instead of 0 to 1023, because the converter has 12 bits instead of 10.</p>
+    </Prose>
+    <Activity title="Protect a 3.3 V pin" first={1} goals={1}><LevelDivider /></Activity>
+    <TryIt lesson={ID} first={2} title="Choose a board" goals={[[`Match all ${JOBS.length} projects to the best board.`, sorted(JOBS, jobs)]]}>
+      <Sort cases={JOBS} options={['Uno', 'ESP32 or Pico W', 'Raspberry Pi 4']} answers={jobs} onAnswer={setJobs} />
+    </TryIt>
+    <Prose>
+      <h2>A web page from an ESP32</h2>
+      <p>Join the network, print the address, answer requests for <code className="code-inline">/</code>. You can run a sketch like this one in the <Link to="/projects/wifi-lamp">Wi-Fi lamp</Link> project, which has a simulated ESP32 and browser.</p>
+      <pre className="code-block" tabIndex={0}>{ESP32_CODE}</pre>
+      <div className="tip">Keep your network name and password in a separate secrets.h file, and leave that file out when you share your code.</div>
+    </Prose>
+  </Lesson>
 }

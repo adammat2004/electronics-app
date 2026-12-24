@@ -4,7 +4,6 @@ import { BookOpen, Bookmark, Bot, ChevronDown, CircuitBoard, Menu, X } from 'luc
 import { CONCEPTS } from '../content/path'
 import { useProgress } from '../state/progress'
 import Search from './Search'
-import LessonSpace from './LessonSpace'
 
 function Profile() {
   const [p, update] = useProgress()
@@ -100,7 +99,7 @@ export default function Layout() {
       </header>
       <main id="main" tabIndex={-1}>
         <Suspense fallback={<div className="page" role="status">Opening your lab…</div>}>
-          {concept ? <LessonSpace concept={concept}><Outlet /></LessonSpace> : <Outlet />}
+          <Outlet />
         </Suspense>
       </main>
     </>

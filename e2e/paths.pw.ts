@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, check, completeLesson, finish, next, pick, slide } from './helpers'
+import { button, check, completeLesson, finish, next, nextTask, pick, slide } from './helpers'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -10,7 +10,6 @@ test('choose a career path, finish its first lesson and carry on', async ({ page
   await button(page, 'Start path').click()
   await expect(page.getByRole('heading', { level: 1, name: /Ohm.s law/ })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Unit 1 · Foundations' })).toBeVisible()
-  await expect(page.locator('.lesson-unit a[aria-current=page]')).toHaveText('Ohm’s law')
   await page.evaluate(() => {
     const key = 'spark-lab-progress-v1'
     const p = JSON.parse(localStorage.getItem(key)!)
@@ -37,6 +36,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
       await button(page, name).click()
       if (name !== 'NPN transistor') await button(page, 'Next symbol').click()
     }
+    await nextTask(page)
     await button(page, 'Point R').click()
     await button(page, 'Point P').click()
     await button(page, 'Check net').click()
@@ -61,6 +61,7 @@ const LESSONS: Record<string, (page: Page) => Promise<void>> = {
     await button(page, 'Reverse it').click()
     await button(page, 'Turn forward').click()
     await pick(page, 'Diode', 'blue')
+    await nextTask(page)
     await page.getByRole('checkbox', { name: 'Protection diode' }).check()
     await button(page, 'Turn battery around').click()
   },

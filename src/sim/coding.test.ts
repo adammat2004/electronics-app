@@ -70,6 +70,19 @@ describe('marking', () => {
     expect(runInstantly('python', 'while True:\n    print("x")').done).toBe(false)
     expect(runInstantly('cpp', 'void setup() { while (true) { int x = 1; } }\nvoid loop() {}').error).toBeNull()
   })
+  it('presses the button and watches the pin', () => {
+    const sketch = (body: string, setup = '') => `volatile int n = 0;\nvoid hit() { n++; analogWrite(9, n); }\nvoid setup() { pinMode(2, INPUT_PULLUP); ${setup} }\nvoid loop() { ${body} }`
+    const held: [number, number][] = [[100, 150], [1200, 1250]]
+    const isr = runInstantly('cpp', sketch('delay(5000);', 'attachInterrupt(digitalPinToInterrupt(2), hit, FALLING);'), { pin: 9, held, ms: 3000 })
+    expect(isr.changes.map(c => c.level)).toEqual([1, 2])
+    expect(Math.abs(isr.changes[0].at - 100)).toBeLessThan(10)
+    expect(runInstantly('cpp', sketch('if (digitalRead(2) == LOW) hit(); delay(500);'), { pin: 9, held, ms: 3000 }).changes).toEqual([])
+  })
+  it('checks brightness and analog readings', () => {
+    const code = 'void setup() {}\nvoid loop() { analogWrite(9, analogRead(A0) / 4); delay(100); analogWrite(9, 0); delay(100); }'
+    expect(judge('cpp', code, [{ pin: 9, analog: { 14: 800 }, levels: [200, 0, 200], at: [[50, 200], [150, 0]], say: '' }]).ok).toBe(true)
+    expect(judge('cpp', code, [{ pin: 9, analog: { 14: 400 }, levels: [200], say: 'x' }])).toEqual({ ok: false, message: 'x' })
+  })
   it('changes where a variable starts, and nothing else', () => {
     expect(withValue('temp = 5\nif temp == 5:\n    temp = 6', 'python', 'temp', '9')).toBe('temp = 9\nif temp == 5:\n    temp = 6')
     expect(withValue('int a[] = {1, 2};\nint b = 3;', 'cpp', 'a', '{7}')).toBe('int a[] = {7};\nint b = 3;')

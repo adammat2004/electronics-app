@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Pick, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Metrics, Pick, Prose, Slide, TryIt } from '../components/LessonKit'
 import { trackRise, trackWidth } from '../sim/pcb'
 import type { Question } from '../components/Quiz'
 
@@ -15,7 +16,7 @@ export default function PcbDesign() {
   const [amps, setAmps] = useState(.5)
   const [mm, setMm] = useState(.25)
   const [inner, setInner] = useState<'outer' | 'inner'>('outer')
-  const [cap, setCap] = useState(40)
+  const [cap, setCap] = useState(20)
   const rise = trackRise(amps, mm, inner === 'inner')
   const need = trackWidth(amps, 10, inner === 'inner')
   const dip = 60 + cap * 14 // mV, a rough picture of a fast chip pulling a sudden pulse
@@ -55,7 +56,7 @@ export default function PcbDesign() {
       <p>A chip draws its current in sharp gulps. The small capacitor beside it supplies each gulp, and the power supply tops it up afterwards. A long track is a small inductor, and an <Link to="/theory/inductors">inductor</Link> hates sudden change.</p>
     </Prose>
     <TryIt lesson={ID} title="Place the decoupling capacitor" first={2} goals={[
-      ['Start far away: see the supply dip by more than 500 mV.', dip > 500],
+      ['Move it far away and see the supply dip by more than 500 mV.', dip > 500],
       ['Bring the capacitor close enough to keep the dip below 150 mV.', dip < 150],
     ]}>
       <svg className="lab-diagram" viewBox="0 0 480 150" role="img" aria-label={`Capacitor ${cap} millimetres from the chip. The supply dips by ${dip} millivolts.`}>

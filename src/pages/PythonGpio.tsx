@@ -1,12 +1,13 @@
-import LevelEyebrow from '../components/LevelEyebrow'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import LessonEnd from '../components/LessonEnd'
+import Lesson from '../components/Lesson'
+import { Prose, TryIt } from '../components/LessonKit'
+import LessonCode from '../components/LessonCode'
 import type { Question } from '../components/Quiz'
 import RaspberryPi from '../components/hardware/RaspberryPi'
 import { PI_HEADER, PITCH, piPhysical } from '../components/hardware/geometry'
 
-const LESSON_ID = 'python-gpio'
+const ID = 'python-gpio'
 
 const QUIZ: Question[] = [
   { text: 'In gpiozero, LED(17) means the LED is on...', opts: ['Header pin 17', 'GPIO17 (header pin 11)'], right: 1, why: 'gpiozero uses BCM GPIO numbers, not the position on the header.' },
@@ -72,83 +73,65 @@ while True:
     time.sleep(1)`
 
 export default function PythonGpio() {
-  const [pin, setPin] = useState(11)
+  const [pin, setPin] = useState(1)
   const info = describe(pin)
+  const label = PI_HEADER[pin - 1]
   const p1 = piPhysical(1)
   // Crop the board to the header area.
   const vb = { x: p1.x - 40, y: -40, w: 20 * PITCH + 80, h: 110 }
 
-  return (
-    <div className="page narrow">
-      <div className="stack" style={{ gap: 10 }}>
-        <LevelEyebrow concept={LESSON_ID} />
-        <h1>Python and GPIO</h1>
-        <p className="lead">The Pi’s 40-pin header is its link to the outside world. Python, with the gpiozero library, makes those pins as easy to use as an Arduino’s.</p>
-      </div>
-
+  return <Lesson id={ID} goals={5} quiz={QUIZ} lead="The Pi’s 40-pin header is its link to the outside world. Python, with the gpiozero library, makes those pins as easy to use as an Arduino’s.">
+    <Prose>
+      <h2>Two ways to number pins</h2>
       <p className="tip">New to Python? Start with <Link to="/theory/python-basics">Python basics</Link> and come back when you’ve written a few lines.</p>
-
-      <section className="card stack" style={{ gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>Explore the header</h2>
-        <p className="muted" style={{ fontSize: 15 }}>Click any pin. Pin 1 is the one in the square outline. Odd numbers run along the inner row, even numbers along the edge.</p>
-        <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label="Raspberry Pi GPIO header" style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 10 }}>
-          <RaspberryPi x={0} y={0} />
-          {PI_HEADER.map((label, i) => {
-            const n = i + 1
-            const p = piPhysical(n)
-            const on = n === pin
-            return (
-              <g key={n} role="button" tabIndex={0} aria-label={`Pin ${n}: ${label}`} aria-pressed={on} className="bb-hole" style={{ cursor: 'pointer', outline: 'none' }} onClick={() => setPin(n)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setPin(n)
-                  }
-                }}>
-                <rect x={p.x - PITCH / 2} y={p.y - PITCH / 2} width={PITCH} height={PITCH} fill="transparent" />
-                <rect x={p.x - 5.5} y={p.y - 5.5} width="11" height="11" rx="2" fill={on ? '#F5A524' : 'transparent'} opacity="0.7" />
-              </g>
-            )
-          })}
-        </svg>
-        <div aria-live="polite" style={{ background: 'var(--bg)', borderRadius: 12, padding: '14px 18px' }}>
-          <h3 style={{ fontSize: 18, marginBottom: 6 }}>{info.title}</h3>
-          <p style={{ fontSize: 15.5, lineHeight: 1.55 }}>{info.body}</p>
-        </div>
-      </section>
-
-      <section className="stack" style={{ fontSize: 17, lineHeight: 1.65 }}>
-        <h2 style={{ fontSize: 24 }}>Two ways to number pins</h2>
-        <p>Every GPIO pin has two numbers: its <strong>position</strong> on the header (1–40, called BOARD numbering) and its <strong>GPIO number</strong> inside the chip (called BCM numbering). gpiozero always uses GPIO numbers, so <code>LED(17)</code> means GPIO17, which is header pin 11. Getting these mixed up is the most common Pi wiring mistake.</p>
-      </section>
-
-      <section className="stack" style={{ gap: 14 }}>
-        <h2 style={{ fontSize: 24 }}>The same blink, three ways</h2>
-        <div className="row" style={{ gap: 14 }}>
-          <div className="stack" style={{ flex: '1 1 240px', gap: 6 }}>
-            <h3 style={{ fontSize: 16 }}>Arduino C++</h3>
-            <pre className="code-snippet">{ARDUINO}</pre>
-          </div>
-          <div className="stack" style={{ flex: '1 1 240px', gap: 6 }}>
-            <h3 style={{ fontSize: 16 }}>Python, gpiozero</h3>
-            <pre className="code-snippet">{GPIOZERO}</pre>
-          </div>
-          <div className="stack" style={{ flex: '1 1 240px', gap: 6 }}>
-            <h3 style={{ fontSize: 16 }}>Python, RPi.GPIO</h3>
-            <pre className="code-snippet">{RPIGPIO}</pre>
-          </div>
-        </div>
-        <ul style={{ margin: 0, paddingLeft: 22, fontSize: 16.5, lineHeight: 1.7 }}>
-          <li><strong>No setup() and loop().</strong> A Python script runs from top to bottom once. <code>while True:</code> makes the forever-loop yourself.</li>
-          <li><strong>Indentation matters.</strong> Python has no braces: the indented lines under a colon are the block. Use 4 spaces.</li>
-          <li><strong>No semicolons or types.</strong> Just write <code>led = LED(17)</code>.</li>
-          <li><strong>Seconds, not milliseconds.</strong> <code>sleep(0.25)</code> is a quarter of a second.</li>
-          <li><strong>gpiozero or RPi.GPIO?</strong> Start with gpiozero: it’s shorter and harder to get wrong. RPi.GPIO is older and lower-level, and you’ll see it in lots of tutorials.</li>
-        </ul>
-        <p style={{ fontSize: 17 }}>Try it in <Link to="/projects/pi-blink">Blink and button in Python</Link>.</p>
-      </section>
-
-      <LessonEnd lessonId={LESSON_ID} questions={QUIZ} />
-    </div>
-  )
+      <p>Every GPIO pin has two numbers: its <strong>position</strong> on the header (1–40, called BOARD numbering) and its <strong>GPIO number</strong> inside the chip (called BCM numbering). gpiozero always uses GPIO numbers, so <code className="code-inline">LED(17)</code> means GPIO17, not header pin 17. Getting these mixed up is the most common Pi wiring mistake.</p>
+      <p>On the header, pin 1 is the one in the square outline. Odd numbers run along the inner row, even numbers along the edge.</p>
+    </Prose>
+    <TryIt lesson={ID} title="Explore the header" goals={[
+      ['Find the pin that LED(17) controls.', label === 'GPIO17'],
+      ['Find GPIO2, which has a pull-up built in and suits a button.', label === 'GPIO2'],
+      ['Find a ground pin.', label === 'GND'],
+      ['Find a pin that must never touch a GPIO pin, because its voltage is too high.', label === '5V'],
+    ]}>
+      <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label="Raspberry Pi GPIO header" style={{ width: '100%', height: 'auto', background: '#EDEBE4', borderRadius: 5 }}>
+        <RaspberryPi x={0} y={0} />
+        {PI_HEADER.map((label, i) => {
+          const n = i + 1
+          const p = piPhysical(n)
+          const on = n === pin
+          return (
+            <g key={n} role="button" tabIndex={0} aria-label={`Pin ${n}: ${label}`} aria-pressed={on} className="bb-hole" style={{ cursor: 'pointer', outline: 'none' }} onClick={() => setPin(n)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setPin(n)
+                }
+              }}>
+              <rect x={p.x - PITCH / 2} y={p.y - PITCH / 2} width={PITCH} height={PITCH} fill="transparent" />
+              <rect x={p.x - 5.5} y={p.y - 5.5} width="11" height="11" rx="2" fill={on ? '#F5A524' : 'transparent'} opacity="0.7" />
+            </g>
+          )
+        })}
+      </svg>
+      <div className="verdict" role="status"><strong>{info.title}.</strong> {info.body}</div>
+    </TryIt>
+    <Prose>
+      <h2>The same blink, three ways</h2>
+      <h3>Arduino C++</h3>
+      <pre className="code-snippet" tabIndex={0}>{ARDUINO}</pre>
+      <h3>Python, gpiozero</h3>
+      <pre className="code-snippet" tabIndex={0}>{GPIOZERO}</pre>
+      <h3>Python, RPi.GPIO</h3>
+      <pre className="code-snippet" tabIndex={0}>{RPIGPIO}</pre>
+      <ul>
+        <li><strong>No setup() and loop().</strong> A Python script runs from top to bottom once. <code className="code-inline">while True:</code> makes the forever-loop yourself.</li>
+        <li><strong>Indentation matters.</strong> Python has no braces: the indented lines under a colon are the block. Use 4 spaces.</li>
+        <li><strong>No semicolons or types.</strong> Just write <code className="code-inline">led = LED(17)</code>.</li>
+        <li><strong>Seconds, not milliseconds.</strong> <code className="code-inline">sleep(0.25)</code> is a quarter of a second.</li>
+        <li><strong>gpiozero or RPi.GPIO?</strong> Start with gpiozero: it’s shorter and harder to get wrong. RPi.GPIO is older and lower-level, and you’ll see it in lots of tutorials.</li>
+      </ul>
+    </Prose>
+    <LessonCode lesson={ID} n={4} title="Make a button light the LED" />
+    <Prose><p>Build the circuit in <Link to="/projects/pi-blink">Blink and button in Python</Link>.</p></Prose>
+  </Lesson>
 }

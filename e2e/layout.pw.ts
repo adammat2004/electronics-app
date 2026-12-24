@@ -39,7 +39,24 @@ for (const width of [320, 390, 768, 1024, 1100, 1366]) {
   })
 }
 
-for (const url of ['/', '/paths', '/paths/electrical-engineer', '/theory/multimeter', '/theory/bench-safety', '/theory/schematics', '/theory/rectifiers', '/theory/regulators', '/theory/code-variables', '/theory/python-basics', '/paths/learn-to-code', '/projects/launch-countdown', '/projects/guessing-game', '/theory/transformers', '/theory/pixel-displays', '/theory/h-bridges', '/theory/flip-flops', '/theory/feedback', '/theory/web-requests', '/projects/circuit-board', '/projects/steady-arm', '/projects/metronome', '/projects/bit-memory', '/projects/power-grid', '/projects/security-light', '/projects/wifi-lamp', '/projects/rover', '/projects/fault-finder', '/projects/power-supply', '/projects/portable-power', '/projects/circuit-analysis', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
+for (let part = 0; part < 4; part++) test(`every step of every lesson fits a phone and a small laptop, part ${part + 1}`, async ({ page }) => {
+  test.setTimeout(120000)
+  const view = page.locator('.lesson-view')
+  for (const lesson of CONCEPTS.filter((_, i) => i % 4 === part)) {
+    await page.goto('/?fit=' + lesson.id + '#' + lesson.href + '?step=1')
+    const steps = Number((await view.getAttribute('aria-label'))!.split(' of ')[1])
+    for (let step = 1; step <= steps; step++) {
+      await page.goto('/?fit=' + lesson.id + '#' + lesson.href + '?step=' + step)
+      await expect(view).toHaveAttribute('aria-label', `Step ${step} of ${steps}`)
+      for (const width of [360, 1100]) {
+        await page.setViewportSize({ width, height: 760 })
+        expect.soft(await page.evaluate(() => document.body.scrollWidth - innerWidth), `${lesson.id} step ${step} at ${width}px`).toBeLessThanOrEqual(1)
+      }
+    }
+  }
+})
+
+for (const url of ['/', '/paths', '/paths/electrical-engineer', '/theory/multimeter', '/theory/bench-safety', '/theory/schematics', '/theory/ohms-law', '/theory/breadboard', '/theory/series-parallel', '/theory/digital-pins', '/theory/pullups', '/theory/pwm', '/theory/dividers', '/theory/analog-read', '/theory/power', '/theory/capacitors', '/theory/millis', '/theory/interrupts', '/theory/binary', '/theory/logic-gates', '/theory/transistors', '/theory/motor-power', '/theory/i2c-spi', '/theory/datasheets', '/theory/wifi-boards', '/pi/arduino-vs-pi', '/pi/python-gpio', '/pi/serial', '/theory/rectifiers', '/theory/regulators', '/theory/code-variables', '/theory/python-basics', '/paths/learn-to-code', '/projects/launch-countdown', '/projects/guessing-game', '/theory/transformers', '/theory/pixel-displays', '/theory/h-bridges', '/theory/flip-flops', '/theory/feedback', '/theory/web-requests', '/theory/ohms-law?step=2', '/theory/ohms-law?step=3', '/theory/ohms-law?step=6', '/theory/ohms-law?step=7', '/theory/code-loops?step=5', '/theory/python-basics?step=3', '/theory/multimeter?step=3', '/theory/bench-safety?step=4', '/theory/pullups?step=3', '/theory/pwm?step=5', '/theory/datasheets?step=3', '/theory/i2c-spi?step=5', '/theory/wifi-boards?step=2', '/theory/web-requests?step=3', '/theory/pixel-displays?step=3', '/theory/flip-flops?step=3', '/pi/serial?step=2', '/pi/arduino-vs-pi?step=3', '/pi/python-gpio?step=3', '/projects/circuit-board', '/projects/steady-arm', '/projects/metronome', '/projects/bit-memory', '/projects/power-grid', '/projects/security-light', '/projects/wifi-lamp', '/projects/rover', '/projects/fault-finder', '/projects/power-supply', '/projects/portable-power', '/projects/circuit-analysis', '/projects', '/projects/blink-led', '/projects/active-filter', '/projects/vision-tracker', '/projects/flashlight', '/workbench']) {
   test(`accessibility checks for ${url}`, async ({ page }) => {
     await page.goto('/#' + url)
     await expect(page.locator('main h1')).toBeVisible()

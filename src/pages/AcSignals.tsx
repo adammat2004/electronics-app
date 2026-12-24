@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lesson, Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
+import Lesson from '../components/Lesson'
+import { Metrics, Prose, Slide, TryIt } from '../components/LessonKit'
 import Plot from '../components/Plot'
 import { curve } from '../sim/curve'
 import { rms } from '../sim/ac'
