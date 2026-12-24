@@ -166,6 +166,7 @@ export default function App() {
           <Route path="theory/feedback" element={<Feedback />} />
           <Route path="theory/pcb-design" element={<PcbDesign />} />
           <Route path="theory/web-requests" element={<WebRequests />} />
+          <Route path="theory/python-decisions" element={<Navigate to="/theory/python-loops" replace />} />
           <Route path="theory/:id" element={<CodeLesson />} />
           <Route path="pi/arduino-vs-pi" element={<ArduinoVsPi />} />
           <Route path="pi/python-gpio" element={<PythonGpio />} />

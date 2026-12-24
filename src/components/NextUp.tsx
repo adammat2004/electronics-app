@@ -1,25 +1,18 @@
 import { Link } from 'react-router-dom'
-import { nextAfter, trackHref } from '../content/tracks'
+import { nextAfter, placeOf, trackHref } from '../content/tracks'
 import { useProgress } from '../state/progress'
 
-/** What to do after a lesson or project. Follows the active path when the item belongs to it. */
+/** What to do after a lesson or project. Says so when the next item starts a new course. */
 export default function NextUp({ after }: { after: string }) {
   const [p] = useProgress()
-  const { track, kind, item, level } = nextAfter(p, after)
-  if (track) {
-    return (
-      <Link to={item?.href ?? trackHref()} className="card next-up">
-        <span className="eyebrow">{item ? `Up next · ${kind}` : 'Path complete'}</span>
-        <strong>{item?.title ?? `You finished ${track.title}`} →</strong>
-        <span className="muted">{item?.blurb ?? 'Choose another path. Everything you’ve done already counts towards it.'}</span>
-      </Link>
-    )
-  }
+  const { track, next } = nextAfter(p, after)
+  const course = next && placeOf(track, next.id)!.course
+  const newCourse = course && course !== placeOf(track, after)?.course
   return (
-    <Link to={item?.href ?? '/workbench'} className="card next-up">
-      <span className="eyebrow">{!item ? 'All projects complete' : level === undefined ? 'Try it in a project' : `Up next · Level ${level}`}</span>
-      <strong>{item?.title ?? 'Build your own circuit'} →</strong>
-      <span className="muted">{item?.blurb ?? 'Open the workbench to design something of your own.'}</span>
+    <Link to={next?.item.href ?? trackHref()} className="card next-up">
+      <span className="eyebrow">{!next ? 'Path complete' : newCourse ? `Next course · ${course.title}` : `Up next · ${next.kind}`}</span>
+      <strong>{next?.item.title ?? `You finished ${track.title}`} →</strong>
+      <span className="muted">{next?.item.blurb ?? 'Choose another path. Everything you’ve done already counts towards it.'}</span>
     </Link>
   )
 }

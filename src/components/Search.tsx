@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Search as SearchIcon, X } from 'lucide-react'
 import { CONCEPTS, COURSE } from '../content/path'
-import { TRACKS, trackHref } from '../content/tracks'
+import { FULL_COURSE, TRACKS, trackHref } from '../content/tracks'
 import { GLOSSARY } from '../content/glossary'
 
 const ENTRIES = [
-  ...TRACKS.map(t => ({ title: t.title, href: trackHref(t), tag: 'Path', words: `career path ${t.tagline} ${t.outcomes.join(' ')}` })),
+  ...[...TRACKS, FULL_COURSE].map(t => ({ title: t.title, href: trackHref(t), tag: 'Path', words: `career path ${t.tagline} ${t.outcomes.join(' ')}` })),
   ...COURSE.map(p => ({ ...p, tag: 'Project', words: [p.platform, p.difficulty, p.blurb, p.topics].join(' ') })),
   ...CONCEPTS.map(c => ({ ...c, tag: 'Lesson', words: c.blurb })),
   ...GLOSSARY.map(g => ({ title: g.name, href: '/glossary?part=' + encodeURIComponent(g.name), tag: g.category, words: g.short })),
