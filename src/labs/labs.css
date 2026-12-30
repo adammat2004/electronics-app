@@ -18,6 +18,8 @@
 .lab-diagram { display: block; width: 100%; background-color: #f8f9fc; border: 1px solid var(--line); border-radius: 5px; background-image: linear-gradient(#0b37c412 1px, transparent 1px), linear-gradient(90deg, #0b37c412 1px, transparent 1px); background-size: 28px 28px; }
 .lab-diagram text { font-size: 14px; font-weight: 600; fill: var(--ink); }
 .lab-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+@media (min-width: 700px) { .lab-metrics:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+:is(.lab-quiet-board, .lab-solar-station, .lab-straight-line) .lab-controls label:not(.inline) { min-width: 165px; }
 .lab-metrics div { border-radius: 5px; background: var(--soft); padding: 13px 15px; }
 .lab-metrics dt { font-size: 13px; color: var(--body); }
 .lab-metrics dd { margin: 5px 0 0; font-family: var(--mono); font-size: clamp(16px,1.8vw,22px); letter-spacing: -.04em; font-weight: 600; }

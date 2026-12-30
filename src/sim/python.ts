@@ -1545,7 +1545,26 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
       return Number.isInteger(m) && !xs.items.some(isFloat) ? m : fl(m)
     }) : undefined),
   }
-  const MODULES: Record<string, PyObj> = { gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule, statistics: statisticsModule, board: boardModule, busio: busioModule, adafruit_bme280: bmeModule, 'adafruit_bme280.basic': bmeModule, flask: flaskModule }
+  const MATHS: Record<string, [inputs: number, run: (...x: number[]) => number]> = {
+    sqrt: [1, Math.sqrt], sin: [1, Math.sin], cos: [1, Math.cos], tan: [1, Math.tan], atan2: [2, Math.atan2], hypot: [2, Math.hypot],
+    radians: [1, x => x * Math.PI / 180], degrees: [1, x => x * 180 / Math.PI], floor: [1, Math.floor], ceil: [1, Math.ceil], log10: [1, Math.log10],
+  }
+  const mathModule: PyObj = {
+    t: 'obj',
+    cls: 'module',
+    get: (n) => {
+      if (n === 'pi') return fl(Math.PI)
+      if (!Object.hasOwn(MATHS, n)) return undefined
+      const [inputs, run] = MATHS[n]
+      return native(n, (a, _k, l) => {
+        if (a.length !== inputs) throw err(l, 'TypeError', `math.${n}() needs ${inputs === 1 ? 'one number' : 'two numbers'}, and got ${a.length}.`)
+        const v = run(...a.map(x => num(x, l)))
+        if (!Number.isFinite(v)) throw err(l, 'ValueError', `math.${n}() can’t work with that number.`)
+        return n === 'floor' || n === 'ceil' ? v : fl(v)
+      })
+    },
+  }
+  const MODULES: Record<string, PyObj> = { math: mathModule, gpiozero: gpiozeroModule, time: timeModule, signal: signalModule, 'RPi.GPIO': gpioModule, serial: serialModule, random: randomModule, statistics: statisticsModule, board: boardModule, busio: busioModule, adafruit_bme280: bmeModule, 'adafruit_bme280.basic': bmeModule, flask: flaskModule }
 
   // ----- builtins -----
   const toInt = (v: Value, line: number): number => {
@@ -2106,13 +2125,13 @@ export function runPython(program: Stmt[], cb: PyCallbacks): PyRunner {
               continue
             }
             const m = MODULES[n.mod]
-            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, statistics, board, busio, adafruit_bme280 and flask.`)
+            if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${n.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, math, random, statistics, board, busio, adafruit_bme280 and flask.`)
             globals.set(n.as, m)
           }
           break
         case 'from': {
           const m = MODULES[s.mod]
-          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, random, statistics, board, busio, adafruit_bme280 and flask.`)
+          if (!m) throw err(s.line, 'ModuleNotFoundError', `The simulator doesn’t have the "${s.mod}" module. It knows gpiozero, RPi.GPIO, time, signal, serial, math, random, statistics, board, busio, adafruit_bme280 and flask.`)
           for (const n of s.names) {
             if (n === '*') {
               if (s.mod === 'gpiozero') for (const [k, v] of Object.entries(gpiozero)) globals.set(k, v)

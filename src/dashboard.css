@@ -73,6 +73,9 @@ main { outline: 0; }
 .filter-field, .filters select { background: white; color: var(--body); border-radius: 5px; height: 44px; padding: 0 14px; border: 1px solid var(--line); font: 520 14px 'Figtree Variable', sans-serif; min-width: 150px; }
 .filter-field { display: flex; align-items: center; gap: 10px; flex: 1; }
 .filter-field:focus-within { outline: 2px solid var(--purple); }
+.library-course { display: grid; gap: 20px; }
+.library-course + .library-course { margin-top: 18px; }
+.library-course .section-head h2 { font-size: clamp(21px, 1.9vw, 28px); }
 .saved-filter[aria-pressed='true'] { background: var(--teal-soft); color: var(--purple); border-color: var(--purple); }
 .empty-library { display: grid; place-items: center; min-height: 260px; gap: 12px; align-content: center; text-align: center; }
 .path-count { display: flex; justify-content: space-between; font-size: 14px; }
@@ -218,7 +221,7 @@ main { outline: 0; }
 .project-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px clamp(18px, 1.9vw, 32px); }
 .project-card { position: relative; min-width: 0; }
 .project-card:hover .cover img { transform: scale(1.035); }
-.project-card:hover h3, .path-row a:hover h3, article.concept > a:first-child:hover h2 { color: var(--teal); }
+.project-card:hover h3, .path-row a:hover h3, article.concept > a:first-child:hover h3 { color: var(--teal); }
 .save-project { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; background: white; }
 .save-project[aria-pressed='true'] { background: var(--amber); color: var(--ink); }
 .project-copy { padding: 14px 0 0; display: flex; flex-direction: column; flex: 1; }
@@ -229,7 +232,7 @@ main { outline: 0; }
 .concept-grid, .quick-concepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(30px, 4vw, 68px); border-top: 1px solid var(--line-strong); }
 article.concept { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 32%); gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 article.concept > a { text-decoration: none; color: var(--ink); }
-article.concept h2 { font-size: 20px; font-weight: 800; margin: 6px 0; }
+article.concept h3 { font-size: 20px; font-weight: 800; margin: 6px 0; }
 article.concept p { margin: 0; }
 .concept-meta { font-size: 13px; color: var(--muted); }
 .concept-meta .finished { margin-left: 8px; }

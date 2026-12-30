@@ -1,9 +1,20 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Bookmark, Check, Clock3, Search } from 'lucide-react'
-import { CONCEPTS, COURSE, DIFFICULTIES, PLATFORMS, projectsFor, relatedConcepts } from '../content/path'
+import { CONCEPTS, COURSE, COURSES, DIFFICULTIES, PLATFORMS, courseOf, projectsFor, relatedConcepts } from '../content/path'
 import ProjectCard from '../components/ProjectCard'
 import { useProgress } from '../state/progress'
+
+/** The results under the course that teaches them. Courses with none are left out. */
+function ByCourse<T extends { id: string }>({ items, grid, children }: { items: T[]; grid: string; children: (item: T) => ReactNode }) {
+  return <>{COURSES.map(course => {
+    const mine = items.filter(x => courseOf(x.id) === course)
+    return mine.length > 0 && <section key={course.id} className="library-course">
+      <div className="section-head ruled"><h2>{course.title}</h2><span className="muted">{mine.length}</span></div>
+      <div className={grid}>{mine.map(children)}</div>
+    </section>
+  })}</>
+}
 
 export default function Library({ kind }: { kind: 'lessons' | 'projects' }) {
   const [p] = useProgress()
@@ -60,23 +71,20 @@ export default function Library({ kind }: { kind: 'lessons' | 'projects' }) {
         <p>{saved ? 'Use the bookmark on a project card to keep it here.' : 'Try a different search or clear the filters.'}</p>
         <button className="btn btn-primary" onClick={() => { setParams({}, { replace: true }); setQuery('') }}>Show all {kind}</button>
       </div>}
-      {projects ? <div className="project-grid">
-        {visible.map(item => <ProjectCard key={item.id} project={item} />)}
-      </div> : <div className="concept-grid">
-        {concepts.map(c => {
+      {projects ? <ByCourse items={visible} grid="project-grid">{item => <ProjectCard key={item.id} project={item} />}</ByCourse>
+        : <ByCourse items={concepts} grid="concept-grid">{c => {
           const examples = projectsFor(c.id)
           const project = examples.find(item => (!board || item.platform === board) && !p.done[item.id]) ?? examples.find(item => !board || item.platform === board)!
           return (
             <article key={c.id} className="concept">
               <Link to={c.href}>
                 <span className="concept-meta"><Clock3 size={15} />{c.minutes} min {p.done[c.id] && <span className="finished"><Check size={14} />Complete</span>}</span>
-                <h2>{c.title}</h2><p>{c.blurb}</p>
+                <h3>{c.title}</h3><p>{c.blurb}</p>
               </Link>
               <Link to={project.href} className="practice-link"><span>Try it in <strong>{project.title}</strong></span> <ArrowRight size={16} /></Link>
             </article>
           )
-        })}
-      </div>}
+        }}</ByCourse>}
     </div>
   )
 }

@@ -105,3 +105,54 @@
 .side-by-side > * { min-width: 0; }
 .side-by-side .lab-metrics { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .stacked { display: grid; gap: 16px; }
+
+/* Maps of who talks to whom, signal traces and the terminal */
+.node-map text { font-size: 15px; }
+.node-map .small { font-size: 13.5px; font-weight: 550; }
+.node-map .light { fill: white; }
+.node-map .halo { paint-order: stroke; stroke: #f8f9fc; stroke-width: 5px; }
+.traces text { font-family: 'Figtree Variable', sans-serif; }
+.terminal { background: #141925; color: #e6eaf3; border-radius: 5px; font: 14px/1.55 var(--mono); padding: 14px 16px; height: clamp(260px, 44dvh, 430px); overflow-y: auto; cursor: text; }
+.terminal pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal .prompt { color: #96f6c6; }
+.terminal form { display: flex; gap: 8px; }
+.terminal form label { color: #96f6c6; white-space: nowrap; }
+.terminal input { flex: 1; min-width: 60px; background: none; border: 0; outline: 0; color: inherit; font: inherit; padding: 0; }
+.terminal:focus-within { box-shadow: 0 0 0 3px #7293ef; }
+.lab-controls .text-field { flex: 2; min-width: min(100%, 230px); }
+.lab-controls .text-field input { font-family: var(--mono); }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checklist li { display: flex; gap: 10px; align-items: baseline; border-left: 4px solid var(--line-strong); padding: 7px 12px; font-size: 15px; line-height: 1.45; }
+.checklist li.good { border-color: #0c7a58; }
+.checklist li.bad { border-color: var(--bad); }
+.checklist li strong { white-space: nowrap; }
+@media (max-width: 560px) { .checklist li { display: block; } .checklist li strong { white-space: normal; margin-right: 6px; } }
+.table-scroll { overflow-x: auto; min-width: 0; }
+@media (min-width: 961px) {
+  .try-it > .split-main > .plot svg { max-height: 36dvh; }
+  .try-it > .split-main > .lab-diagram { max-height: 40dvh; }
+}
+.scatter svg { max-height: 40dvh; }
+.scatter figcaption i { width: 12px; height: 12px; }
+.pixel-grid { display: block; width: 100%; max-width: 230px; border-radius: 4px; background: #14181f; }
+.pixel-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; align-items: end; }
+.pixel-row figure { margin: 0; }
+.pixel-row figcaption { font-size: 14px; font-weight: 600; margin-top: 8px; }
+.kernel { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; font: 650 16px/44px var(--mono); text-align: center; }
+.kernel span { background: var(--teal-soft); color: var(--teal-ink); border-radius: 4px; }
+
+.lut { width: auto; min-width: 180px; }
+.lut td, .lut th { padding: 4px 12px; text-align: center; }
+.lut button {
+  min-width: 40px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: inherit;
+  font: 600 15px var(--mono);
+  cursor: pointer;
+}
+.lut button[aria-pressed='true'] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.lut-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.can-table td, .can-table th { white-space: nowrap; padding: 6px 10px; font-family: var(--mono); }

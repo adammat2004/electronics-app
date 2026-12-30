@@ -99,3 +99,18 @@ export function Sort({ cases, options, answers, onAnswer }: { cases: SortCase[];
     })}
   </ul>
 }
+
+export function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return <label className="text-field">{label}
+    <input type="text" value={value} spellCheck={false} autoCapitalize="off" autoComplete="off" onChange={e => onChange(e.target.value)} />
+  </label>
+}
+
+export function Tick({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return <label className="inline"><input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />{label}</label>
+}
+
+/** A list of outcomes, each marked good or bad in words as well as colour. */
+export function Outcomes({ items }: { items: [name: string, text: string, good: boolean][] }) {
+  return <ul className="checklist" aria-live="polite">{items.map(([name, text, good]) => <li key={name} className={good ? 'good' : 'bad'}><strong>{name}</strong><span>{text}</span></li>)}</ul>
+}

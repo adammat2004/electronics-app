@@ -2,7 +2,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronRight, CircuitBoard }
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CONCEPTS, COURSE, pathProgress, projectById, projectProgress, recommendation, relatedConcepts } from '../content/path'
-import { activeTrack, itemsProgress, nextInTrack, trackHref, trackItems, unitOf, type Track, type TrackItem } from '../content/tracks'
+import { activeTrack, itemsProgress, nextInTrack, trackHref, trackItems, placeOf, type Track, type TrackItem } from '../content/tracks'
 import { useProgress } from '../state/progress'
 import Cover from '../components/Cover'
 import ModeToggle from '../components/ModeToggle'
@@ -35,12 +35,12 @@ function Spotlight({ track, next }: { track?: Track; next?: TrackItem }) {
   const first = !track && project === COURSE[0] && !started
   const title = next?.item.title ?? 'Your own circuit'
   const href = next?.item.href ?? '/workbench'
-  const unit = next && unitOf(track, next.id)
+  const place = next && placeOf(track, next.id)
   // A lesson borrows the picture of the project it leads into.
-  const image = project?.id ?? unit?.unit.items.find(x => x.kind === 'project' && !p.done[x.id])?.id ?? track?.image ?? 'scope'
+  const image = project?.id ?? place?.unit.items.find(x => x.kind === 'project' && !p.done[x.id])?.id ?? track?.image ?? 'scope'
   const facts = !next ? [] : project
     ? [started && `Step ${step + 1} of ${project.steps}`, `${project.minutes} min`, project.difficulty].filter(Boolean)
-    : ['Lesson', `${next.item.minutes} min`, unit && `Unit ${unit.n}`].filter(Boolean)
+    : ['Lesson', `${next.item.minutes} min`, place?.course.title].filter(Boolean)
   return <section className={`spotlight${title.length > 19 ? ' long-title' : ''}`}>
     <Link className="spotlight-art" tabIndex={-1} aria-hidden="true" to={href}>
       {!next ? <img className="photo" src="/photos/workbench.webp" alt="" /> : image === 'flashlight' ? <img className="photo" src="/photos/hero-flashlight.webp" alt="" fetchPriority="high" /> : <Cover id={image} eager />}
@@ -76,6 +76,7 @@ export default function Home() {
   const next: TrackItem | undefined = track ? nextInTrack(track, p) : suggested && { kind: 'project', id: suggested.id, item: suggested }
   const project = next?.kind === 'project' ? next.item : undefined
   const mine = track && itemsProgress(trackItems(track), p)
+  const choosing = !track || !next
   const upcoming = track ? trackItems(track).filter(x => !p.done[x.id] && x.id !== next?.id).slice(0, 6) : []
   const projects = ['traffic-light', 'guessing-game', 'rover', 'power-supply', 'pi-blink', 'circuit-board', 'servo-dial', 'vision-tracker', 'fault-finder', 'weather', 'night-light', 'reaction-timer']
     .filter(id => id !== next?.id).slice(0, 6).map(id => projectById(id)!)
@@ -88,10 +89,10 @@ export default function Home() {
       <div className="dashboard-paths">
         <section className="dashboard-section">
           <div className="section-head ruled">
-            <h2>{track ? `Coming up in ${track.title}` : 'Choose a learning path'}</h2>
-            {track && <Link to={trackHref(track)} className="text-link">View your path <ArrowRight /></Link>}
+            <h2>{!choosing ? `Coming up in ${track.title}` : track ? 'Pick your next direction' : 'Choose a learning path'}</h2>
+            <Link to={trackHref(choosing ? undefined : track)} className="text-link">{choosing ? 'Compare paths' : 'View your path'} <ArrowRight /></Link>
           </div>
-          {!track ? <PathRows /> : <>
+          {choosing ? <PathRows /> : <>
             <div className="path-summary"><span>{mine!.done} of {mine!.total} finished</span><div className="bar"><span style={{ width: `${mine!.pct}%` }} /></div></div>
             {upcoming.length > 0 && <div className="upcoming">{upcoming.map(x => <TrackRow key={x.id} item={x} track={track} />)}</div>}
           </>}

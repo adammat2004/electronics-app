@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Lock
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { relatedConcepts, type CourseProject } from '../content/path'
-import { activeTrack, trackHref, unitOf } from '../content/tracks'
+import { activeTrack, trackHref, placeOf } from '../content/tracks'
 import { useProgress } from '../state/progress'
 import ModeToggle from './ModeToggle'
 import { SaveProject } from './ProjectCard'
@@ -11,7 +11,7 @@ export function ProjectBar({ project, modes = true, children }: { project: Cours
   const [focus, setFocus] = useState(false)
   const [p] = useProgress()
   const track = activeTrack(p)
-  const inTrack = !!unitOf(track, project.id)
+  const inTrack = !!placeOf(track, project.id)
   useEffect(() => {
     if (!focus) return
     const exit = (event: KeyboardEvent) => {

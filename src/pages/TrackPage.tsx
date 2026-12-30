@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Check, ChevronDown } from 'lucide-react'
-import { itemsProgress, nextInTrack, trackById, trackItems, trackStats, unitOf, type Track } from '../content/tracks'
+import { FULL_COURSE, activeTrack, courseItems, courseStats, itemsProgress, nextInTrack, placeOf, trackById, trackItems, trackStats, tracksThrough, type Track } from '../content/tracks'
 import Cover from '../components/Cover'
 import { TrackRow } from '../components/TrackParts'
 import { useProgress } from '../state/progress'
@@ -20,9 +20,11 @@ function TrackPage({ track }: { track: Track }) {
   const { lessons, projects, hours } = trackStats(track)
   const { done, total, pct, complete } = itemsProgress(trackItems(track), p)
   const next = nextInTrack(track, p)
-  const current = next && unitOf(track, next.id)!.n
-  const [open, setOpen] = useState<Record<number, boolean>>({ [current ?? 1]: true })
-  const active = p.track === track.id
+  const here = next && placeOf(track, next.id)
+  // Only the course and unit in hand start open, so the page shows one clear next step.
+  const [open, setOpen] = useState<Record<string, boolean>>(here ? { [here.course.id]: true, [here.unit.title]: true } : {})
+  const toggle = (key: string) => setOpen({ ...open, [key]: !open[key] })
+  const active = activeTrack(p) === track
   const go = () => {
     update(s => ({ ...s, track: track.id }))
     navigate(next?.item.href ?? '/workbench')
@@ -31,7 +33,7 @@ function TrackPage({ track }: { track: Track }) {
     <section className="spotlight track-hero">
       <div className="spotlight-art" aria-hidden="true"><Cover id={track.image} eager /></div>
       <div className="spotlight-copy">
-        <Link to="/paths" className="eyebrow">{track.id === 'full-course' || track.id === 'learn-to-code' ? 'All paths' : 'Career path'}</Link>
+        <Link to="/paths" className="eyebrow">{track === FULL_COURSE || track.courses.length < 2 ? 'All paths' : 'Career path'}</Link>
         <h1>{track.title}</h1>
         <div className="spotlight-meta"><span>{lessons} lessons</span><span>{projects} projects</span><span>About {hours} hours</span></div>
         <p>{track.summary}</p>
@@ -41,21 +43,35 @@ function TrackPage({ track }: { track: Track }) {
 
     <div className="track-body">
       <div className="unit-list">
-        <h2 className="sr-only">Units</h2>
-        {track.units.map((unit, i) => {
-          const n = i + 1
-          const state = itemsProgress(unit.items, p)
-          const isOpen = !!open[n]
-          const labs = unit.items.filter(x => x.kind === 'project').length
-          return <section key={unit.title} className={`card course-level${n === current ? ' current' : ''}${state.complete ? ' complete' : ''}`}>
-            <h3><button type="button" className="level-button" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [n]: !isOpen })}>
-              <span className="level-number">{state.complete ? <Check /> : n}</span>
-              <span className="level-description"><strong>{unit.title}</strong><span>{unit.summary}</span>
-                <span className="unit-mix">{unit.items.length > labs && plural(unit.items.length - labs, 'lesson')}{unit.items.length > labs && labs > 0 && ' · '}{labs > 0 && plural(labs, 'project')}</span></span>
+        <h2 className="sr-only">Courses</h2>
+        {track.courses.map((course, i) => {
+          const items = courseItems(course)
+          const state = itemsProgress(items, p)
+          const size = courseStats(course)
+          const shared = tracksThrough(course).length
+          const single = track.courses.length === 1
+          const isOpen = single || !!open[course.id]
+          return <section key={course.id} className={`course-level${course === here?.course ? ' current' : ''}${state.complete ? ' complete' : ''}`}>
+            {!single && <h3><button type="button" className="level-button" aria-expanded={isOpen} onClick={() => toggle(course.id)}>
+              <span className="level-number">{state.complete ? <Check /> : i + 1}</span>
+              <span className="level-description"><strong>{course.title}</strong><span>{course.summary}</span>
+                <span className="unit-mix">{plural(size.lessons, 'lesson')} · {plural(size.projects, 'project')}{track !== FULL_COURSE && ` · ${shared > 1 ? `Shared with ${plural(shared - 1, 'other path')}` : 'Only on this path'}`}</span></span>
               <span className="level-status">{state.complete ? 'Complete' : `${state.done} / ${state.total}`}</span>
               <ChevronDown size={18} />
-            </button></h3>
-            {isOpen && <div className="track-rows">{unit.items.map(x => <TrackRow key={x.id} item={x} track={track} next={x.id === next?.id} />)}</div>}
+            </button></h3>}
+            {isOpen && <div className="course-units">{course.units.map(unit => {
+              const progress = itemsProgress(unit.items, p)
+              const shown = !!open[unit.title]
+              return <section key={unit.title} className={`course-unit${unit === here?.unit ? ' current' : ''}${progress.complete ? ' complete' : ''}`}>
+                <h4><button type="button" aria-expanded={shown} onClick={() => toggle(unit.title)}>
+                  <span className="unit-dot">{progress.complete && <Check size={13} strokeWidth={3} />}</span>
+                  <span className="level-description"><strong>{unit.title}</strong><span>{unit.summary}</span></span>
+                  <span className="level-status">{progress.complete ? 'Complete' : `${progress.done} / ${progress.total}`}</span>
+                  <ChevronDown size={18} />
+                </button></h4>
+                {shown && <div className="track-rows">{unit.items.map(x => <TrackRow key={x.id} item={x} track={track} next={x.id === next?.id} />)}</div>}
+              </section>
+            })}</div>}
           </section>
         })}
       </div>

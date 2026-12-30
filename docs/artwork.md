@@ -43,7 +43,7 @@ Bottom RIGHT: a beautiful navy blue digital oscilloscope with gray knobs, green 
 Each miniature about the same visual size, substantial and complete, all edges entirely in frame. Each must fit in its own quarter with ample transparent gutter space including along the center lines. Leave at least 8% margin in each cell.
 
 
-## fault-finder, power-supply, portable-power, circuit-analysis, launch-countdown, morse-lamp, guessing-game, sensor-log, parking-sensor, security-light, turntable, rover, oled-gauge, wifi-lamp, power-grid, radio-tuner, metronome, bit-memory, sound-switch, steady-arm, circuit-board
+## fault-finder, power-supply, portable-power, circuit-analysis, launch-countdown, morse-lamp, guessing-game, sensor-log, parking-sensor, security-light, turntable, rover, oled-gauge, wifi-lamp, power-grid, radio-tuner, metronome, bit-memory, sound-switch, steady-arm, circuit-board, pi-server, home-network, smart-home, farm-network, gesture-wand, sound-spotter, sorting-camera, field-logger, busy-oven, chip-designer, car-network, pulse-monitor, speaker-amp, radio-link, straight-line, drone-hover, delivery-robot, solar-station, quiet-board
 
 Drawn as SVG and rendered to WebP. No image generation was used. Purple accents were later shifted to yellow, red or orange so they stand out on the blue mat.
 
@@ -53,7 +53,7 @@ Captured from the app's own simulator with a transparent background.
 
 # Photos
 
-`public/photos` holds the hero, learning path and workbench photos. All but two are crops of the dashboard picture Adam supplied as the design reference, enlarged 2x. They're named after the path they stand for (`src/content/tracks.ts`). Replace a file with a sharper picture of the same shape and nothing else needs to change.
+`public/photos` holds the hero, learning path and workbench photos. Most are crops of the dashboard picture Adam supplied as the design reference, enlarged 2x. They're named after the path they stand for (`src/content/tracks.ts`). Replace a file with a sharper picture of the same shape and nothing else needs to change.
 
 - `mat.webp` is the blue cutting mat behind every project cover (`.cover`). Covers are transparent cutouts laid on top, so a new project picture needs a transparent background and colours that show up on blue.
-- `learn-to-code.webp` is rendered from text.
+- `signals-engineer.webp` and `edge-ai-engineer.webp` are drawn in code.

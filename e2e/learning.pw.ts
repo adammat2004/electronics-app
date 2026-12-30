@@ -77,7 +77,7 @@ void loop() {
   await expect(editor).toHaveValue(code.replaceAll('1000', '200'))
   await page.locator('.step-menu summary').click()
   await page.locator('.step-list button').last().click()
-  await expect(page.locator('.next-up')).toHaveAttribute('href', '#/projects/flashlight')
+  await expect(page.locator('.next-up')).toHaveAttribute('href', '#/theory/series-parallel')
 })
 
 test('personalise, search, save and return from a concept', async ({ page }) => {
